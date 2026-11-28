@@ -21,6 +21,8 @@
 #              a crate new to crates.io stops the job before publishing.
 #
 # Verify an asset:   gh attestation verify --owner sebastienrousseau <file>
+#   or, offline from the attached provenance:
+#   gh attestation verify <file> --owner sebastienrousseau --bundle tunnelward-<v>.intoto.jsonl
 # Verify checksums:  cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
 #   --certificate-identity-regexp '^https://github\.com/sebastienrousseau/tunnelward/' \
 #   --certificate-oidc-issuer https://token.actions.githubusercontent.com
@@ -193,9 +195,17 @@ jobs:
         run: bash tooling/scripts/render-formula.sh "$VERSION" dist > dist/tunnelward.rb
       - name: Checksums
         run: cd dist && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      - id: provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*
+      - name: Attach the provenance
+        # The same signed SLSA provenance, as a release asset too, so it
+        # can be checked without GitHub's attestation API (and Scorecard's
+        # Signed-Releases check finds it): one Sigstore bundle per line.
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: jq -c . "$BUNDLE" > "dist/tunnelward-$VERSION.intoto.jsonl"
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign the checksums
         # Keyless: the bundle ties SHA256SUMS to this workflow run.
