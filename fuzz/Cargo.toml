@@ -20,6 +20,7 @@ tunnelward-proto = { path = "../crates/tw-proto" }
 tunnelward-gateway = { path = "../crates/tw-gateway" }
 tunnelward-mcp = { path = "../crates/tw-mcp" }
 tunnelward-identity = { path = "../crates/tw-identity" }
+tunnelward-crypto = { path = "../crates/tw-crypto" }
 
 [workspace]
 
@@ -47,6 +48,27 @@ bench = false
 [[bin]]
 name = "svid"
 path = "fuzz_targets/svid.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "csr"
+path = "fuzz_targets/csr.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "certificate"
+path = "fuzz_targets/certificate.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "blind"
+path = "fuzz_targets/blind.rs"
 test = false
 doc = false
 bench = false

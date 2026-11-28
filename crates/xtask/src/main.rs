@@ -157,7 +157,15 @@ const BENCH: &[Step] = &[Step {
 }];
 
 /// Fuzz targets, each with a committed seed corpus in `fuzz/seeds/<name>`.
-const FUZZ_TARGETS: &[&str] = &["decode", "envelope", "proxy", "svid"];
+const FUZZ_TARGETS: &[&str] = &[
+    "decode",
+    "envelope",
+    "proxy",
+    "svid",
+    "csr",
+    "certificate",
+    "blind",
+];
 
 /// Seconds each target runs when `cargo xtask fuzz` is given no time.
 const DEFAULT_FUZZ_SECS: u32 = 60;
