@@ -162,14 +162,19 @@ fn fields(rest: &str) -> Option<[u64; 5]> {
 
 /// The year, and the `MMDDHHMMSS` after it.
 fn year(tag: u8, text: &str) -> Option<(u64, &str)> {
-    match (tag, text.len()) {
-        (UTC_TIME, 12) => {
-            let yy: u64 = number(text.get(..2)?)?;
-            Some((if yy < 50 { 2000 + yy } else { 1900 + yy }, text.get(2..)?))
-        }
-        (GENERALIZED_TIME, 14) => Some((number(text.get(..4)?)?, text.get(4..)?)),
-        _ => None,
-    }
+    let digits = match (tag, text.len()) {
+        (UTC_TIME, 12) => 2,
+        (GENERALIZED_TIME, 14) => 4,
+        _ => return None,
+    };
+    let (year, rest) = text.split_at_checked(digits)?;
+    let year = number(year)?;
+    let year = match digits {
+        2 if year < 50 => 2000 + year,
+        2 => 1900 + year,
+        _ => year,
+    };
+    Some((year, rest))
 }
 
 fn in_range([month, day, h, m, s]: [u64; 5]) -> bool {
