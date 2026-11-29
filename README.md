@@ -325,7 +325,8 @@ Report vulnerabilities according to [`SECURITY.md`](SECURITY.md).
 
 ## Documentation
 
-- User manual: not written yet.
+- User manual: [docs/manual](docs/manual/README.md), by task; migration [from Cranker](docs/migration/from-cranker.md) and [from Cloudflare Tunnel](docs/migration/from-cloudflare-tunnel.md).
+- Security: [threat model](docs/security/THREAT-MODEL.md), [external review scope](docs/security/REVIEW-SCOPE.md).
 - API reference: `cargo doc --workspace --open`; docs.rs once published.
 - Developer docs: [DEVELOPMENT.md](DEVELOPMENT.md), [docs/POLICIES.md](docs/POLICIES.md), [design decisions](docs/adr/README.md).
 - Ecosystem: [the table above](#the-tunnelward-ecosystem); passmcp is the sibling that writes the attestations Tunnelward checks.
