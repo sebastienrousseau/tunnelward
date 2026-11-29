@@ -140,7 +140,11 @@ pub(crate) fn time(secs: u64) -> Vec<u8> {
 /// An X.509 time back to seconds since 1970; `None` unless it is the
 /// `Z` form RFC 5280 requires, from 1970.
 pub(crate) fn read_time(tag: u8, text: &[u8]) -> Option<u64> {
-    let text = std::str::from_utf8(text).ok()?.strip_suffix('Z')?;
+    // Digits and `Z` only, so every later slice falls on a character.
+    let text = std::str::from_utf8(text)
+        .ok()
+        .filter(|t| t.is_ascii())?
+        .strip_suffix('Z')?;
     let (year, rest) = year(tag, text)?;
     let [month, day, h, m, s] = fields(rest)?;
     let date = days(year, month, day).filter(|_| in_range([month, day, h, m, s]))?;
@@ -160,10 +164,10 @@ fn fields(rest: &str) -> Option<[u64; 5]> {
 fn year(tag: u8, text: &str) -> Option<(u64, &str)> {
     match (tag, text.len()) {
         (UTC_TIME, 12) => {
-            let yy: u64 = number(&text[..2])?;
-            Some((if yy < 50 { 2000 + yy } else { 1900 + yy }, &text[2..]))
+            let yy: u64 = number(text.get(..2)?)?;
+            Some((if yy < 50 { 2000 + yy } else { 1900 + yy }, text.get(2..)?))
         }
-        (GENERALIZED_TIME, 14) => Some((number(&text[..4])?, &text[4..])),
+        (GENERALIZED_TIME, 14) => Some((number(text.get(..4)?)?, text.get(4..)?)),
         _ => None,
     }
 }
@@ -269,5 +273,21 @@ mod tests {
         assert_eq!(read_time(UTC_TIME, b"2611080102+3Z"), None, "not digits");
         assert_eq!(read_time(GENERALIZED_TIME, b"261108010203Z"), None);
         assert_eq!(read_time(UTC_TIME, b"691231235959Z"), None, "before 1970");
+    }
+
+    #[test]
+    fn times_with_non_ascii_text_are_refused_not_a_panic() {
+        // Found by the `certificate` fuzz target: a two-byte character
+        // across the byte where the year ends made slicing by bytes
+        // panic. Each text has the length its form requires, in bytes.
+        let utc = "2\u{2c2}110801020"; // 12 bytes: '\u{2c2}' is bytes 1..3
+        assert_eq!(utc.len(), 12);
+        assert_eq!(read_time(UTC_TIME, format!("{utc}Z").as_bytes()), None);
+        let generalized = "202\u{2c2}110801020"; // 14 bytes: bytes 3..5
+        assert_eq!(generalized.len(), 14);
+        assert_eq!(
+            read_time(GENERALIZED_TIME, format!("{generalized}Z").as_bytes()),
+            None
+        );
     }
 }

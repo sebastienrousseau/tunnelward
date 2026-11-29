@@ -42,6 +42,12 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 
 ### Fixed
 
+- Reading a certificate's validity no longer panics on a time field
+  holding non-ASCII text (`tunnelward-identity`): it is refused, as any
+  malformed time is. Found by the new `certificate` fuzz target. Not
+  reachable from untrusted input: the gateway's renewal endpoint has
+  webpki verify a presented SVID against its CA first, and the other
+  callers read certificates the connector or gateway already holds.
 - The tool-list guard's refusal carries `data.tw_error` `TW-C009`, so a
   client can tell it from a policy denial (`TW-P001`), which uses the
   same JSON-RPC code (-32001). `TW-C009` is in `docs/errors.md`.
