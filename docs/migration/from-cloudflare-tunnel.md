@@ -46,7 +46,7 @@ as of 2026-11-28. Check them against the version you run.
 | `service: http://localhost:8080` | `[target] url = "http://127.0.0.1:8080"`, or `unix:/path`, or `stdio = [...]` to run a stdio MCP server per session |
 | `service: http_status:404` (the required catch-all) | Not needed: a request no route claims gets 404 with error id `TW-S001` ([errors.md](../errors.md#tw-s001)). `routes = ["*"]` makes a connector the catch-all |
 | `<UUID>.cfargotunnel.com` and `cloudflared tunnel route dns` | Your own DNS name for the gateway's ingress listener, pointing at it or at your load balancer |
-| `originRequest` `noTLSVerify`, `caPool`, `originServerName` | The connector talks to its target in plain HTTP on loopback or a Unix socket; TLS to the target is not configured in the connector |
+| `originRequest` `noTLSVerify`, `caPool`, `originServerName` | `tunnelward connector` talks plain HTTP to a target on loopback or a Unix socket. TLS to the target, with a pinned CA, is available when embedding the `tunnelward-connector` crate, not yet in the connector's file |
 | `access: {required: true, ...}` (validate the Access JWT) | `[agents]`: the OAuth issuers whose tokens the gateway accepts |
 | `--grace-period` (30 s) on SIGTERM | SIGTERM or SIGINT: the connector lets its requests finish; the gateway drains for `[listen] drain_secs` (30 s) |
 | `--metrics` and `/ready` | The gateway's admin API: `/readyz`, `/metrics` (Prometheus), `/inventory` |
