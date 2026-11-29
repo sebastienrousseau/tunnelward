@@ -39,8 +39,13 @@ welcome; please read this first.
 - Functions within the complexity ceilings in
   [docs/POLICIES.md](docs/POLICIES.md).
 - Every public item documented.
-- New dependencies pass `cargo deny` and `cargo vet`; say in the pull
-  request why the dependency is worth its weight.
+- No new third-party dependency without the maintainer's approval of
+  that named dependency ([GOVERNANCE.md](GOVERNANCE.md)): ask before
+  writing the code that needs it. An approved one passes `cargo deny`
+  and `cargo vet`.
+- A change to the wire protocol, the cryptography, the audit log's
+  format or a security property starts as a proposal
+  ([GOVERNANCE.md](GOVERNANCE.md#proposals)).
 
 ## Conduct
 

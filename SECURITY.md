@@ -22,7 +22,9 @@ be told why and given a revised date.
 ## Supported Versions
 
 Only the latest release is supported. A security fix ships as the next
-release (the patch number moves by one), never as a backport.
+release (the patch number moves by one), never as a backport. From
+0.1.0, long-term support lines also get security fixes for 12 months
+([docs/POLICIES.md](docs/POLICIES.md#support-and-lts)).
 
 ## Security Measures
 
