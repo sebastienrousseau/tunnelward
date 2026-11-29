@@ -34,6 +34,11 @@ use tunnelward_proto::McpDescriptor;
 /// JSON-RPC leaves to servers).
 pub(crate) const CHANGED: i64 = -32001;
 
+/// The error id the refusal carries in `data.tw_error`, as the gateway's
+/// own refusals do, so a client can tell it from a policy denial
+/// (`TW-P001`), which shares the code.
+const CHANGED_ID: &str = "TW-C009";
+
 /// What the guard does when the server changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
@@ -287,7 +292,11 @@ pub(crate) fn refusal(asked: &[(Value, Asked)], why: &str, batch: bool) -> Value
     let errors: Vec<Value> = asked
         .iter()
         .map(|(id, _)| {
-            json!({ "jsonrpc": "2.0", "id": id, "error": { "code": CHANGED, "message": message } })
+            json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "error": { "code": CHANGED, "message": message, "data": { "tw_error": CHANGED_ID } },
+            })
         })
         .collect();
     match (batch, errors.as_slice()) {

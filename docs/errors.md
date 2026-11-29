@@ -359,3 +359,14 @@ Accept or Reject.
 `attestation` file, or the file is larger than a register frame. It is
 read again at every registration, so a fixed file is picked up on the
 next retry.
+
+### TW-C009
+
+**Tools changed.** With `[register.describe]` (ADR 0017), the
+connector refused an `initialize` or `tools/list` answer because its
+MCP server now names another server or version, or lists a tool that is
+new or whose definition changed since registration. The agent gets a
+JSON-RPC error, code -32001 (the code a policy denial, `TW-P001`, also
+uses), with `data.tw_error` this id; the changed text never reaches it.
+Review the change, then restart the connector to accept it, or set
+`on_change = "reregister"`.
