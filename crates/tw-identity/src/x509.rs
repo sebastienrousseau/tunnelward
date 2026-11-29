@@ -147,7 +147,11 @@ pub(crate) fn read_time(tag: u8, text: &[u8]) -> Option<u64> {
         .strip_suffix('Z')?;
     let (year, rest) = year(tag, text)?;
     let [month, day, h, m, s] = fields(rest)?;
-    let date = days(year, month, day).filter(|_| in_range([month, day, h, m, s]))?;
+    // The range first: the date arithmetic assumes a real month and day.
+    if !in_range([month, day, h, m, s]) {
+        return None;
+    }
+    let date = days(year, month, day)?;
     Some(date * 86_400 + h * 3600 + m * 60 + s)
 }
 
@@ -278,6 +282,16 @@ mod tests {
         assert_eq!(read_time(UTC_TIME, b"2611080102+3Z"), None, "not digits");
         assert_eq!(read_time(GENERALIZED_TIME, b"261108010203Z"), None);
         assert_eq!(read_time(UTC_TIME, b"691231235959Z"), None, "before 1970");
+        // Found by the `certificate` fuzz target: the date arithmetic ran
+        // before the range check, and 1 March minus one day, for day 00
+        // of March, underflowed.
+        assert_eq!(read_time(UTC_TIME, b"260300010203Z"), None, "March 00");
+        assert_eq!(
+            read_time(GENERALIZED_TIME, b"20260300010203Z"),
+            None,
+            "March 00"
+        );
+        assert_eq!(read_time(UTC_TIME, b"260001010203Z"), None, "month 00");
     }
 
     #[test]
