@@ -49,8 +49,9 @@ registrations shows in the log.
 every `initialize` and `tools/list` request before it goes back. An
 answer that names another server or version, or lists a tool that is
 new or whose digest changed, is replaced with a JSON-RPC error (code
--32001, "the server's tools changed since registration"); the changed
-text never reaches the agent. A tool that disappears is not stopped:
+-32001, "the server's tools changed since registration", and
+`data.tw_error` `TW-C009` so a client can tell it from a policy denial,
+which shares the code); the changed text never reaches the agent. A tool that disappears is not stopped:
 removing a tool cannot instruct an agent. Two policies:
 
 - `block` (the default): the change stays refused until the connector

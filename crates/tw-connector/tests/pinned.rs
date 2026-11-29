@@ -236,6 +236,7 @@ async fn a_rewritten_tool_never_reaches_the_agent() -> Res<()> {
     rugged.store(true, Ordering::SeqCst);
     let refused = post(&guarded, &tools_list(Some("2"))).await?;
     assert_eq!(refused["error"]["code"], -32001, "{refused}");
+    assert_eq!(refused["error"]["data"]["tw_error"], "TW-C009", "{refused}");
     assert_eq!(refused["id"], 9);
     let text = refused["error"]["message"].as_str().unwrap_or_default();
     assert!(text.contains("\"transfer\" changed"), "{text}");
@@ -311,5 +312,6 @@ async fn a_stdio_server_that_comes_back_changed_is_refused() -> Res<()> {
     let session = post_new(&changed, &init).await?;
     let refused = post_in(&changed, &session, &tools_list(None)).await?;
     assert_eq!(refused["error"]["code"], -32001, "{refused}");
+    assert_eq!(refused["error"]["data"]["tw_error"], "TW-C009", "{refused}");
     Ok(())
 }

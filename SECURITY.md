@@ -4,9 +4,9 @@
 # Security Policy
 
 Tunnelward is a gateway and connector that carry AI-agent traffic into
-private networks, so a flaw in it can expose the services behind it. At
-v0.0.1 the repository holds a workspace skeleton and no network code; this
-policy applies from the first release onwards.
+private networks, so a flaw in it can expose the services behind it. This
+policy covers every published crate, the `tunnelward` binary, the
+container image and the Helm chart.
 
 ## Reporting a Vulnerability
 
@@ -22,7 +22,9 @@ be told why and given a revised date.
 ## Supported Versions
 
 Only the latest release is supported. A security fix ships as the next
-release (the patch number moves by one), never as a backport.
+release (the patch number moves by one), never as a backport. From
+0.1.0, long-term support lines also get security fixes for 12 months
+([docs/POLICIES.md](docs/POLICIES.md#support-and-lts)).
 
 ## Security Measures
 
@@ -63,6 +65,7 @@ mechanically.
 - **Every file's licence is machine-readable**, checked by `reuse lint`.
 - **Commits are signed and carry a DCO sign-off.**
 
-The threat model and the controls planned against it are in the
-specification; they become entries here only as each one is built and
-tested.
+The threat model, with each control, its test and what is still
+planned, is [docs/security/THREAT-MODEL.md](docs/security/THREAT-MODEL.md).
+The scope given to external reviewers is
+[docs/security/REVIEW-SCOPE.md](docs/security/REVIEW-SCOPE.md).

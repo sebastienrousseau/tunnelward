@@ -197,9 +197,9 @@ dependencies = [
 
 [[package]]
 name = "h2"
-version = "0.4.20"
+version = "0.4.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d29020232d6aa3fb1daca64c1127cf662cf97f254ae16c18c05b8ab635fc118"
+checksum = "b634322c4924093fe6a6e05ecbe5717cd3c6014934455f4ae8e5cf14ba3264a8"
 dependencies = [
  "atomic-waker",
  "bytes",
@@ -267,9 +267,9 @@ checksum = "df3b46402a9d5adb4c86a0cf463f42e19994e3ee891101b1841f30a545cb49a9"
 
 [[package]]
 name = "hyper"
-version = "1.12.0"
+version = "1.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2c3e324da4c95177d6291d4c8730197c0d1822f8a9766814a4a44fa5ab797c9c"
+checksum = "229c6ff5584df4c6becbfe00567128bac768c8cd32ebc8a8366bd81ed072e8f3"
 dependencies = [
  "atomic-waker",
  "bytes",
@@ -683,9 +683,9 @@ dependencies = [
 
 [[package]]
 name = "toml"
-version = "1.2.1+spec-1.1.0"
+version = "1.2.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d5755c51863cdac711f1956baf8eb9588e060755f7d3c4c979e70ea1e1f32cd7"
+checksum = "26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073"
 dependencies = [
  "indexmap",
  "serde_core",
@@ -707,9 +707,9 @@ dependencies = [
 
 [[package]]
 name = "toml_parser"
-version = "1.1.5+spec-1.1.0"
+version = "1.1.7+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "baa693a8032d7e1cada7d0041e96126df243179ff061456783ac7f12bda4744c"
+checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
 dependencies = [
  "winnow",
 ]
@@ -747,7 +747,7 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
 name = "tunnelward"
-version = "0.0.23"
+version = "0.0.24"
 dependencies = [
  "aws-lc-rs",
  "bytes",
@@ -774,7 +774,7 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-attest"
-version = "0.0.23"
+version = "0.0.24"
 dependencies = [
  "aws-lc-rs",
  "serde",
@@ -786,7 +786,7 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-audit"
-version = "0.0.23"
+version = "0.0.24"
 dependencies = [
  "aws-lc-rs",
  "serde",
@@ -796,7 +796,7 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-bench"
-version = "0.0.23"
+version = "0.0.24"
 dependencies = [
  "bytes",
  "http",
@@ -814,7 +814,7 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-conformance"
-version = "0.0.23"
+version = "0.0.24"
 dependencies = [
  "cbor4ii",
  "h2",
@@ -827,7 +827,7 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-connector"
-version = "0.0.23"
+version = "0.0.24"
 dependencies = [
  "aws-lc-rs",
  "bytes",
@@ -845,7 +845,7 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-crypto"
-version = "0.0.23"
+version = "0.0.24"
 dependencies = [
  "aws-lc-rs",
  "kyberlib",
@@ -856,7 +856,7 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-gateway"
-version = "0.0.23"
+version = "0.0.24"
 dependencies = [
  "aws-lc-rs",
  "bytes",
@@ -884,7 +884,7 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-identity"
-version = "0.0.23"
+version = "0.0.24"
 dependencies = [
  "aws-lc-rs",
  "bytes",
@@ -899,7 +899,7 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-mcp"
-version = "0.0.23"
+version = "0.0.24"
 dependencies = [
  "proptest",
  "serde",
@@ -909,11 +909,11 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-policy"
-version = "0.0.23"
+version = "0.0.24"
 
 [[package]]
 name = "tunnelward-proto"
-version = "0.0.23"
+version = "0.0.24"
 dependencies = [
  "cbor4ii",
  "proptest",
@@ -924,7 +924,7 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-risk"
-version = "0.0.23"
+version = "0.0.24"
 dependencies = [
  "aws-lc-rs",
  "tunnelward-audit",
@@ -932,7 +932,7 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-testpki"
-version = "0.0.23"
+version = "0.0.24"
 dependencies = [
  "bytes",
  "http",
@@ -1071,7 +1071,7 @@ checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 
 [[package]]
 name = "xtask"
-version = "0.0.23"
+version = "0.0.24"
 
 [[package]]
 name = "zeroize"

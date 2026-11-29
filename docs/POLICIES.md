@@ -25,6 +25,21 @@ Every release moves the patch number by one (0.0.1, 0.0.2, ...), prepared
 on a `feat/v0.0.N` branch and merged through one pull request. Until 0.1.0
 any release may change any API; the CHANGELOG says what changed.
 
+## Support and LTS
+
+- **Until 0.1.0**, only the latest release is supported. A security fix
+  ships as the next release; nothing is backported.
+- **From 0.1.0**, some releases are long-term support (LTS) lines.
+  0.1.0 starts the first; each later one is named as LTS in its release
+  notes. An LTS line gets fixes for security vulnerabilities, and for
+  defects that break its documented behaviour, for 12 months after its
+  release. The fixes are public, under the same licences, for everyone;
+  support agreements with response times are offered separately.
+- **To be decided before 0.1.0**: how an LTS fix is numbered. Each
+  release adds 0.0.1 to the version, so the next patch number after an
+  LTS release is the next mainline release; the scheme for LTS fixes,
+  and the branch they are made on, are set here before 0.1.0 ships.
+
 ## Dependencies
 
 No new third-party dependency without the maintainer's approval of that

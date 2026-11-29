@@ -582,15 +582,38 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
-name = "tunnelward-crypto"
-version = "0.0.11"
+name = "tunnelward-attest"
+version = "0.0.24"
 dependencies = [
+ "aws-lc-rs",
+ "serde",
+ "serde_json",
+ "tunnelward-audit",
+ "tunnelward-crypto",
+ "tunnelward-proto",
+]
+
+[[package]]
+name = "tunnelward-audit"
+version = "0.0.24"
+dependencies = [
+ "aws-lc-rs",
+ "serde",
+ "serde_json",
+ "tunnelward-crypto",
+]
+
+[[package]]
+name = "tunnelward-crypto"
+version = "0.0.24"
+dependencies = [
+ "aws-lc-rs",
  "rustls",
 ]
 
 [[package]]
 name = "tunnelward-gateway"
-version = "0.0.11"
+version = "0.0.24"
 dependencies = [
  "aws-lc-rs",
  "bytes",
@@ -603,15 +626,19 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-rustls",
+ "tunnelward-attest",
+ "tunnelward-audit",
  "tunnelward-crypto",
  "tunnelward-identity",
  "tunnelward-mcp",
+ "tunnelward-policy",
  "tunnelward-proto",
+ "tunnelward-risk",
 ]
 
 [[package]]
 name = "tunnelward-identity"
-version = "0.0.11"
+version = "0.0.24"
 dependencies = [
  "aws-lc-rs",
  "bytes",
@@ -625,15 +652,20 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-mcp"
-version = "0.0.11"
+version = "0.0.24"
 dependencies = [
  "serde",
  "serde_json",
+ "tunnelward-crypto",
 ]
 
 [[package]]
+name = "tunnelward-policy"
+version = "0.0.24"
+
+[[package]]
 name = "tunnelward-proto"
-version = "0.0.11"
+version = "0.0.24"
 dependencies = [
  "cbor4ii",
  "serde",
@@ -642,10 +674,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "tunnelward-risk"
+version = "0.0.24"
+dependencies = [
+ "aws-lc-rs",
+ "tunnelward-audit",
+]
+
+[[package]]
 name = "tw-fuzz"
 version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
+ "tunnelward-crypto",
  "tunnelward-gateway",
  "tunnelward-identity",
  "tunnelward-mcp",
