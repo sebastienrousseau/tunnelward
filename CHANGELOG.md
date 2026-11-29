@@ -7,6 +7,60 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.24]
+
+### Added
+
+- The external security review's brief: `docs/security/REVIEW-SCOPE.md`
+  names the code under review (`tunnelward-crypto`, `-identity`,
+  `-proto`), what to look at first (the in-house HPKE and X-Wing, then
+  the enrolment CA's pre-authentication parsing), what is already
+  checked mechanically and the known limitations.
+  `docs/security/THREAT-MODEL.md` lists 20 threats, each with its
+  control and the test that enforces it, or the release it is planned
+  for, including tool poisoning, rug pulls, tool squatting, injection
+  through results, delegation confusion and credential exposure.
+- Three fuzz targets, replayed and fuzzed in CI with the others: the
+  enrolment CA's signing-request reader (`csr`), the certificate readers
+  renewal uses (`certificate`) and gateway-blind mode's open (`blind`).
+- Each release now carries its SLSA provenance as an asset,
+  `tunnelward-<version>.intoto.jsonl`, so an asset can be checked
+  offline: `gh attestation verify <file> --owner sebastienrousseau
+  --bundle tunnelward-<version>.intoto.jsonl`.
+- The user manual (`docs/manual/`, eight chapters by task), and
+  migration guides from Cranker and from Cloudflare Tunnel
+  (`docs/migration/`).
+- `GOVERNANCE.md` (who decides, which changes need a proposal and an
+  ADR first, and how proposals reach the maintainer), `ROADMAP.md`, and
+  the support policy in `docs/POLICIES.md`: latest release only until
+  0.1.0, then public LTS lines with 12 months of security fixes.
+- Compliance mapping pack v1 (`docs/compliance/MAPPING.md`): Tunnelward's
+  controls against DORA, ISO/IEC 27001:2022, NIST SP 800-53 Rev. 5 and
+  the SOC 2 criteria, with evidence for each, what the deployer must
+  provide, and the known gaps. It is not a compliance claim and has not
+  been reviewed by an auditor.
+
+### Fixed
+
+- The tool-list guard's refusal carries `data.tw_error` `TW-C009`, so a
+  client can tell it from a policy denial (`TW-P001`), which uses the
+  same JSON-RPC code (-32001). `TW-C009` is in `docs/errors.md`.
+- `SECURITY.md` described a v0.0.1 skeleton and pointed at a threat
+  model outside the repository; it now covers what is published and
+  links the threat model.
+
+### Changed
+
+- `CONTRIBUTING.md`: a new dependency needs the maintainer's approval
+  of that named dependency before the code that needs it is written.
+- Dependencies: `h2` 0.4.21, `hyper` 1.13.0, `toml` 1.2.3 and
+  `toml_parser` 1.1.7; GitHub Actions `taiki-e/install-action` 2.90.9,
+  `github/codeql-action` 4.39.5, `sigstore/cosign-installer` 4.1.4 and
+  `ossf/scorecard-action` 2.6.0. `rand_core` stays on 0.6, the version
+  kyberlib uses (0.10 would no longer satisfy kyberlib's RNG traits in
+  the ML-KEM differential test); Dependabot now proposes only its patch
+  updates.
+
 ## [0.0.23]
 
 ### Added
