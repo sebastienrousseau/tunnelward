@@ -1,0 +1,62 @@
+<!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
+# 7. Operations
+
+## The admin API
+
+On `[listen] admin`, with `Authorization: Bearer <token>` unless it is
+on loopback:
+
+| Request | Answer |
+| :--- | :--- |
+| `GET /healthz` | 200 while the process runs |
+| `GET /readyz` | 200 once connectors can register, else 503 |
+| `GET /inventory` | connectors, routes and counters as JSON; `?redaction=internal` shows addresses |
+| `GET /metrics` | the same counters for Prometheus |
+| `POST /drain?connector=<hex>` (or `route=`, `peer=`) | drains the matching connections; `&deadline_ms=` cuts what is still running after it |
+| `POST /dark?peer=<ip>&on=true` (or `connector=`, `route=`) | the matching connections stay connected but get no new requests |
+| `GET /dark` | what is dark |
+
+[`deploy/grafana/tunnelward.json`](../../deploy/grafana/tunnelward.json)
+is a dashboard for the metrics. `[telemetry]` exports OTLP spans
+([`observe.rs`](../../crates/tw-cli/src/observe.rs)).
+
+`tunnelward crypto report --admin <addr>` lists each connector
+connection's TLS version, key exchange, cipher suite and key, for a
+cryptographic inventory.
+
+## Taking a host out of service
+
+To patch the host of some connectors without failing requests: turn
+them dark (`POST /dark?peer=<ip>&on=true`), wait for their requests to
+finish, stop them, then turn the peer back (`on=false`) once they are
+replaced. Or drain them directly (`POST /drain?peer=<ip>`).
+
+## Stopping and upgrading
+
+On SIGTERM or SIGINT, the gateway stops accepting, gives requests
+`[listen] drain_secs` (30 s) to finish, and exits 0; a connector lets
+its requests finish and exits 0. To upgrade connectors, replace them one
+at a time: the others carry the traffic. To upgrade gateways behind one
+DNS name, replace them one at a time; connectors reconnect to the new
+one. The Helm chart gives each pod 45 s before SIGKILL.
+
+## What reloads without a restart
+
+- TLS certificates and keys (`[tls]`, `[ingress]`), every `reload_secs`.
+- The policy file (`[policy] file`), when it changes.
+- The attestation revocation list (`[attestation] revoked`), when it
+  changes; it drains connections it revokes.
+- A connector's SVID files (`[identity] cert`, `key`), and SPIRE's
+  rotations; each new connection presents the current one.
+
+Everything else is read at start.
+
+## Leases
+
+Each connector connection has a lease (`[connectors] lease_secs`, an
+hour). Before it ends, the connector opens a successor, then the old
+connection finishes its requests (ADR 0005). Short leases make
+revocations and renewed certificates take effect sooner, at the cost of
+more handshakes.

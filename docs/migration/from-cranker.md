@@ -40,7 +40,8 @@ move routes one at a time (below).
 | `withDomain("api.example.org")` (3.0 only; default `*`) | `[register] domains = ["api.example.org"]`; empty means any host; `*.example.org` matches subdomains |
 | `withTarget(URI)` | `[target] url = "http://127.0.0.1:8080"` (or `unix:/path`, or a stdio MCP server) |
 | `withComponentName(...)` | The connector's SPIFFE ID (`[identity] spiffe_id`), which is proven rather than declared |
-| `withSlidingWindowSize(2)` (idle sockets per router) | Not needed: one HTTP/2 connection carries many requests; `[register] capacity` caps concurrent requests per connection |
+| `withSlidingWindowSize(2)` (idle sockets per router) | Not needed: the connector keeps two HTTP/2 connections to each gateway, each carrying many requests; `[register] capacity` caps concurrent requests per connection |
+| Several router URIs, one socket set per router | `[gateway] address` resolving to an address per gateway: the connector connects to each one |
 | `stop(timeout, unit)` drains in-flight requests | SIGTERM or SIGINT: the connector lets its requests finish; the gateway drains for `[listen] drain_secs` (default 30) |
 | `withRoutesKeepTime` (2 h: 503 within it, 404 after) | The same default: a route is kept 2 h after its last connector leaves, and requests wait then get 503 rather than 404. Settable through the `tunnelward-gateway` crate's `Config::routes_keep_time`; not yet a TOML key |
 | `withConnectorMaxWaitInMillis(5000)` | 2 s by default (`Config::max_wait`, FR-8), arrival order kept; not yet a TOML key |

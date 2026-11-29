@@ -1,0 +1,72 @@
+<!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
+# 6. The audit log and evidence
+
+The audit log records every request, every admin action and every
+connector registration, accepted or refused, as JSON Lines. Each line
+carries the hash of the one before it, and signed checkpoints cover the
+chain, so a removed, reordered or edited line is found by anyone with
+the public key, offline (ADR 0008). The format is in
+[`audit.rs`](../../crates/tw-cli/src/audit.rs).
+
+## Turning it on
+
+```bash
+tunnelward audit keygen --out audit.key   # audit.key, audit.key.pub, audit.key.pseudonym
+```
+
+```toml
+[audit]
+path = "audit.jsonl"
+key = "audit.key"
+checkpoint_every = 1000   # a signed checkpoint after this many lines
+checkpoint_secs = 60      # or after this long
+receipts = false          # true: a signed receipt on every answer
+```
+
+Checkpoints and receipts are signed with a composite ML-DSA-65 and
+Ed25519 key: both signatures must verify, so the log holds even if one
+of the two algorithms is broken (ADR 0007).
+
+## What it records, and what it does not
+
+For each request: who called (the OAuth client id, the AI provider the
+gateway saw, the evidence level, and any claim the evidence does not
+back), what (host, path, the MCP calls in the body), the decision, its
+error id and status, the risk score and its signals, `would_deny` in
+shadow mode, digests of the request and response bodies, and the time
+taken. Each connector registration is an entry of its own: the identity
+its certificate proved, what it claimed, the attestation and the MCP
+server it was admitted with, or why it was refused. Client addresses
+and certificates are kept as keyed-hash pseudonyms, with the
+`.pseudonym` key, and arguments and results as digests, never in the
+clear. `raw_days` (at most 30, 0 by default) keeps raw client
+addresses beside the log for that long, for incident response.
+[`docs/DPIA.md`](../DPIA.md) states each field for a data protection
+impact assessment.
+
+## Checking it
+
+```bash
+tunnelward audit verify --key audit.key.pub audit.jsonl
+```
+
+checks the chain, the order and every checkpoint's signature. After a
+key rotation, pass both public keys, comma-separated.
+
+## Receipts
+
+With `receipts = true`, every answer carries a `tw-receipt`: a signed
+statement of the call, its decision and digests, which the caller can
+keep and anyone can check without the log:
+
+```bash
+tunnelward receipt verify --key audit.key.pub <receipt>
+```
+
+## To a SIEM
+
+`tunnelward audit export audit.jsonl` writes the entries as OCSF 1.3.0
+events. `[audit.export]` ([`export.rs`](../../crates/tw-cli/src/export.rs))
+sends them live, over TLS, as they are written.
