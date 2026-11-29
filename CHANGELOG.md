@@ -43,8 +43,9 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 ### Fixed
 
 - Reading a certificate's validity no longer panics on a time field
-  holding non-ASCII text (`tunnelward-identity`): it is refused, as any
-  malformed time is. Found by the new `certificate` fuzz target. Not
+  holding non-ASCII text, or (in builds with overflow checks) on day 00
+  of March (`tunnelward-identity`): both are refused, as any malformed
+  time is. Found by the new `certificate` fuzz target. Not
   reachable from untrusted input: the gateway's renewal endpoint has
   webpki verify a presented SVID against its CA first, and the other
   callers read certificates the connector or gateway already holds.
