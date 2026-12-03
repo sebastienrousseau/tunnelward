@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>
+// SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The gateway's side of the audit log (FR-15, FR-18, G12, G14): what a

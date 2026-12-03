@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
 # SPDX-License-Identifier: GPL-3.0-only
 #
 # Machine-readable licensing, per the REUSE specification. Every source
@@ -7,14 +7,14 @@
 
 version = 1
 SPDX-PackageName = "tunnelward"
-SPDX-PackageSupplier = "Sebastien Rousseau <sebastian.rousseau@gmail.com>"
+SPDX-PackageSupplier = "Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>"
 SPDX-PackageDownloadLocation = "https://github.com/sebastienrousseau/tunnelward"
 
 # Written by cargo, cargo-vet and npm, which rewrite them whole.
 [[annotations]]
 path = ["Cargo.lock", "fuzz/Cargo.lock", "supply-chain/**", "scripts/stdio-reference/package.json", "scripts/stdio-reference/package-lock.json", "scripts/mcp-conformance/package.json", "scripts/mcp-conformance/package-lock.json"]
 precedence = "aggregate"
-SPDX-FileCopyrightText = "2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>"
+SPDX-FileCopyrightText = "2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>"
 SPDX-License-Identifier = "GPL-3.0-only"
 
 # Files with no comment syntax, a binary, and the README, whose template
@@ -22,14 +22,14 @@ SPDX-License-Identifier = "GPL-3.0-only"
 [[annotations]]
 path = [".gitignore", ".gitattributes", ".complexity-baseline", ".dependency-baseline", ".github/demo.gif", "README.md"]
 precedence = "aggregate"
-SPDX-FileCopyrightText = "2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>"
+SPDX-FileCopyrightText = "2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>"
 SPDX-License-Identifier = "GPL-3.0-only"
 
 # Fuzzing seeds: frames as bytes, replayed on every pull request.
 [[annotations]]
 path = ["fuzz/seeds/**"]
 precedence = "aggregate"
-SPDX-FileCopyrightText = "2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>"
+SPDX-FileCopyrightText = "2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>"
 SPDX-License-Identifier = "GPL-3.0-only"
 
 # TEST-ONLY certificates and keys, written by scripts/gen-test-pki.sh.
@@ -38,7 +38,7 @@ SPDX-License-Identifier = "GPL-3.0-only"
 [[annotations]]
 path = ["crates/tw-testpki/pki/**"]
 precedence = "aggregate"
-SPDX-FileCopyrightText = "2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>"
+SPDX-FileCopyrightText = "2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>"
 SPDX-License-Identifier = "MIT OR Apache-2.0"
 
 # The README logo: a Noun Project icon the maintainer holds a Pro licence
@@ -54,7 +54,7 @@ SPDX-License-Identifier = "LicenseRef-NounProject"
 [[annotations]]
 path = ["crates/tw-attest/tests/vectors/**"]
 precedence = "aggregate"
-SPDX-FileCopyrightText = "2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>"
+SPDX-FileCopyrightText = "2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>"
 SPDX-License-Identifier = "GPL-3.0-only"
 
 # passmcp's statement fixture, copied unchanged from passmcp-reporting
@@ -62,14 +62,14 @@ SPDX-License-Identifier = "GPL-3.0-only"
 [[annotations]]
 path = ["crates/tw-attest/tests/vectors/statement.json"]
 precedence = "override"
-SPDX-FileCopyrightText = "2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>"
+SPDX-FileCopyrightText = "2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>"
 SPDX-License-Identifier = "Apache-2.0"
 
 # The Grafana dashboard: JSON has no comment syntax.
 [[annotations]]
 path = ["deploy/grafana/tunnelward.json"]
 precedence = "aggregate"
-SPDX-FileCopyrightText = "2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>"
+SPDX-FileCopyrightText = "2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>"
 SPDX-License-Identifier = "GPL-3.0-only"
 
 # X-Wing's known-answer vectors, reproduced unchanged from
