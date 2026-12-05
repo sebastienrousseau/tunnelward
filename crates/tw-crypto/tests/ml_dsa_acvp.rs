@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>
+// SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! ML-DSA-65 against NIST's ACVP vectors (`vectors/ml-dsa-65-acvp.txt`):

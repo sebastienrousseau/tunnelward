@@ -158,8 +158,8 @@ user-id = 55123
 user-login = "rust-lang-owner"
 
 [[publisher.kyberlib]]
-version = "0.0.18"
-when = "2026-11-27"
+version = "0.0.21"
+when = "2026-12-05"
 trusted-publisher = "github:sebastienrousseau/kyberlib"
 
 [[publisher.libc]]
@@ -189,8 +189,8 @@ user-login = "matklad"
 user-name = "Alex Kladov"
 
 [[publisher.pin-project-lite]]
-version = "0.2.17"
-when = "2026-02-27"
+version = "0.2.19"
+when = "2026-12-02"
 trusted-publisher = "github:taiki-e/pin-project-lite"
 
 [[publisher.proc-macro2]]

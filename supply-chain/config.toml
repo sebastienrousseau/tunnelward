@@ -25,6 +25,42 @@ url = "https://raw.githubusercontent.com/mozilla/supply-chain/main/audits.toml"
 [imports.zcash]
 url = "https://raw.githubusercontent.com/zcash/rust-ecosystem/main/supply-chain/audits.toml"
 
+[policy.tunnelward]
+audit-as-crates-io = false
+
+[policy.tunnelward-attest]
+audit-as-crates-io = false
+
+[policy.tunnelward-audit]
+audit-as-crates-io = false
+
+[policy.tunnelward-conformance]
+audit-as-crates-io = false
+
+[policy.tunnelward-connector]
+audit-as-crates-io = false
+
+[policy.tunnelward-crypto]
+audit-as-crates-io = false
+
+[policy.tunnelward-gateway]
+audit-as-crates-io = false
+
+[policy.tunnelward-identity]
+audit-as-crates-io = false
+
+[policy.tunnelward-mcp]
+audit-as-crates-io = false
+
+[policy.tunnelward-policy]
+audit-as-crates-io = false
+
+[policy.tunnelward-proto]
+audit-as-crates-io = false
+
+[policy.tunnelward-risk]
+audit-as-crates-io = false
+
 [[exemptions.bitflags]]
 version = "2.13.2"
 criteria = "safe-to-run"

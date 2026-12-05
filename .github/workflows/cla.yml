@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
 # SPDX-License-Identifier: GPL-3.0-only
 #
 # CLA bot (D8). Asks each pull-request author to accept docs/cla/ICLA.md
@@ -13,6 +13,11 @@
 # signatures/cla.json there and fails once by design; reruns pass.
 
 name: CLA
+
+# pull_request_target needs the repository Actions policy "CLA bot: allow
+# pull_request_target for cla.yml only" (Settings > Actions > Policies):
+# GitHub blocks the event on public repositories by default since
+# 2 December 2026. This workflow never checks out pull request code.
 
 on:
   issue_comment:
