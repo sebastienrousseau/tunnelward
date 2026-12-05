@@ -21,6 +21,15 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   are on crates.io, it needs a `policy.<crate>.audit-as-crates-io = false`
   entry for each of the 12, which `supply-chain/config.toml` now has.
 
+### Fixed
+
+- The required `cla` check runs again. Since 2 December 2026 GitHub
+  blocks `pull_request_target` on public repositories unless an Actions
+  event policy allows it, so the CLA workflow failed to start and every
+  pull request stayed blocked. A repository Actions policy now allows
+  `pull_request_target` and `issue_comment` for `.github/workflows/cla.yml`
+  only; every other workflow keeps the default block.
+
 ## [0.0.24]
 
 ### Added

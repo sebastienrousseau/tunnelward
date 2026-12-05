@@ -14,6 +14,11 @@
 
 name: CLA
 
+# pull_request_target needs the repository Actions policy "CLA bot: allow
+# pull_request_target for cla.yml only" (Settings > Actions > Policies):
+# GitHub blocks the event on public repositories by default since
+# 2 December 2026. This workflow never checks out pull request code.
+
 on:
   issue_comment:
     types: [created]
