@@ -7,6 +7,21 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.26]
+
+### Security
+
+- `cross-spawn` 7.1.1 (was 7.0.6) in the MCP conformance harness
+  (`scripts/mcp-conformance`), fixing GHSA-ghv9-86vm-4v8m (critical),
+  GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f (high). An npm override
+  keeps any earlier version from resolving. The harness is a test
+  image, not part of the gateway or connector.
+
+### Changed
+
+- `http` 1.6.0 (was 1.5.0).
+- CI: `taiki-e/install-action` 2.90.12 (was 2.90.10).
+
 ## [0.0.25]
 
 ### Changed
