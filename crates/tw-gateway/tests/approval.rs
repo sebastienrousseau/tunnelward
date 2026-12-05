@@ -30,7 +30,7 @@ use tunnelward_testpki as pki;
 use common::agent::{Agent, ISSUER, RESOURCE, agent, transfer};
 use common::ingress::{h1, ingress_config, start_ingress};
 use common::jwt::{Signer, b64, now};
-use common::{Res, audit_sink, connector_config, registration};
+use common::{Res, audit_sink, connector_config, eventually, registration};
 
 const IDP: &str = "https://idp.example.org";
 const CLIENT: &str = "tunnelward-approvals";
@@ -330,12 +330,18 @@ async fn an_approved_call_runs_once_and_a_changed_one_needs_its_own_approval() -
     );
     elicited(&call(&s, 5).await?)?;
     assert_eq!(s.runs.load(Ordering::SeqCst), 1, "once, and only that call");
-    let log = std::fs::read_to_string(&s.log)?;
-    assert!(
-        log.contains(r#""action":"approve""#) && log.contains(r#""actor":"alice""#),
-        "{log}"
-    );
-    Ok(())
+    // The sink writes on its own thread: wait for the entry to land.
+    eventually("the approval in the audit log", || {
+        approved_by_alice(&s.log)
+    })
+    .await
+}
+
+/// Whether the audit log at `path` holds alice's approval yet.
+fn approved_by_alice(path: &std::path::Path) -> bool {
+    std::fs::read_to_string(path).is_ok_and(|log| {
+        log.contains(r#""action":"approve""#) && log.contains(r#""actor":"alice""#)
+    })
 }
 
 #[tokio::test]

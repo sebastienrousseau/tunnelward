@@ -29,6 +29,9 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   pull request stayed blocked. A repository Actions policy now allows
   `pull_request_target` and `issue_comment` for `.github/workflows/cla.yml`
   only; every other workflow keeps the default block.
+- The approval test waits for the audit log to hold the approval
+  instead of reading it once: the sink writes on its own thread, and on
+  Windows the read could come first.
 
 ## [0.0.24]
 
