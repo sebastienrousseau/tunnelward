@@ -329,9 +329,9 @@ dependencies = [
 
 [[package]]
 name = "kyberlib"
-version = "0.0.18"
+version = "0.0.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1690eed0fe3728415236ed98a21304bb3f5974fcf37e2614dfbdf182db174c5d"
+checksum = "a8d69c92bbfa4abe32320375ff9aac3688d7e2dc4332c5bdba8607183be08442"
 dependencies = [
  "rand_core 0.6.4",
  "zeroize",
@@ -377,9 +377,9 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.17"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pkg-config"

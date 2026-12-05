@@ -7,6 +7,20 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.25]
+
+### Changed
+
+- `kyberlib` 0.0.21 (was 0.0.18), still a test dependency of
+  `tunnelward-crypto` only. No other package moves in `Cargo.lock`, and
+  the X-Wing known-answer and ML-KEM differential tests pass on it.
+- `taiki-e/install-action` 2.90.10 in CI (Dependabot #33).
+- `pin-project-lite` 0.2.19: 0.2.17 was yanked, which failed `cargo deny`'s
+  yanked-crate check on `main`.
+- `cargo vet` runs again without `--locked`: since the workspace crates
+  are on crates.io, it needs a `policy.<crate>.audit-as-crates-io = false`
+  entry for each of the 12, which `supply-chain/config.toml` now has.
+
 ## [0.0.24]
 
 ### Added
