@@ -229,11 +229,11 @@ user-login = "ctz"
 user-name = "Joe Birr-Pixton"
 
 [[publisher.rustls]]
-version = "0.23.37"
-when = "2026-02-24"
-user-id = 209038
-user-login = "cpu"
-user-name = "Daniel McCarney"
+version = "0.23.48"
+when = "2026-12-03"
+user-id = 2751
+user-login = "ctz"
+user-name = "Joe Birr-Pixton"
 
 [[publisher.rustls-pki-types]]
 version = "1.15.1"
@@ -589,21 +589,6 @@ who = "Alex Crichton <alex@alexcrichton.com>"
 criteria = "safe-to-deploy"
 delta = "0.10.0 -> 0.10.1"
 notes = "Minor logging-based updated fixing a recent advisory for the crate."
-
-[[audits.bytecode-alliance.audits.rustls]]
-who = "Alex Crichton <alex@alexcrichton.com>"
-criteria = "safe-to-deploy"
-delta = "0.23.37 -> 0.23.45"
-notes = """
-A relatively large update, but no new `unsafe` and nothing awry here. Lots of
-protocol/etc updates which I'm not personally an expert within but the rustls
-maintainers are relatively well trusted as well.
-"""
-
-[[audits.bytecode-alliance.audits.rustls]]
-who = "Pat Hickey <p.hickey@f5.com>"
-criteria = "safe-to-deploy"
-delta = "0.23.45 -> 0.23.46"
 
 [[audits.bytecode-alliance.audits.shlex]]
 who = "Alex Crichton <alex@alexcrichton.com>"
