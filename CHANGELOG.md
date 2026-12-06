@@ -7,6 +7,15 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.27]
+
+### Changed
+
+- `rustls` 0.23.48 (was 0.23.46). `supply-chain/audits.toml` now trusts
+  Joe Birr-Pixton (ctz), a rustls maintainer who published this release,
+  for `rustls`, alongside Daniel McCarney (cpu). He is already trusted
+  for `rustls-webpki`.
+
 ## [0.0.26]
 
 ### Security
