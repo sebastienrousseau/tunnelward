@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-only
+
+name: Feature request
+description: Something Tunnelward should check, allow, record or integrate with
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do that Tunnelward makes hard or impossible? Describe the situation, not the feature.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like Tunnelward to do
+      description: If it is a check, say what it would refuse and what it would let through.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do today instead
+      description: The other tool, the script, the manual step. This is often the most useful part.
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: I have checked the roadmap (ROADMAP.md) and the "When not to use" section of the README

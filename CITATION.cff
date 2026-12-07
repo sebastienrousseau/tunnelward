@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-only
+
+cff-version: 1.2.0
+title: "Tunnelward: an outbound-only, attested, post-quantum tunnel for MCP servers and internal tools"
+message: "If you use this software, please cite it using these metadata."
+type: software
+authors:
+  - family-names: Rousseau
+    given-names: Sebastien
+version: "0.0.26"
+repository-code: "https://github.com/sebastienrousseau/tunnelward"
+abstract: >-
+  Tunnelward lets an MCP server or internal tool behind a firewall dial
+  out to a gateway, prove its workload identity and passmcp attestation,
+  and serve AI agents through that gateway with no inbound port. Every
+  hop uses hybrid post-quantum TLS (X25519MLKEM768); each MCP call is
+  checked against a per-tool policy and recorded in a hash-chained audit
+  log with composite ML-DSA-65 and Ed25519 signed checkpoints, which
+  anyone can verify offline.
+keywords:
+  - model-context-protocol
+  - mcp
+  - reverse-tunnel
+  - post-quantum
+  - spiffe
+  - audit-log
+  - rust
+license: GPL-3.0-only

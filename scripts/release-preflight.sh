@@ -67,6 +67,7 @@ fi
 
 echo "== README and demo"
 check "README in step with $version (scripts/readme-check.sh)" bash scripts/readme-check.sh
+check "CITATION.cff and links in step (scripts/docs-check.sh)" bash scripts/docs-check.sh
 # The demo shows `tunnelward --version`, so it is rendered again after
 # every version bump: its last commit must descend from the bump.
 bump="$(git log --format=%H --reverse -S"version = \"$version\"" -- Cargo.toml | head -1)"

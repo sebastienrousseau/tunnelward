@@ -26,9 +26,12 @@ cargo xtask ci
 Runs, in order and stopping at the first failure: `cargo fmt --check`,
 `cargo clippy` with warnings denied, `cargo test`, `cargo doc` with
 warnings denied, `cargo deny check`, `scripts/licence-boundary.sh`,
-`cargo vet`, `reuse lint`, `scripts/semver.sh` (`cargo semver-checks`
-against crates.io, so it needs the network and `cargo install
-cargo-semver-checks --locked`), `scripts/complexity.sh` and
+`scripts/unsafe-boundary.sh`, `cargo vet` (`scripts/vet.sh`),
+`reuse lint`, `scripts/readme-check.sh`, `scripts/docs-check.sh` (the
+community files, `docs/ARCHITECTURE.md`, `CITATION.cff`'s version and
+every relative Markdown link), `scripts/semver.sh` (`cargo
+semver-checks` against crates.io, so it needs the network and `cargo
+install cargo-semver-checks --locked`), `scripts/complexity.sh` and
 `scripts/deps-baseline.sh` (no third-party crate beyond
 `.dependency-baseline`). CI runs this
 command and nothing else on Linux x86_64, so passing it locally means

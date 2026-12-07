@@ -31,6 +31,15 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   key, a cut signature, a forged ML-DSA half, a forged Ed25519 half, a
   lying key id, version 2, a payload that is not JSON and two kinds of
   garbage. `scripts/sdk-interop.sh` runs it.
+- `docs/ARCHITECTURE.md`: the two connections, the order the ingress
+  checks a request in, the crates with their licences and dependencies,
+  where state lives and the trust boundaries.
+- `SUPPORT.md`, `CITATION.cff`, issue templates (bug, feature, and a
+  link to private vulnerability reporting) and a pull request template.
+- `scripts/docs-check.sh`, in the gate and the release preflight: the
+  files above exist, `CITATION.cff` names the workspace version, and
+  every relative link in a tracked Markdown file resolves (156 today).
+  It reads no network, so links to other sites are not checked.
 
 ### Changed
 
