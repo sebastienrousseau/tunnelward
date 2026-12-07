@@ -10,6 +10,7 @@ mod attest;
 mod audit;
 mod backend;
 mod blind;
+mod completions;
 mod config;
 mod conformance;
 mod connector;
@@ -22,6 +23,7 @@ mod enrol;
 mod enrolled;
 mod export;
 mod gateway;
+mod man;
 mod observe;
 mod operator;
 mod policy;
@@ -112,6 +114,10 @@ Commands:
   control keygen --out <file>
                  Make the key that signs policy bundles; gateways trust
                  <file>.pub
+  man
+                 Print this manual page, as roff (`man -l -` reads it)
+  completions <bash|zsh|fish|powershell>
+                 Print a completion script for the shell
 
 Options:
   -h, --help     Print this help
@@ -424,7 +430,7 @@ fn attest(args: &[String]) -> Result<(), Outcome> {
 type Command = fn(&[String]) -> Result<(), Outcome>;
 
 /// Every command, by the names that call it.
-const COMMANDS: [(&[&str], Command); 18] = [
+const COMMANDS: [(&[&str], Command); 20] = [
     (&["-h", "--help"], |_| {
         print!("{USAGE}");
         Ok(())
@@ -449,6 +455,8 @@ const COMMANDS: [(&[&str], Command); 18] = [
     (&["crypto"], crypto::command),
     (&["operator"], operator::command),
     (&["blind"], blind::command),
+    (&["man"], man::command),
+    (&["completions"], completions::command),
 ];
 
 fn dispatch(args: &[String]) -> Outcome {

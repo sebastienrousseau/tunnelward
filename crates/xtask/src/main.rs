@@ -103,6 +103,12 @@ const STEPS: &[Step] = &[
         env: &[],
     },
     Step {
+        name: "install",
+        program: "bash",
+        args: &["scripts/install-smoke.sh"],
+        env: &[],
+    },
+    Step {
         name: "semver",
         program: "bash",
         args: &["scripts/semver.sh"],

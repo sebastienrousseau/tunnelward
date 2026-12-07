@@ -74,6 +74,12 @@ checksums, an SBOM and build provenance, are on each
 [GitHub Release](https://github.com/sebastienrousseau/tunnelward/releases).
 A container image is at `ghcr.io/sebastienrousseau/tunnelward`.
 
+From a checkout, `make install` puts the binary, its manual page and
+bash, zsh and fish completions under `PREFIX` (default `/usr/local`;
+`DESTDIR` stages it for a package). Any copy of the binary prints them
+too: `tunnelward man` and `tunnelward completions
+bash|zsh|fish|powershell`.
+
 ### As a Rust library
 
 ```toml
@@ -172,6 +178,7 @@ its own.
 | Audit log | Every request, admin action and connector registration (accepted or refused, with the identity the certificate proves and the attestation it was admitted with) in a hash-chained JSON Lines log with composite ML-DSA-65 + Ed25519 signed checkpoints; client addresses and certificates as keyed-hash pseudonyms, arguments and results as digests; raw addresses only on opt-in, beside the chain, for at most 30 days (`[audit]`, `tunnelward audit verify`, `audit export` to OCSF 1.3.0) | Shipped in 0.0.14; registrations Shipped in 0.0.18 |
 | Call receipts | An opt-in signed `tw-receipt` on every answer, naming the request, caller, calls, decision and status, checked offline with `tunnelward receipt verify` | Shipped in 0.0.14 |
 | Receipt verifiers in the SDKs | A caller checks a `tw-receipt` in its own code with only its runtime: TypeScript on Node 24.7 or later, Java on JDK 25 or later (`sdk/*/receipt`); both halves of the composite signature must verify, with the same verdicts as the CLI | Shipped in 0.0.26 |
+| Manual page and completions | `tunnelward man` and `tunnelward completions bash\|zsh\|fish\|powershell`, generated from the help text, and `make install` with `PREFIX` and `DESTDIR` | Shipped in 0.0.26 |
 | Admission by attestation | A route can admit only connectors that present a passmcp statement about one of its targets, signed (cosign or DSSE) by a key the gateway trusts, recent enough and with the checks the route requires; revoking a statement drains its connections (`[attestation]`, `tunnelward attest verify`) | Shipped in 0.0.15 |
 | Risk scoring | Every request scored 0 to 100 from velocity per client, tool and IP prefix (counted across gateways), tool-sequence drift, canary tools and canary records; policy can forbid by score (`risk = 70`); a canary refuses the call and ends the session (`TW-I013`); the score is in the audit entry and the span (`[risk]`) | Shipped in 0.0.16 |
 | Telemetry | RED metrics per route on `/metrics` (exemplars in OpenMetrics) and a Grafana dashboard; a span per request as OTLP/HTTP JSON, continuing the client's trace, with route, tools, identities, TLS group and risk (`[telemetry]`); no OpenTelemetry SDK | Shipped in 0.0.16 |

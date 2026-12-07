@@ -31,6 +31,14 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   key, a cut signature, a forged ML-DSA half, a forged Ed25519 half, a
   lying key id, version 2, a payload that is not JSON and two kinds of
   garbage. `scripts/sdk-interop.sh` runs it.
+- `tunnelward man` prints the manual page (roff) and `tunnelward
+  completions bash|zsh|fish|powershell` a completion script, both
+  generated from the help text, so a command added there appears in
+  both. No new dependency.
+- `GNUmakefile`: `make install` and `make uninstall` honour `PREFIX`
+  and `DESTDIR` and install the binary, manual page, completions and
+  licence texts. `scripts/install-smoke.sh`, in the gate, stages an
+  install, runs the binary from it and checks uninstall leaves nothing.
 - `docs/ARCHITECTURE.md`: the two connections, the order the ingress
   checks a request in, the crates with their licences and dependencies,
   where state lives and the trust boundaries.
