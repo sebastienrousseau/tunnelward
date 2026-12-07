@@ -583,7 +583,7 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
 name = "tunnelward-attest"
-version = "0.0.25"
+version = "0.0.26"
 dependencies = [
  "aws-lc-rs",
  "serde",
@@ -595,7 +595,7 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-audit"
-version = "0.0.25"
+version = "0.0.26"
 dependencies = [
  "aws-lc-rs",
  "serde",
@@ -605,7 +605,7 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-crypto"
-version = "0.0.25"
+version = "0.0.26"
 dependencies = [
  "aws-lc-rs",
  "rustls",
@@ -613,7 +613,7 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-gateway"
-version = "0.0.25"
+version = "0.0.26"
 dependencies = [
  "aws-lc-rs",
  "bytes",
@@ -638,7 +638,7 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-identity"
-version = "0.0.25"
+version = "0.0.26"
 dependencies = [
  "aws-lc-rs",
  "bytes",
@@ -652,7 +652,7 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-mcp"
-version = "0.0.25"
+version = "0.0.26"
 dependencies = [
  "serde",
  "serde_json",
@@ -661,11 +661,11 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-policy"
-version = "0.0.25"
+version = "0.0.26"
 
 [[package]]
 name = "tunnelward-proto"
-version = "0.0.25"
+version = "0.0.26"
 dependencies = [
  "cbor4ii",
  "serde",
@@ -675,7 +675,7 @@ dependencies = [
 
 [[package]]
 name = "tunnelward-risk"
-version = "0.0.25"
+version = "0.0.26"
 dependencies = [
  "aws-lc-rs",
  "tunnelward-audit",
