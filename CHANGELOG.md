@@ -18,6 +18,20 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   second applied to untrusted input. The workspace now requires 1.0.157,
   so no affected version can resolve.
 
+### Added
+
+- Signed-receipt verification in the TypeScript and Java SDKs
+  (`sdk/typescript/receipt`, `sdk/java/receipt`). A caller checks a
+  `tw-receipt` offline with nothing but its runtime: Node 24.7 or later,
+  or JDK 25 or later. Both check the composite signature (Ed25519 and
+  ML-DSA-65, both must verify), the format version and the key id, and
+  report the same four reasons as `tunnelward receipt verify`.
+- `crates/tw-audit/tests/sdk_receipts.rs` runs both verifiers against
+  receipts the Rust side issues: a good one, a changed byte, another
+  key, a cut signature, a forged ML-DSA half, a forged Ed25519 half, a
+  lying key id, version 2, a payload that is not JSON and two kinds of
+  garbage. `scripts/sdk-interop.sh` runs it.
+
 ## [0.0.25]
 
 ### Security

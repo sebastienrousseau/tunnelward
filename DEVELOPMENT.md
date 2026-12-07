@@ -63,14 +63,17 @@ TW_SERVER=https://127.0.0.1:<port> KUBECTL="colima ssh -- sudo k3s kubectl" \
 
 The port is the `server:` in `/etc/rancher/k3s/k3s.yaml` inside the VM.
 
-## The gateway-blind SDK helpers
+## The SDKs
 
 `scripts/sdk-interop.sh` runs the TypeScript and Java agent helpers
 (`sdk/typescript/blind`, `sdk/java/blind`) against the Rust connector
-side, both directions (ADR 0016). It needs Node 24.7 or later and JDK 25
-or later, and fails rather than skips when either is missing. CI runs
-the Java half; its Node has no ML-KEM, so run the script before every
-release and after any change to `sdk/*/blind` or the wire format.
+side, both directions (ADR 0016), and the TypeScript and Java receipt
+verifiers (`sdk/typescript/receipt`, `sdk/java/receipt`) against
+receipts the Rust side issues (ADR 0008). It needs Node 24.7 or later
+and JDK 25 or later, and fails rather than skips when either is missing.
+CI runs the Java blind helper only; its Node has no ML-KEM, so run the
+script before every release and after any change to `sdk/` or either
+wire format.
 
 ## MCP compliance: passmcp and the conformance suite
 

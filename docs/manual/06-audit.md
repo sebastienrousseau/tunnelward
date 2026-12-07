@@ -65,6 +65,12 @@ keep and anyone can check without the log:
 tunnelward receipt verify --key audit.key.pub <receipt>
 ```
 
+A caller can check them in its own code too, with nothing but its
+runtime: the TypeScript verifier on Node 24.7 or later
+([`sdk/typescript/receipt`](../../sdk/typescript/receipt/README.md)) and
+the Java one on JDK 25 or later
+([`sdk/java/receipt`](../../sdk/java/receipt/README.md)).
+
 ## To a SIEM
 
 `tunnelward audit export audit.jsonl` writes the entries as OCSF 1.3.0
