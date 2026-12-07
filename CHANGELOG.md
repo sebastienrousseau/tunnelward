@@ -7,6 +7,17 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.26]
+
+### Security
+
+- `serde_json` 1.0.157 (was 1.0.154), fixing RUSTSEC-2026-0649 (a
+  `RawValue` read from a `Map` skipped JSON validation) and
+  RUSTSEC-2026-0650 (crafted input could exhaust the stack past the
+  128-level nesting limit). The gateway parses JSON from agents, so the
+  second applied to untrusted input. The workspace now requires 1.0.157,
+  so no affected version can resolve.
+
 ## [0.0.25]
 
 ### Security
