@@ -32,6 +32,13 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   lying key id, version 2, a payload that is not JSON and two kinds of
   garbage. `scripts/sdk-interop.sh` runs it.
 
+### Changed
+
+- The roadmap moves by two releases: 0.0.25 carried only dependency and
+  CI fixes, and 0.0.26 carries the receipt verifiers. The .NET SDK is
+  planned for 0.0.27, supply chain for 0.0.28, and tool trust for
+  0.0.33 to 0.0.38; the threat model's planned versions follow.
+
 ## [0.0.25]
 
 ### Security

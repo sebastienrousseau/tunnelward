@@ -73,11 +73,11 @@ own logic.
 | Spoofing a connector | A rogue connector registers `mcp/payments` | Mutual TLS with an X.509-SVID; the register frame's SPIFFE ID must be the certificate's (`admit.rs`); a route belongs to the identity holding it or to those `[[connectors.owners]]` names (FR-3) | Built: `tw-gateway/tests/ownership.rs`, `admission.rs` |
 | Admitting an untested server | A connector fronts a server nobody reviewed | Admission by a signed passmcp statement about the route's target, recent enough, not revoked (FR-5, ADR 0009); the connector reports its server's name and version (ADR 0017) | Built: `tw-gateway/tests/attestation.rs`, `registration_audit.rs` |
 | Rug pull | A reviewed tool comes back with a rewritten description or schema | Per-tool SHA-256 digests pinned at registration; a new or changed tool, or another server, is replaced with a JSON-RPC error before the agent sees it (ADR 0017) | Built: `tw-connector/tests/pinned.rs` |
-| Tool poisoning | A tool description tells the agent to read a key file | Enforcement outside the model: per-tool policy, deny by default (FR-4), approval of high-impact calls (FR-17). Deterministic checks on tool metadata at registration | Policy and approval built (`tw-gateway/tests/policy.rs`, `approval.rs`); metadata checks planned (v0.0.31) |
-| Tool squatting and shadowing | Two servers expose `transfer`, or a homoglyph of it | Routes owned by identity. Normalised tool names, duplicates across routes refused | Ownership built (`ownership.rs`); names planned (v0.0.31) |
-| Injection through results | A tool's answer carries instructions for the agent's next call | Policy decides each call on its own. Result checks on routes that are not gateway-blind | Planned (v0.0.32) |
+| Tool poisoning | A tool description tells the agent to read a key file | Enforcement outside the model: per-tool policy, deny by default (FR-4), approval of high-impact calls (FR-17). Deterministic checks on tool metadata at registration | Policy and approval built (`tw-gateway/tests/policy.rs`, `approval.rs`); metadata checks planned (v0.0.33) |
+| Tool squatting and shadowing | Two servers expose `transfer`, or a homoglyph of it | Routes owned by identity. Normalised tool names, duplicates across routes refused | Ownership built (`ownership.rs`); names planned (v0.0.33) |
+| Injection through results | A tool's answer carries instructions for the agent's next call | Policy decides each call on its own. Result checks on routes that are not gateway-blind | Planned (v0.0.34) |
 | Tampering in transit | Rewriting a call between agent and service | TLS 1.3 on every hop, no TLS 1.2 compiled in | Built: `tw-crypto/tests/handshake.rs` |
-| Tampering by a compromised gateway | The gateway rewrites a tool's answer | Gateway-blind mode seals the call and its answer (ADR 0016, experimental). Connector-signed answer digests in call receipts | Blind mode built (`tw-gateway/tests/blind.rs`); signed answers planned (v0.0.36) |
+| Tampering by a compromised gateway | The gateway rewrites a tool's answer | Gateway-blind mode seals the call and its answer (ADR 0016, experimental). Connector-signed answer digests in call receipts | Blind mode built (`tw-gateway/tests/blind.rs`); signed answers planned (v0.0.38) |
 | Repudiation | "The agent never called that tool" | Hash-chained audit log with composite ML-DSA-65 + Ed25519 signed checkpoints and per-call receipts; registrations recorded (FR-10, FR-15) | Built: `tw-audit/tests/log.rs`, `tw-gateway/tests/audit.rs`, `registration_audit.rs` |
 | Harvest now, decrypt later | Recording connector traffic for a future quantum computer | X25519MLKEM768 offered first on every hop; `HybridOnly` refuses classical-only peers | Built: `tw-crypto/tests/handshake.rs` |
 | Disclosure to the gateway operator | The operator reads payment arguments | Gateway-blind mode: HPKE with X-Wing to the connector's key; the gateway routes and polices by tool name but reads neither call nor answer | Built, experimental: `tw-gateway/tests/blind.rs` |
@@ -86,10 +86,10 @@ own logic.
 | Choosing one's own address | A forged `X-Forwarded-For` | Forwarding and PROXY headers believed only from `[ingress] trusted_proxies`; those a sender adds are removed | Built: `tw-gateway/tests/ingress.rs` |
 | Token replay | A leaked bearer token used from another host | Tokens bound to a TLS certificate (RFC 8705), `jti` cache, idempotency keys on high-impact tools (FR-13) | Built: `tw-gateway/tests/cert_bound.rs`, `dpop.rs`, `idempotency.rs` |
 | Elevation of privilege | An agent with a read scope calls a write tool | Per-tool policy (FR-4, ADR 0006); OAuth scopes and resource indicators (RFC 8707) checked per call | Built: `tw-gateway/tests/policy.rs`, `agent_auth.rs` |
-| Delegation confusion | An agent acting for a user calls what the user may not | OAuth subject and client per call. RFC 8693 `act` chains, user and non-user personas, the agent never exceeding its user | Subject and client built (`agent_auth.rs`); delegation planned (v0.0.33) |
+| Delegation confusion | An agent acting for a user calls what the user may not | OAuth subject and client per call. RFC 8693 `act` chains, user and non-user personas, the agent never exceeding its user | Subject and client built (`agent_auth.rs`); delegation planned (v0.0.35) |
 | Abuse through allowed tools | An injected agent exports data one permitted call at a time | Risk score, canaries, out-of-band approval (FR-16, FR-17) | Built: `tw-gateway/tests/risk.rs`, `approval.rs` |
-| Credential exposure | A static key for the downstream system sits in the agent's config | Agent tokens are never forwarded to connectors. The connector attaching the downstream credential itself | Forwarding rule built (`agent_auth.rs`); injection planned (v0.0.34) |
-| Denial of service | Header floods, stream floods, slow peers, registration storms | Hard limits checked before allocation (`tw-proto/src/limits.rs`), `h2`'s rapid-reset mitigation, timeouts on every wait, per-address token buckets; per-identity limits | Built: `tw-gateway/tests/ingress_limits.rs`, `cranker.rs`, `tw-proto/tests/properties.rs`; per-identity planned (v0.0.33) |
+| Credential exposure | A static key for the downstream system sits in the agent's config | Agent tokens are never forwarded to connectors. The connector attaching the downstream credential itself | Forwarding rule built (`agent_auth.rs`); injection planned (v0.0.36) |
+| Denial of service | Header floods, stream floods, slow peers, registration storms | Hard limits checked before allocation (`tw-proto/src/limits.rs`), `h2`'s rapid-reset mitigation, timeouts on every wait, per-address token buckets; per-identity limits | Built: `tw-gateway/tests/ingress_limits.rs`, `cranker.rs`, `tw-proto/tests/properties.rs`; per-identity planned (v0.0.35) |
 | A stolen connector key | An SVID key copied from a host | Short-lived SVIDs (enrolment default 3,600 s); revoking an enrolment stops renewal; drain by connector, route or peer | Built: `tw-gateway/tests/enrolment.rs`, `drain.rs` |
 
 ## Known gaps
@@ -99,7 +99,7 @@ The planned rows above, and:
 - No certificate revocation lists or OCSP: a stolen SVID stays valid
   until it expires (at most one lifetime).
 - passmcp statements name the server, not its tools, so an attestation
-  cannot pin the tool set yet (planned, v0.0.35).
+  cannot pin the tool set yet (planned, v0.0.37).
 - Audit checkpoints are signed but not anchored to an outside timestamp
-  authority (RFC 3161, planned, v0.0.36).
+  authority (RFC 3161, planned, v0.0.38).
 - No formal model of the register handshake or gateway-blind mode.

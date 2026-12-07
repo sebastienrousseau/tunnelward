@@ -61,4 +61,4 @@ gateway and the control both read it, as part of `[audit]`.
 - **The OpenTelemetry SDK or a syslog crate** would add dependencies for
   a few hundred lines we own (D9).
 - **A Splunk HEC or Sentinel connector** is planned with the
-  integrations in 0.0.28; both also ingest syslog and OTLP today.
+  integrations in 0.0.30; both also ingest syslog and OTLP today.
