@@ -41,6 +41,10 @@ tunnelward dev --to http://127.0.0.1:8080  # gateway and connector, one process
 curl http://127.0.0.1:8000/                # a request through the tunnel
 ```
 
+For a stdio MCP server, give its command after `--` instead of `--to`:
+`tunnelward dev -- python3 server.py` starts one server process per MCP
+session ([the quickstart](../QUICKSTART.md) walks through it).
+
 `tunnelward dev` starts a gateway and a connector in one process, with
 throwaway certificates made at startup, everything on loopback. The
 connector still dials the gateway over mutual TLS with post-quantum key

@@ -108,13 +108,18 @@ envelopes. API documentation is on
 
 ## Quick Start
 
-Put a tunnel in front of a service running on your machine:
+Put a stdio MCP server behind a tunnel on your machine, or a local HTTP
+service with `--to http://127.0.0.1:8080`:
 
 ```bash
-python3 -m http.server 8080 &              # any local HTTP service
-tunnelward dev --to http://127.0.0.1:8080  # gateway and connector, one process
-curl http://127.0.0.1:8000/                # an agent's request, through the tunnel
+curl -fsSLO https://raw.githubusercontent.com/sebastienrousseau/tunnelward/main/examples/hello-mcp/server.py
+tunnelward dev -- python3 server.py   # gateway and connector, one process
 ```
+
+Agents now reach the server's `hello` tool at `http://127.0.0.1:8000/mcp`.
+The [five-minute quickstart](docs/QUICKSTART.md) goes on to call it,
+connect an agent and check the signed audit log; the gate runs it as
+written on every change.
 
 `tunnelward dev` runs a gateway and a connector together. The connector
 dials the gateway over the same mutual TLS, with post-quantum key

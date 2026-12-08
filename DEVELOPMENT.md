@@ -35,7 +35,8 @@ statements valid, covering every advisory the CHANGELOG names and every
 signed by a key in `docs/security/allowed_signers`), `scripts/docs-check.sh` (the
 community files, `docs/ARCHITECTURE.md`, `CITATION.cff`'s version and
 every relative Markdown link), `scripts/install-smoke.sh` (`make
-install` staged under `DESTDIR`, then `make uninstall`), `scripts/semver.sh` (`cargo
+install` staged under `DESTDIR`, then `make uninstall`),
+`scripts/quickstart.py` (`docs/QUICKSTART.md` run as written), `scripts/semver.sh` (`cargo
 semver-checks` against crates.io, so it needs the network and `cargo
 install cargo-semver-checks --locked`), `scripts/complexity.sh` and
 `scripts/deps-baseline.sh` (no third-party crate beyond
