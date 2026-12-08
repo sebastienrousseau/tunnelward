@@ -117,11 +117,14 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
         with:
-          toolchain: stable
+          # Pinned: a release reproduces only with the same compiler.
+          toolchain: 1.100.0
           targets: ${{ matrix.target }}
       - if: contains(matrix.target, 'musl')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
-      - run: cargo build --release --locked -p tunnelward --target ${{ matrix.target }}
+      - name: Build (paths remapped, scripts/release-build.sh)
+        shell: bash
+        run: bash scripts/release-build.sh ${{ matrix.target }}
       - name: Package
         shell: bash
         env:
@@ -147,9 +150,45 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  reproduce:
+    name: Reproduce (x86_64-unknown-linux-musl)
+    # A second builder: a fresh runner rebuilds the Linux binary from the
+    # tag and the release stops unless its digest matches the build job's.
+    needs: [validate, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      TARGET: x86_64-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
+        with:
+          toolchain: 1.100.0
+          targets: x86_64-unknown-linux-musl
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Rebuild
+        run: echo "BIN=$(bash scripts/release-build.sh "$TARGET")" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-x86_64-unknown-linux-musl
+          path: first
+      - name: Compare with the build job's binary
+        run: |
+          set -euo pipefail
+          tar xzf "first/tunnelward-$VERSION-$TARGET.tar.gz" -C first
+          first="$(sha256sum "first/tunnelward-$VERSION-$TARGET/tunnelward" | cut -d' ' -f1)"
+          second="$(sha256sum "$BIN" | cut -d' ' -f1)"
+          echo "build job:  $first"
+          echo "reproduce:  $second"
+          test "$first" = "$second"
+
   publish:
     name: Publish the GitHub Release
-    needs: [validate, build]
+    needs: [validate, build, reproduce]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -193,6 +232,8 @@ jobs:
           if-no-files-found: error
       - name: Homebrew formula
         run: bash tooling/scripts/render-formula.sh "$VERSION" dist > dist/tunnelward.rb
+      - name: OpenVEX
+        run: bash scripts/openvex.sh "$VERSION" > "dist/tunnelward-$VERSION.openvex.json"
       - name: Checksums
         run: cd dist && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .
       - id: provenance

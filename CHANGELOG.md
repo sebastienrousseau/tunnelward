@@ -33,6 +33,15 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   research) and how to verify a release; tunnelward.com publishes the
   same contacts as `security.txt` (RFC 9116).
 
+- Releases are checked by a second builder: release.yml's `reproduce`
+  job rebuilds the Linux musl binary on a fresh runner and stops the
+  release unless its digest matches the build job's. The build jobs use
+  `scripts/release-build.sh` on a pinned toolchain (1.100.0), and the
+  release attaches the OpenVEX document.
+- CI runs the .NET SDK's checks (a `dotnet` job: receipts, the blind
+  helper, Ed25519 and X25519 against aws-lc) and the Java receipt
+  verifier.
+
 ### Changed
 
 - The release preflight also runs the version and signers checks.
