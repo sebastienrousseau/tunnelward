@@ -32,6 +32,13 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   TweetNaCl's ladder (ADR 0018). `crates/tw-crypto/tests/sdk_x25519.rs`
   checks it against aws-lc on RFC 7748's vectors and on random and
   edge inputs.
+- One version for the whole ecosystem: `scripts/version-check.sh`, in
+  the gate, fails when any crate (the fuzz crate included), the Helm
+  chart, the operator's image, the citation or an SDK manifest differs
+  from the workspace's version. The .NET version now lives in
+  `sdk/dotnet/Directory.Build.props`, and the fuzz crate moves from
+  0.0.0 to 0.0.27. The tunnelward.com website carries the same
+  version from this release.
 
 ## [0.0.26]
 

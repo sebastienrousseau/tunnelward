@@ -97,6 +97,12 @@ const STEPS: &[Step] = &[
         env: &[],
     },
     Step {
+        name: "version",
+        program: "bash",
+        args: &["scripts/version-check.sh"],
+        env: &[],
+    },
+    Step {
         name: "docs-files",
         program: "bash",
         args: &["scripts/docs-check.sh"],

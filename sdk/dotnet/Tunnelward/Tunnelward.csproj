@@ -9,7 +9,6 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageId>Tunnelward</PackageId>
-    <Version>0.0.27</Version>
     <Authors>Sebastien Rousseau</Authors>
     <Description>Tunnelward signed-receipt verification for .NET, with nothing but the runtime.</Description>
     <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>
