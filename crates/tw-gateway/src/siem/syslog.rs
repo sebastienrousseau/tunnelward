@@ -196,7 +196,7 @@ fn frame(settings: &SyslogSettings, event: &Value, pid: u32) -> Vec<u8> {
 }
 
 /// Milliseconds since 1970 as an RFC 3339 UTC time, to the millisecond.
-fn rfc3339(ms: u64) -> String {
+pub(crate) fn rfc3339(ms: u64) -> String {
     let (secs, ms) = (ms / 1000, ms % 1000);
     let (days, secs) = (secs / 86_400, secs % 86_400);
     let (year, month, day) = civil(days);

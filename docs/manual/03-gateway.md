@@ -28,7 +28,9 @@ sections a gateway needs:
   (`allow`, CIDR; empty means any), the lease length, and route owners
   (`[[connectors.owners]]`).
 - **`[admin]`**: `token_env`, the variable holding the admin token,
-  required unless the admin listener is on loopback.
+  required unless the admin listener is on loopback, and
+  `console_searches`, how many console searches may run at once (2 by
+  default, chapter 7).
 
 Optional sections, each documented in the file it names: `[agents]`
 and `[policy]` (chapter 5), `[approval]` (chapter 5), `[audit]`

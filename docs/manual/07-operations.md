@@ -19,6 +19,38 @@ on loopback:
 | `GET /dark` | what is dark |
 | `POST /policy/reload` | checks the file again and swaps in what reloads (below) at once, rather than at the next `reload_secs`; 200, or 409 with every problem and the running configuration kept |
 | `POST /keys/rotate` | signs the audit log and receipts with the key `[audit] key` now names; 200 with its id, or 409 (no `[audit]`, a file that fails its checks, or the key already in use) |
+| `GET /console` | the read-only console (below) |
+
+## The console
+
+`/console` on the admin listener is a read-only web console: plain
+HTML, no script, behind the same check as the rest of the admin API.
+
+| Page | Shows |
+| :--- | :--- |
+| `/console` | readiness, each connector connection with its routes, load, state and key exchange, the dark targets, and the audit log's file |
+| `/console/audit` | a search form (request id, decision, tool, OAuth client, path prefix, error id, lowest risk, a time range) and the newest matching entries, 50 by default and 1,000 at most |
+| `/console/request?id=<id>` | every field of one request's entry, and its dispute bundle (chapter 6) to download |
+
+A search verifies the whole audit log first and shows nothing from a
+log that fails, naming the line that broke; each entry says whether a
+checkpoint signs it yet. After a key rotation, list the old public keys
+in `[audit] previous_keys`, or searches of the older lines fail. Each
+search reads the whole file off the request path; `[admin]
+console_searches` (2 by default) caps how many run at once, and more
+are answered 503.
+
+A browser does not send a bearer token by itself, so open the console
+where the admin listener is on loopback, through an SSH tunnel
+(`ssh -L 9090:127.0.0.1:9090 gateway-host`, then
+`http://127.0.0.1:9090/console`), or behind a proxy you run that adds
+`Authorization: Bearer <token>`. The pages forbid every script and
+framing, and are never cached.
+
+`make a11y` checks every page with axe-core against WCAG 2.2 A and AA,
+in light and dark schemes, and tabs through each one: the skip link
+comes first, every control is reached in order and shows its focus
+outline. CI runs it on every pull request.
 
 [`deploy/grafana/tunnelward.json`](../../deploy/grafana/tunnelward.json)
 is a dashboard for the metrics. `[telemetry]` exports OTLP spans

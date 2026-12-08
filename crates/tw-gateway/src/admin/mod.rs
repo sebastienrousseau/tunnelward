@@ -15,12 +15,14 @@
 //! | GET | `/dark` | the dark targets as JSON |
 //! | POST | `/policy/reload` | checks the configuration again and swaps it in; 200, or 409 with why not |
 //! | POST | `/keys/rotate` | signs the audit log and receipts with the key now in its file; 200 with the new key id, or 409 |
+//! | GET | `/console...` | the read-only console, HTML ([`console`]) |
 //!
 //! Every request needs `Authorization: Bearer <token>` when
 //! [`AdminConfig::token`] is set; without a token only loopback clients
 //! are served. Anything else gets 401.
 
 mod actions;
+mod console;
 mod inventory;
 mod metrics;
 
@@ -32,7 +34,7 @@ pub use inventory::{Connection, Inventory, Redaction, Tls};
 use std::convert::Infallible;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -55,8 +57,11 @@ const MAX_DRAIN: Duration = Duration::from_secs(600);
 /// Longest a client may take to send its request head.
 const HEADER_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// Console searches that may run at once by default.
+pub const CONSOLE_SEARCHES: usize = 2;
+
 /// How the admin API checks its callers.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 #[non_exhaustive]
 pub struct AdminConfig {
     /// The bearer token every request must carry. `None` serves loopback
@@ -65,6 +70,23 @@ pub struct AdminConfig {
     /// Where `POST /policy/reload` and `POST /keys/rotate` are handed
     /// over; `None` answers them 501.
     pub actions: Option<tokio::sync::mpsc::Sender<AdminRequest>>,
+    /// Console searches and dispute bundles that may run at once, each
+    /// reading the whole audit log; more are answered 503. At least 1;
+    /// [`CONSOLE_SEARCHES`] by default.
+    pub console_searches: usize,
+    /// Searches running now.
+    searching: Arc<AtomicUsize>,
+}
+
+impl Default for AdminConfig {
+    fn default() -> Self {
+        Self {
+            token: None,
+            actions: None,
+            console_searches: CONSOLE_SEARCHES,
+            searching: Arc::default(),
+        }
+    }
 }
 
 impl AdminConfig {
@@ -73,7 +95,7 @@ impl AdminConfig {
     pub fn with_token(token: impl Into<String>) -> Self {
         Self {
             token: Some(token.into()),
-            actions: None,
+            ..Self::default()
         }
     }
 }
@@ -84,7 +106,8 @@ impl std::fmt::Debug for AdminConfig {
         f.debug_struct("AdminConfig")
             .field("token", &token)
             .field("actions", &self.actions.is_some())
-            .finish()
+            .field("console_searches", &self.console_searches)
+            .finish_non_exhaustive()
     }
 }
 
@@ -163,6 +186,9 @@ fn elsewhere(path: &str) -> Answer {
         | "/policy/reload" | "/keys/rotate" => {
             text(StatusCode::METHOD_NOT_ALLOWED, "method not allowed\n")
         }
+        _ if path.starts_with("/console") => {
+            text(StatusCode::METHOD_NOT_ALLOWED, "method not allowed\n")
+        }
         _ => text(StatusCode::NOT_FOUND, "not found\n"),
     }
 }
@@ -237,6 +263,7 @@ impl Gateway {
         let query = request.uri().query().unwrap_or("");
         let path = request.uri().path();
         match *request.method() {
+            Method::GET if path.starts_with("/console") => self.console(admin, path, query).await,
             Method::GET => self.get(path, query, openmetrics(request.headers())),
             Method::POST => self.post(admin, path, query, peer.ip()).await,
             _ => elsewhere(path),
