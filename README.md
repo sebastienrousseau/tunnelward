@@ -84,8 +84,8 @@ bash|zsh|fish|powershell`.
 
 ```toml
 [dependencies]
-tunnelward-connector = "0.0.27"   # embed a connector in your service
-tunnelward-gateway = "0.0.27"     # embed a gateway in your server
+tunnelward-connector = "0.0.28"   # embed a connector in your service
+tunnelward-gateway = "0.0.28"     # embed a gateway in your server
 ```
 
 `tunnelward-proto` and `tunnelward-crypto` are the wire protocol and
@@ -199,6 +199,7 @@ its own.
 | Graceful shutdown | On SIGTERM or SIGINT the gateway stops accepting and drains its connections (`[listen] drain_secs`), the connector sends GOAWAY and lets requests finish; both exit 0 | Shipped in 0.0.23 |
 | Gateway-blind mode (experimental) | An agent seals a tool call's arguments to the connector's key (HPKE with X-Wing, hybrid post-quantum); the gateway routes, polices and audits by tool name without reading or changing them, and the answer comes back sealed (`[blind]`, `tunnelward blind keygen`, ADR 0016). Agent helpers in TypeScript (Node, browsers) and Java (`sdk/*/blind`) | Shipped in 0.0.22 |
 | Offline provenance | Each release carries its signed SLSA provenance as an asset, so a binary is checked with `gh attestation verify --bundle` without GitHub's attestation store | Shipped in 0.0.24 |
+| Supply-chain evidence | OpenVEX statements for every advisory the project has dealt with, as a document per release (`scripts/openvex.sh`); the release signing keys in `docs/security/allowed_signers`; a release build that carries no builder path and reproduces (`scripts/release-build.sh`, `scripts/reproduce.sh --remap`) | Shipped in 0.0.28 |
 
 ---
 

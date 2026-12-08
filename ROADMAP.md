@@ -7,12 +7,12 @@ What is planned after the current release, in order. Plans change; the
 [CHANGELOG](CHANGELOG.md) records what shipped. Each release adds 0.0.1
 to the version.
 
-## Readiness (v0.0.28 to v0.0.32)
+## Readiness (v0.0.29 to v0.0.32)
 
-- **v0.0.28**: supply chain: builds reproduced by a second builder, SLSA
-  Build Level 3, OpenVEX statements, `security.txt`.
 - **v0.0.29**: identity integrations (SPIRE, cert-manager, Vault) and
-  tested OAuth guides for Entra ID, Okta and Keycloak.
+  tested OAuth guides for Entra ID, Okta and Keycloak; SLSA Build Level
+  3, building releases in an isolated reusable workflow. (OpenVEX, the
+  signing keys and the reproducible release build shipped in v0.0.28.)
 - **v0.0.30**: operations: the Kubernetes Gateway API, Splunk and
   Sentinel content, a multi-region reference architecture, version-skew
   tests. (SLOs and runbooks shipped early, in v0.0.26.)
