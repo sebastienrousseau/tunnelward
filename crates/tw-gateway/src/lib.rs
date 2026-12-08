@@ -71,7 +71,7 @@ pub use cors::CorsRule;
 pub use drain::{DrainReport, DrainTarget};
 pub use enrol::{Enrolment, Tokens, request_enrolment, request_renewal};
 pub use error::{AdmitError, SendError};
-pub use https::{https_get, https_get_as, https_post};
+pub use https::{https_get, https_get_as, https_post, https_post_with};
 pub use ingress::{Ingress, IngressBody};
 pub use mismatch::{ClaimSource, Mismatch};
 pub use observer::{ProxyObserver, RequestInfo};
