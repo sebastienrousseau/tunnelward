@@ -7,6 +7,43 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.32]
+
+### Added
+
+- `tunnelward audit search`: verifies the whole audit log, then prints
+  its newest entries matching a request id, decision, tool, OAuth
+  client, path prefix, error id, lowest risk and time range, as JSON
+  Lines, each marked signed or not yet signed.
+- Dispute bundles (`tunnelward-dispute/1`): `tunnelward audit dispute`
+  writes one request's entry, the lines up to the checkpoint that signs
+  it and the caller's receipt; `audit dispute verify` checks one
+  offline with nothing but the gateway's public key.
+- A read-only console at `/console` on the admin listener: readiness,
+  connectors, dark targets, audit search, one request with its dispute
+  bundle. Plain HTML with no script, behind the admin API's own check.
+  `[admin] console_searches` caps searches running at once (2).
+- `[audit] previous_keys`: the public keys that signed the log before a
+  rotation, so the gateway can verify its whole log after a restart.
+- `make a11y`: axe-core on every console page against WCAG 2.2 A and AA,
+  light and dark, and a keyboard pass; run on every pull request.
+- Conformance kit 1.0: permanent check ids (`TWC-001` to `TWC-006`) and
+  a versioned JSON report, `tunnelward-conformance/1`
+  (`docs/conformance.md`).
+- rpms carry an OpenPGP signature when the release has a signing key;
+  the release publishes the key beside them.
+- The release workflow publishes the .NET package to NuGet, the Java
+  SDKs with the new Testcontainers module to Maven Central, and the
+  PKGBUILD to the AUR, each once its account and repository settings
+  are in place (`docs/PACKAGING.md`). `scripts/winget-pr.sh` proposes
+  a release's winget manifests.
+
+### Changed
+
+- `tunnelward conformance` names each check by its id, and its JSON
+  report gains `format`, `spec`, `protocol`, `started_ms`, `target` and
+  `passed`, and each outcome its `id` and `requirement`.
+
 ## [0.0.31]
 
 ### Added

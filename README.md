@@ -88,8 +88,8 @@ bash|zsh|fish|powershell`.
 
 ```toml
 [dependencies]
-tunnelward-connector = "0.0.31"   # embed a connector in your service
-tunnelward-gateway = "0.0.31"     # embed a gateway in your server
+tunnelward-connector = "0.0.32"   # embed a connector in your service
+tunnelward-gateway = "0.0.32"     # embed a gateway in your server
 ```
 
 `tunnelward-proto` and `tunnelward-crypto` are the wire protocol and
@@ -212,6 +212,7 @@ its own.
 | Identity integrations | Connector SVIDs from SPIRE's Workload API, Vault or OpenBao PKI roles, or cert-manager Secrets, the first three tested against the real servers (`scripts/identity-e2e.sh`); agents' tokens from Keycloak, Entra ID and Okta (manual chapter 9); release binaries built and attested in an isolated workflow, SLSA Build Level 3 | Shipped in 0.0.29 |
 | Operations | Kubernetes Gateway API routes in the Helm chart (`gatewayAPI`), tested on k3s with Traefik and cert-manager (`scripts/k8s-e2e.sh`); Splunk and Sentinel alerts on the OCSF events (`deploy/siem/`); upgrades one release apart tested both ways (`scripts/skew.sh`); a multi-region reference architecture (manual chapter 10) | Shipped in 0.0.30 |
 | Developer experience | A five-minute quickstart run as written by the gate (`docs/QUICKSTART.md`), `tunnelward dev -- <stdio server>`, tested `examples/`, deb and rpm packages built in-house, a Nix flake, AUR, Homebrew and winget files, NuGet and Maven Central packages ready to publish (`docs/PACKAGING.md`) | Shipped in 0.0.31 |
+| Readiness | `tunnelward audit search` and offline-checkable dispute bundles; a read-only console on the admin listener, checked against WCAG 2.2 AA on every change; conformance kit 1.0 with permanent check ids; signed rpms, and NuGet, Maven Central and AUR publishing from the release workflow | Shipped in 0.0.32 |
 
 ---
 
