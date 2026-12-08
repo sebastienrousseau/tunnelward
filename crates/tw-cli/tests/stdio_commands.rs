@@ -163,3 +163,54 @@ fn a_describe_path_must_be_a_path() -> Res<()> {
     );
     Ok(std::fs::remove_dir_all(dir)?)
 }
+
+/// `tunnelward dev -- <server>`: a stdio MCP server behind a throwaway
+/// tunnel, with no files, as the quickstart runs it.
+#[test]
+fn dev_serves_a_stdio_server_given_after_two_dashes() -> Res<()> {
+    use std::io::BufRead;
+    let echo = stdio_echo()?;
+    let mut dev = Running(
+        std::process::Command::new(env!("CARGO_BIN_EXE_tunnelward"))
+            .args(["dev", "--listen", "127.0.0.1:0", "--"])
+            .arg(&echo)
+            .stdout(std::process::Stdio::piped())
+            .spawn()?,
+    );
+    let stdout = dev.0.stdout.take().ok_or("no stdout")?;
+    let mut line = String::new();
+    std::io::BufReader::new(stdout).read_line(&mut line)?;
+    assert!(line.starts_with("tunnelward dev: ready."), "{line}");
+    assert!(
+        line.contains("stdio-echo"),
+        "the ready line names the server: {line}"
+    );
+    let ingress = line
+        .split("http://")
+        .nth(1)
+        .and_then(|rest| rest.split(' ').next())
+        .ok_or("no address in the ready line")?;
+    let session = initialise(ingress)?;
+    let call = r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"echo","arguments":{"text":"from dev"}}}"#;
+    let answer = read_until(ingress, &mcp_post(call, Some(&session)), "from dev")?;
+    assert!(answer.contains(r#""text":"from dev""#), "{answer}");
+    Ok(())
+}
+
+#[test]
+fn dev_takes_a_url_or_a_stdio_server_not_both() -> Res<()> {
+    for args in [
+        &["dev", "--to", "http://127.0.0.1:1", "--", "server"][..],
+        &["dev"][..],
+        &["dev", "--"][..],
+    ] {
+        let out = tunnelward(args)?;
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        assert!(
+            text(&out.stderr).contains("dev needs"),
+            "{args:?}: {}",
+            text(&out.stderr)
+        );
+    }
+    Ok(())
+}

@@ -14,7 +14,8 @@ use std::time::Duration;
 
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use tunnelward_connector::{
-    Config as Session, Connector, ConnectorConfig, Forward, Gateways, Target,
+    Config as Session, Connector, ConnectorConfig, Forward, Gateways, StdioBridge, StdioConfig,
+    Target,
 };
 use tunnelward_crypto::rustls::RootCertStore;
 use tunnelward_crypto::rustls::pki_types::{CertificateDer, ServerName};
@@ -22,6 +23,7 @@ use tunnelward_crypto::{ClientAuth, Identity, KeyExchange, client_config, server
 use tunnelward_gateway::{AdminConfig, Config, Gateway};
 use tunnelward_proto::{ALPN, ConnectorId, Limits, PROTOCOL_VERSION, Register};
 
+use crate::args::{Args, UsageError};
 use crate::devcert::self_signed;
 use crate::serve::{Listeners, bind, until_one_stops};
 
@@ -34,10 +36,19 @@ const CONNECTOR_ID: &str = "spiffe://dev.tunnelward.invalid/connector";
 /// How long the connector may take to register before `dev` gives up.
 const READY_WITHIN: Duration = Duration::from_secs(10);
 
+/// What `tunnelward dev` serves.
+pub(crate) enum Backend {
+    /// A local HTTP service, `http://host:port`.
+    Http(String),
+    /// A stdio MCP server: its program and arguments, one process per
+    /// MCP session.
+    Stdio(String, Vec<String>),
+}
+
 /// What `tunnelward dev` was asked for.
 pub(crate) struct Dev {
-    /// The local service, `host:port`.
-    pub(crate) to: String,
+    /// The local service or stdio server.
+    pub(crate) backend: Backend,
     /// Where agents connect.
     pub(crate) listen: SocketAddr,
     /// The route the connector claims; `*` takes every request.
@@ -50,6 +61,37 @@ pub(crate) struct Dev {
 }
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
+
+impl Dev {
+    /// `tunnelward dev`'s arguments: flags, then `--` and a stdio server
+    /// when there is no `--to`.
+    pub(crate) fn parse(args: &[String]) -> Result<Self, UsageError> {
+        let (flags, server) = match args.iter().position(|a| a == "--") {
+            Some(at) => (&args[..at], Some(&args[at + 1..])),
+            None => (args, None),
+        };
+        let args = Args::parse(flags, &["to", "listen", "route", "admin", "audit"])?;
+        let backend = match (args.get("to"), server) {
+            (Some(to), None) => Backend::Http(to.to_owned()),
+            (None, Some([program, rest @ ..])) => Backend::Stdio(program.clone(), rest.to_vec()),
+            _ => {
+                return Err(UsageError(
+                    "dev needs '--to <http://host:port>' or '-- <stdio server> [args]', not both"
+                        .into(),
+                ));
+            }
+        };
+        Ok(Self {
+            backend,
+            listen: args
+                .parsed("listen")?
+                .unwrap_or(SocketAddr::from(([127, 0, 0, 1], 8000))),
+            route: args.get("route").unwrap_or("*").to_owned(),
+            admin: args.parsed("admin")?,
+            audit: args.get("audit").map(std::path::PathBuf::from),
+        })
+    }
+}
 
 /// `http://host:port` or `host:port` to `host:port`.
 pub(crate) fn target_addr(to: &str) -> Result<String, String> {
@@ -190,23 +232,48 @@ async fn start_connector(
     gateway: &Gateway,
     at: SocketAddr,
     (identity, gateway_cert): (Identity, CertificateDer<'static>),
-    to: &str,
+    to: &Served,
 ) -> Result<Connector, Error> {
     let config = connector(dev, identity, at, gateway_cert)?;
-    let forward = Forward::new(
-        Target::Http {
-            addr: to.to_owned(),
-        },
-        Duration::from_secs(30),
-    );
-    let started = Connector::start(config, forward);
+    let started = match to {
+        Served::Http(addr) => Connector::start(
+            config,
+            Forward::new(Target::Http { addr: addr.clone() }, Duration::from_secs(30)),
+        ),
+        Served::Stdio(stdio) => Connector::start(config, StdioBridge::new(stdio.clone())),
+    };
     registered(gateway).await?;
     Ok(started)
 }
 
 /// Runs until a listener fails.
+/// The backend, checked: an address, or a stdio server's command.
+enum Served {
+    Http(String),
+    Stdio(StdioConfig),
+}
+
+impl Served {
+    fn new(backend: &Backend) -> Result<Self, String> {
+        Ok(match backend {
+            Backend::Http(to) => Self::Http(target_addr(to)?),
+            Backend::Stdio(program, args) => {
+                Self::Stdio(StdioConfig::new(program.clone(), args.clone()))
+            }
+        })
+    }
+
+    /// Where requests go, for the ready line.
+    fn describe(&self) -> String {
+        match self {
+            Self::Http(addr) => format!("http://{addr}"),
+            Self::Stdio(stdio) => format!("the stdio server {}", stdio.program),
+        }
+    }
+}
+
 pub(crate) async fn run(dev: Dev) -> Result<(), Error> {
-    let to = target_addr(&dev.to)?;
+    let to = Served::new(&dev.backend)?;
     loopback_only(&dev)?;
     let (connector_identity, connector_cert) = self_signed(CONNECTOR_NAME, Some(CONNECTOR_ID))?;
     let sink = dev.audit.as_deref().map(audit).transpose()?;
@@ -217,7 +284,8 @@ pub(crate) async fn run(dev: Dev) -> Result<(), Error> {
     let _connector =
         start_connector(&dev, &gateway, at, (connector_identity, gateway_cert), &to).await?;
     println!(
-        "tunnelward dev: ready. http://{agents} -> http://{to} (route {})",
+        "tunnelward dev: ready. http://{agents} -> {} (route {})",
+        to.describe(),
         dev.route
     );
     Ok(servers.await??)

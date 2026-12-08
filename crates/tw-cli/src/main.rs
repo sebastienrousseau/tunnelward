@@ -38,7 +38,6 @@ mod testing;
 mod vault;
 
 use std::env;
-use std::net::SocketAddr;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -51,9 +50,10 @@ Tunnelward lets a service behind a firewall dial out to a gateway, prove
 what it is, and serve AI agents with no inbound port.
 
 Commands:
-  dev --to <http://host:port> [--listen <addr>] [--route <route>] [--admin <addr>]
-      [--audit <key>]
-                 Run a gateway and a connector in front of a local service.
+  dev (--to <http://host:port> | -- <stdio server> [args]) [--listen <addr>]
+      [--route <route>] [--admin <addr>] [--audit <key>]
+                 Run a gateway and a connector in front of a local service,
+                 or of a stdio MCP server it starts (flags go before --).
                  Defaults: --listen 127.0.0.1:8000, --route * (every request).
                  --audit logs to audit.jsonl beside <key>, with receipts
   gateway --config <file>
@@ -150,18 +150,7 @@ fn runtime() -> Result<tokio::runtime::Runtime, Outcome> {
 }
 
 fn dev(args: &[String]) -> Result<(), Outcome> {
-    let args = Args::parse(args, &["to", "listen", "route", "admin", "audit"])?;
-    let to = args
-        .get("to")
-        .ok_or_else(|| UsageError("dev needs '--to <http://host:port>'".into()))?;
-    let default_listen = SocketAddr::from(([127, 0, 0, 1], 8000));
-    let request = dev::Dev {
-        to: to.to_owned(),
-        listen: args.parsed("listen")?.unwrap_or(default_listen),
-        route: args.get("route").unwrap_or("*").to_owned(),
-        admin: args.parsed("admin")?,
-        audit: args.get("audit").map(std::path::PathBuf::from),
-    };
+    let request = dev::Dev::parse(args)?;
     runtime()?
         .block_on(dev::run(request))
         .map_err(|e| Outcome::Failed(e.to_string()))
@@ -462,18 +451,20 @@ const COMMANDS: [(&[&str], Command); 20] = [
     (&["completions"], completions::command),
 ];
 
+/// `tunnelward dev --help` asks for help, not for a flag named help;
+/// after `--`, the words are a stdio server's, `--help` included.
+fn asks_help(rest: &[String]) -> bool {
+    rest.iter()
+        .take_while(|a| *a != "--")
+        .any(|a| a == "-h" || a == "--help")
+}
+
 fn dispatch(args: &[String]) -> Outcome {
     let (name, rest) = match args.split_first() {
         Some((name, rest)) => (name.as_str(), rest),
         None => ("--help", &[][..]),
     };
-    // `tunnelward dev --help` asks for help, not for a flag named help;
-    // after `--`, the words are a stdio server's, `--help` included.
-    let asks_help = rest
-        .iter()
-        .take_while(|a| *a != "--")
-        .any(|a| a == "-h" || a == "--help");
-    let name = if asks_help { "--help" } else { name };
+    let name = if asks_help(rest) { "--help" } else { name };
     let command = COMMANDS
         .iter()
         .find(|(names, _)| names.contains(&name))
