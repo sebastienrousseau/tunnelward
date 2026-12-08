@@ -43,7 +43,15 @@ async fn the_gateway_passes_every_check() -> Res<()> {
     let (gateway, addr) = start(gateway_config()?).await?;
     let report = run(&target(&addr)?).await;
     assert!(report.passed(), "{report}");
-    assert_eq!(report.outcomes.len(), 6);
+    let ids: Vec<&str> = report.outcomes.iter().map(|o| o.id).collect();
+    let catalogue: Vec<&str> = tunnelward_conformance::CHECKS
+        .iter()
+        .map(|c| c.id)
+        .collect();
+    assert_eq!(
+        ids, catalogue,
+        "every check runs, in catalogue order, under its id"
+    );
     assert_eq!(
         gateway.routes(),
         ["conformance"],

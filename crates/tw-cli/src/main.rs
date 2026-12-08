@@ -120,8 +120,9 @@ Commands:
   conformance --gateway <host:port> --server-name <name> --ca <file>
       --cert <file> --key <file> [--route <route>] [--timeout-secs <n>]
       [--format text|json]
-                 Run the conformance kit against a gateway as the connector
-                 in <cert>; fail unless every check passes
+                 Run conformance kit 1.0 against a gateway as the connector
+                 in <cert>; fail unless every check passes (the checks and
+                 the JSON report: docs/conformance.md)
   control --config <file>
                  Run the control plane: operators publish tool policies with
                  OIDC tokens, gateways with [control] pull them signed

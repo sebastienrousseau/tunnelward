@@ -27,9 +27,12 @@ enum Reply {
     Silent,
 }
 
-fn outcome(check: &'static str, passed: bool, detail: impl Into<String>) -> Outcome {
+fn outcome(name: &'static str, passed: bool, detail: impl Into<String>) -> Outcome {
+    let check = crate::check(name);
     Outcome {
-        check,
+        id: check.id,
+        check: name,
+        requirement: check.requirement,
         passed,
         detail: detail.into(),
     }
