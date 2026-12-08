@@ -21,6 +21,10 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   own Entra ID tenant or Okta org, from client credentials in the
   environment. A gateway loads Entra ID's published key set, tested
   live.
+- `scripts/skew.sh`: the previous release's published binary, checked
+  against its `SHA256SUMS`, and this build carry a request both ways
+  (old connector with the new gateway, new connector with the old
+  gateway). Manual chapter 7 states the window: one release apart.
 
 ## [0.0.29]
 

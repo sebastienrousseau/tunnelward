@@ -49,6 +49,18 @@ at a time: the others carry the traffic. To upgrade gateways behind one
 DNS name, replace them one at a time; connectors reconnect to the new
 one. The Helm chart gives each pod 45 s before SIGKILL.
 
+During an upgrade each side runs the other's previous version for a
+while. A connector of the previous release works with this release's
+gateway, and this release's connector with the previous gateway:
+`scripts/skew.sh` runs both pairs with the previous release's published
+binary on every pull request. Upgrade gateways or connectors first,
+whichever you prefer, but finish one release before starting the next;
+a version two or more releases apart is not tested on every change.
+(On 2026-12-08, 0.0.29 also carried traffic both ways with 0.0.10,
+0.0.15, 0.0.20 and 0.0.24, run once by hand.) A configuration key
+added in a release is unknown to the releases before it, which refuse
+the file: change the files after the binaries.
+
 ## What reloads without a restart
 
 - TLS certificates and keys (`[tls]`, `[ingress]`), every `reload_secs`.
