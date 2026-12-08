@@ -6,7 +6,8 @@
 /// `text` (`2026-11-06T10:00:00.5+01:00`) as whole seconds since 1970,
 /// fractions dropped; `None` unless it is RFC 3339 with a year from 1970
 /// to 9999.
-pub(crate) fn parse(text: &str) -> Option<u64> {
+#[must_use]
+pub fn parse(text: &str) -> Option<u64> {
     let b = text.as_bytes();
     let [year, month, day, hour, minute, second] = fields(b)?;
     let offset = zone(skip_fraction(b.get(19..)?)?)?;
