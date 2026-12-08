@@ -1,7 +1,17 @@
 <!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau -->
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
 
-# Call receipts: .NET verifier
+# Tunnelward for .NET
+
+The `Tunnelward` package, .NET 10 and nothing else: receipt
+verification and the agent side of gateway-blind mode. ML-DSA and
+ML-KEM come from the platform: Windows, or Linux with OpenSSL 3.5 or
+later. Elsewhere, macOS included, `IsSupported` is false and the calls
+throw `PlatformNotSupportedException`. .NET has no Ed25519 or X25519,
+so the SDK computes them itself
+([ADR 0018](../../docs/adr/0018-dotnet-sdk-crypto.md)).
+
+## Call receipts
 
 `Receipt.Verify` checks a `tw-receipt` header offline, the way
 `tunnelward receipt verify` does
@@ -10,11 +20,7 @@ composite signature (Ed25519 and ML-DSA-65, both must verify,
 [ADR 0007](../../docs/adr/0007-composite-signatures.md)), the format
 version and the key id. .NET 10, nothing else.
 
-ML-DSA comes from the platform: Windows, or Linux with OpenSSL 3.5 or
-later. Elsewhere, macOS included, `Receipt.IsSupported` is false and
-`Verify` throws `PlatformNotSupportedException` rather than check half
-the signature. .NET has no Ed25519, so the SDK verifies it itself
-([ADR 0018](../../docs/adr/0018-dotnet-sdk-crypto.md)).
+Without ML-DSA, `Verify` refuses rather than check half the signature.
 
 ```csharp
 using Tunnelward;
@@ -34,6 +40,24 @@ catch (InvalidReceiptException e)
 ```
 
 A receipt proves what the gateway saw and decided, not the answer's
-body. Checked against receipts the Rust gateway issues, and its Ed25519
-against aws-lc's, by `scripts/sdk-interop.sh`; not yet published to
-NuGet.
+body.
+
+## Gateway-blind mode (experimental)
+
+`Blind.SealCall` seals a `tools/call`'s arguments to the connector's
+X-Wing public key (HPKE, [ADR 0016](../../docs/adr/0016-gateway-blind-mode.md));
+the gateway still sees the tool name but not the arguments or the
+answer. `Blind.OpenAnswer` opens the answer.
+
+```csharp
+// The connector's X-Wing public key, from its operator: never through the gateway.
+(string body, ResponseKey key) = Blind.SealCall(callJson, connectorPublicKey);
+string sealedAnswer = await Post(body);
+string answer = Blind.OpenAnswer(sealedAnswer, key);
+```
+
+## Checks
+
+`scripts/sdk-interop.sh` checks the verifier against receipts the Rust
+gateway issues, the helper against the Rust connector side, and the
+SDK's Ed25519 and X25519 against aws-lc's. Not yet published to NuGet.

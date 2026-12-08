@@ -24,6 +24,14 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   `sdk_receipts.rs` runs the .NET verifier on the same 11 receipts as
   the TypeScript and Java ones. `scripts/sdk-interop.sh` runs both, the
   receipt check in a Linux container on macOS (`scripts/dotnet-linux.sh`).
+- Gateway-blind mode in the .NET SDK (experimental): `Blind.SealCall`
+  seals a `tools/call`'s arguments to a connector's X-Wing key and
+  `Blind.OpenAnswer` opens the answer, interoperating with the Rust
+  connector side. ML-KEM-768 and SHA3-256 come from the platform; .NET
+  has no X25519, so the SDK computes it, constant time, a port of
+  TweetNaCl's ladder (ADR 0018). `crates/tw-crypto/tests/sdk_x25519.rs`
+  checks it against aws-lc on RFC 7748's vectors and on random and
+  edge inputs.
 
 ## [0.0.26]
 

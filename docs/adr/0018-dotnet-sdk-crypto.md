@@ -3,7 +3,7 @@
 
 # ADR 0018: The .NET SDK takes ML-DSA and ML-KEM from the platform and writes the 25519 halves
 
-- Status: Accepted, receipt verification implemented in 0.0.27
+- Status: Accepted, implemented in 0.0.27
 - Date: 2026-12-08
 
 ## Context
@@ -37,9 +37,13 @@ dependency.
   and the cofactorless check `[s]B = R + [k]A`. It uses `BigInteger`,
   which is not constant time; verification handles only public values,
   so this leaks nothing. The class is internal and verifies only.
-- **X25519 will be written here** for blind mode, separately and
-  constant time, because it handles the agent's ephemeral secret. It is
-  not in 0.0.27.
+- **X25519 is written here** for blind mode (`X25519.cs`), separately
+  and constant time, because it handles the agent's ephemeral secret: a
+  port of TweetNaCl's `crypto_scalarmult`, sixteen 16-bit limbs, a
+  255-step Montgomery ladder with masked swaps, nothing branching or
+  indexing on the scalar. An all-zero result is refused, as aws-lc
+  does. SHA3-256, HMAC-SHA256, HKDF and AES-256-GCM come from the
+  platform.
 
 ## Evidence
 
@@ -52,6 +56,15 @@ dependency.
   it.
 - RFC 8032's first test vector verifies, and fails with one byte
   changed.
+- `crates/tw-crypto/tests/sdk_x25519.rs` checks the SDK's X25519
+  against aws-lc: RFC 7748's two vectors, then random scalars on 64
+  random u-coordinates and eight edge ones (0, 1, p - 1, p, p + 1, all
+  ones, a point of order 8). Dropping the mask on u's top bit fails it.
+  Doing one final reduction instead of TweetNaCl's two is not caught:
+  random inputs almost never need the second.
+- `crates/tw-mcp/tests/sdk_interop.rs` runs a blind exchange between
+  the .NET helper and the Rust connector side, both ways. A helper that
+  leaves the tool name out of the AAD fails it.
 - `crates/tw-audit/tests/sdk_receipts.rs` gives the .NET verifier the
   same 11 receipts as the TypeScript and Java ones, on .NET 10 with
   OpenSSL 3.5 (Alpine 3.23). A verifier that skips the ML-DSA half fails
@@ -63,8 +76,8 @@ dependency.
   it reports that it cannot, rather than verify half a signature.
   `scripts/sdk-interop.sh` runs the .NET receipt check in a Linux
   container there (`scripts/dotnet-linux.sh`).
-- Two more implementations to keep: Ed25519 verification is about 130
-  lines and fixed by RFC 8032; the differential test runs with every
-  interop check.
+- Two more implementations to keep: Ed25519 verification (about 130
+  lines, RFC 8032) and X25519 (about 200 lines, RFC 7748); their
+  differential tests run with every interop check.
 - If .NET adds Ed25519 and X25519, the SDK switches to them and keeps
   the tests.

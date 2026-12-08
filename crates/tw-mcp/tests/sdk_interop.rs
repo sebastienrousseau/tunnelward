@@ -4,8 +4,8 @@
 //! The gateway-blind SDK helpers against this crate (ADR 0016): each one
 //! seals a call that the connector side here opens, and opens the answer
 //! this side seals. They need their runtimes (Node 24.7 or later, JDK 25
-//! or later), so they are ignored by default; `scripts/sdk-interop.sh`
-//! runs them.
+//! or later, .NET 10 with ML-KEM), so they are ignored by default;
+//! `scripts/sdk-interop.sh` runs them.
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -94,4 +94,15 @@ fn the_java_helper() -> Res<()> {
     let mut java = Command::new(std::env::var("JAVA").unwrap_or_else(|_| "java".into()));
     java.arg(dir.join("Interop.java"));
     exchange(java)
+}
+
+#[test]
+#[ignore = "needs .NET 10 with ML-KEM (Windows, or Linux with OpenSSL 3.5): scripts/sdk-interop.sh"]
+fn the_dotnet_helper() -> Res<()> {
+    let mut dotnet = Command::new(std::env::var("DOTNET").unwrap_or_else(|_| "dotnet".into()));
+    dotnet
+        .args(["run", "-c", "Release", "--project"])
+        .arg(repo().join("sdk/dotnet/Interop"))
+        .args(["--", "blind"]);
+    exchange(dotnet)
 }
