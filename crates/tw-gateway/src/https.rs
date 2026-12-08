@@ -81,7 +81,22 @@ pub async fn https_post(
     roots: Arc<RootCertStore>,
     limit: usize,
 ) -> Result<Vec<u8>, String> {
-    post(url, (body, "application/json"), roots, limit).await
+    post(url, (body, "application/json"), &[], roots, limit).await
+}
+
+/// [`https_post`] with extra request headers, such as a Vault token.
+///
+/// # Errors
+///
+/// As [`https_post`]; a header that is not a valid HTTP header.
+pub async fn https_post_with(
+    url: &str,
+    body: Vec<u8>,
+    headers: &[(&'static str, String)],
+    roots: Arc<RootCertStore>,
+    limit: usize,
+) -> Result<Vec<u8>, String> {
+    post(url, (body, "application/json"), headers, roots, limit).await
 }
 
 /// [`https_post`] with an `application/x-www-form-urlencoded` body, as an
@@ -97,19 +112,24 @@ pub(crate) async fn https_post_form(
     limit: usize,
 ) -> Result<Vec<u8>, String> {
     let form = (body.into_bytes(), "application/x-www-form-urlencoded");
-    post(url, form, roots, limit).await
+    post(url, form, &[], roots, limit).await
 }
 
 async fn post(
     url: &str,
     (body, content_type): (Vec<u8>, &'static str),
+    headers: &[(&'static str, String)],
     roots: Arc<RootCertStore>,
     limit: usize,
 ) -> Result<Vec<u8>, String> {
     let uri = https_uri(url)?;
-    let request = Request::post(uri.path_and_query().map_or("/", |p| p.as_str()))
+    let mut builder = Request::post(uri.path_and_query().map_or("/", |p| p.as_str()))
         .header(http::header::CONTENT_TYPE, content_type)
-        .header(http::header::ACCEPT, "application/json")
+        .header(http::header::ACCEPT, "application/json");
+    for (name, value) in headers {
+        builder = builder.header(*name, value.as_str());
+    }
+    let request = builder
         .body(Full::new(Bytes::from(body)))
         .map_err(|e| fail("request", &e))?;
     tokio::time::timeout(TIMEOUT, fetch(&uri, request, plain(roots)?, limit))

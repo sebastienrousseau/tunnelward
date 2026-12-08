@@ -21,6 +21,11 @@
 //! # token_file = "enrol.token"          # renewal; TUNNELWARD_ENROL_TOKEN
 //! # state_dir = "state"                 # if no file); SVID and key kept here
 //! # ca = "ingress-ca.crt"               # optional: roots for the ingress
+//! # [identity.vault]                    # or a Vault/`OpenBao` PKI role signs
+//! # addr = "https://vault.example:8200" # the connector's request (the key
+//! # role = "connector"                  # stays here); mount "pki" by
+//! # token_file = "vault.token"          # default; VAULT_TOKEN if no file;
+//! # state_dir = "state"                 # optional: namespace, ttl, ca
 //!
 //! [register]
 //! routes = ["mcp/payments"]
@@ -92,6 +97,7 @@ struct IdentityPart {
     workload_api: Option<String>,
     reload_secs: Option<u64>,
     enrol: Option<EnrolPart>,
+    vault: Option<crate::vault::VaultPart>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -215,21 +221,26 @@ fn register(file: &File, problems: &mut Problems) -> Register {
 /// for another identity fails the check), the Workload API endpoint, or
 /// enrolment with the gateway.
 fn source(base: &Path, id: &IdentityPart) -> Result<Source, String> {
-    match (&id.cert, &id.key, &id.workload_api, &id.enrol) {
-        (Some(cert), Some(key), None, None) => {
+    match (&id.cert, &id.key, &id.workload_api, &id.enrol, &id.vault) {
+        (Some(cert), Some(key), None, None, None) => {
             let (cert, key) = (resolve(base, cert), resolve(base, key));
             claims_its_certificate(&identity(&cert, &key)?, &id.spiffe_id)?;
             let every = Duration::from_secs(id.reload_secs.unwrap_or(10).max(1));
             Ok(Source::Files { cert, key, every })
         }
         #[cfg(unix)]
-        (None, None, Some(endpoint), None) => tunnelward_identity::workload::socket_path(endpoint)
-            .map(Source::Workload)
-            .map_err(|e| format!("[identity] workload_api: {e}")),
-        (None, None, None, Some(enrol)) => enrolment(base, enrol).map(Source::Enrol),
-        _ => Err(
-            "[identity]: give cert and key, workload_api (Unix only), or [identity.enrol]".into(),
-        ),
+        (None, None, Some(endpoint), None, None) => {
+            tunnelward_identity::workload::socket_path(endpoint)
+                .map(Source::Workload)
+                .map_err(|e| format!("[identity] workload_api: {e}"))
+        }
+        (None, None, None, Some(enrol), None) => enrolment(base, enrol).map(Source::Enrol),
+        (None, None, None, None, Some(vault)) => {
+            crate::vault::issuer(base, vault).map(Source::Enrol)
+        }
+        _ => Err("[identity]: give cert and key, workload_api (Unix only), \
+                  [identity.enrol] or [identity.vault]"
+            .into()),
     }
 }
 
@@ -243,8 +254,10 @@ fn enrolment(base: &Path, part: &EnrolPart) -> Result<crate::enrolled::Enrol, St
     let roots = crate::agents::system_roots(part.ca.as_ref().map(|ca| resolve(base, ca)))
         .map_err(|e| format!("[identity.enrol] ca: {e}"))?;
     Ok(crate::enrolled::Enrol {
-        url: part.url.clone(),
-        token_file: part.token_file.as_ref().map(|t| resolve(base, t)),
+        issuer: crate::enrolled::Issuer::Gateway {
+            url: part.url.clone(),
+            token_file: part.token_file.as_ref().map(|t| resolve(base, t)),
+        },
         state_dir: resolve(base, &part.state_dir),
         roots,
     })

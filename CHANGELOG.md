@@ -7,6 +7,51 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.29]
+
+### Added
+
+- Connector SVIDs from Vault or OpenBao: `[identity.vault]` has a PKI
+  role sign the connector's request at `POST /v1/<mount>/sign/<role>`,
+  so the key never leaves the connector, and renews two thirds into
+  each certificate's life with a new key, like enrolment. The token
+  comes from `token_file` (a Vault Agent sink) or `VAULT_TOKEN`;
+  `namespace` and `ttl` are optional. The role takes the SPIFFE ID from
+  the request (`use_csr_sans=false`), limited by `allowed_uri_sans`.
+- `scripts/identity-e2e.sh vault|openbao|spire` and a CI job run the
+  connector's identity sources against real servers, pinned by digest
+  and used for tests only: Vault 2.2 and OpenBao 2.7 (an SVID accepted
+  by a gateway trusting only the PKI root, renewed with a new key, an
+  ID in another trust domain refused), and a SPIRE 1.16 server and agent
+  (the Workload API's SVID accepted by a gateway trusting SPIRE's
+  bundle, then replaced as the agent rotates it).
+- Agents' tokens from Okta and Entra ID: scopes are read from `scp`
+  (an array, or space-separated) when a token has no `scope`, and the
+  agent from `cid` (Okta) or `appid` (Entra ID v1) after `client_id`
+  and `azp`. Tokens with `scope` are read as before.
+- Manual chapter 9, agents' tokens from Keycloak, Entra ID and Okta,
+  and in chapter 4 the Vault and cert-manager ways to give a connector
+  its SVID. The provider walkthroughs and the cert-manager manifest are
+  not tested against live services; the claim handling and the
+  connector's pickup of a renewed Kubernetes Secret are.
+- SLSA Build Level 3: release binaries are built, packaged and attested
+  in the reusable workflow `.github/workflows/build.yml`, whose
+  identity the provenance carries; `gh attestation verify
+  --signer-workflow` checks it.
+
+### Fixed
+
+- A connector reading the SPIFFE Workload API failed at start when the
+  agent refused it ("no identity issued"), as SPIRE does until it has
+  synced the workload's registration entry. It now tries again within
+  its 10 s, backing off from 250 ms to 2 s, and reports the last error
+  if no SVID comes.
+- A connector reading its SVID from files missed a replacement written
+  within one tick of the filesystem's clock (ext4's is coarse), since
+  it compared modification times only; a Kubernetes Secret's atomic
+  update can do that. It now compares each file's device and inode
+  too, on Unix.
+
 ## [0.0.28]
 
 ### Added

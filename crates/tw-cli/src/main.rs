@@ -33,6 +33,9 @@ mod signal;
 mod signers;
 mod state;
 mod svid;
+#[cfg(test)]
+mod testing;
+mod vault;
 
 use std::env;
 use std::net::SocketAddr;

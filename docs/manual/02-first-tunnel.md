@@ -22,8 +22,13 @@ cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
   --certificate-identity-regexp '^https://github\.com/sebastienrousseau/tunnelward/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 sha256sum --check --ignore-missing SHA256SUMS
-gh attestation verify tunnelward-<version>-<target>.tar.gz --owner sebastienrousseau
+gh attestation verify tunnelward-<version>-<target>.tar.gz --owner sebastienrousseau \
+  --signer-workflow sebastienrousseau/tunnelward/.github/workflows/build.yml
 ```
+
+The last check requires the binary's SLSA provenance to come from the
+isolated build workflow (SLSA Build Level 3), from 0.0.29 on; for an
+earlier release, leave out `--signer-workflow`.
 
 `tunnelward doctor` checks the machine: that the binary runs, and given
 `--config`, the file.

@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! A connector whose SVID comes from the gateway's enrolment: the first
-//! start redeems a one-time token, and the SVID and its key are kept in
+//! A connector whose SVID comes from an issuer: the gateway's enrolment,
+//! where the first start redeems a one-time token, or a Vault or `OpenBao`
+//! PKI role ([`crate::vault`]). The SVID and its key are kept in
 //! `state_dir` (`svid.crt`, `svid.key`) so a restart needs no token.
 //! Two thirds into each SVID's life the connector renews it with a new
 //! key; a failed renewal is tried again every 30 s until it works.
@@ -27,16 +28,28 @@ const RETRY: Duration = Duration::from_secs(30);
 /// The least time between renewals, whatever the SVID's lifetime.
 const LEAST: u64 = 1;
 
+/// Who issues the connector's SVIDs.
+#[derive(Debug, Clone)]
+pub(crate) enum Issuer {
+    /// The gateway's enrolment.
+    Gateway {
+        /// The gateway's ingress, `https://host[:port]`.
+        url: String,
+        /// The one-time token's file; [`TOKEN_ENV`] when `None`.
+        token_file: Option<PathBuf>,
+    },
+    /// A Vault or `OpenBao` PKI role.
+    Vault(crate::vault::Vault),
+}
+
 /// Enrolment as the connector's file configures it.
 #[derive(Debug, Clone)]
 pub(crate) struct Enrol {
-    /// The gateway's ingress, `https://host[:port]`.
-    pub(crate) url: String,
-    /// The one-time token's file; [`TOKEN_ENV`] when `None`.
-    pub(crate) token_file: Option<PathBuf>,
+    /// Who issues the SVIDs.
+    pub(crate) issuer: Issuer,
     /// Where the SVID and its key are kept.
     pub(crate) state_dir: PathBuf,
-    /// Roots the ingress certificate chains to.
+    /// Roots the issuer's certificate chains to.
     pub(crate) roots: Arc<RootCertStore>,
 }
 
@@ -110,8 +123,8 @@ fn save(dir: &Path, held: &Held) -> Result<(), String> {
     )
 }
 
-fn token(enrol: &Enrol) -> Result<String, String> {
-    let text = match &enrol.token_file {
+fn token(token_file: Option<&PathBuf>) -> Result<String, String> {
+    let text = match token_file {
         Some(path) => {
             std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?
         }
@@ -121,24 +134,31 @@ fn token(enrol: &Enrol) -> Result<String, String> {
     Ok(text.trim().to_owned())
 }
 
-async fn enrol_with_token(enrol: &Enrol) -> Result<Held, String> {
+/// A new SVID with a new key, for a connector holding none.
+async fn issue(enrol: &Enrol, spiffe_id: &str) -> Result<Held, String> {
     let key = enrol::new_key().map_err(|e| e.to_string())?;
-    let cert = request_enrolment(&enrol.url, &token(enrol)?, &key, enrol.roots.clone())
-        .await
-        .map_err(|e| format!("enrolment: {e}"))?;
+    let roots = enrol.roots.clone();
+    let cert = match &enrol.issuer {
+        Issuer::Gateway { url, token_file } => {
+            request_enrolment(url, &token(token_file.as_ref())?, &key, roots)
+                .await
+                .map_err(|e| format!("enrolment: {e}"))?
+        }
+        Issuer::Vault(vault) => crate::vault::sign(vault, &key, spiffe_id, roots).await?,
+    };
     Ok(Held { cert, key })
 }
 
-async fn renew(enrol: &Enrol, held: &Held) -> Result<Held, String> {
+/// `held` renewed with a new key. Vault signs as at first; the gateway
+/// asks for proof of the current key.
+async fn renew(enrol: &Enrol, spiffe_id: &str, held: &Held) -> Result<Held, String> {
+    let Issuer::Gateway { url, .. } = &enrol.issuer else {
+        return issue(enrol, spiffe_id).await;
+    };
     let key = enrol::new_key().map_err(|e| e.to_string())?;
-    let cert = request_renewal(
-        &enrol.url,
-        (&held.cert, &held.key),
-        &key,
-        enrol.roots.clone(),
-    )
-    .await
-    .map_err(|e| format!("renewal: {e}"))?;
+    let cert = request_renewal(url, (&held.cert, &held.key), &key, enrol.roots.clone())
+        .await
+        .map_err(|e| format!("renewal: {e}"))?;
     Ok(Held { cert, key })
 }
 
@@ -153,14 +173,14 @@ fn kept(enrol: &Enrol, spiffe_id: &str) -> Option<Held> {
 async fn first(enrol: &Enrol, spiffe_id: &str) -> Result<Held, String> {
     let held = match kept(enrol, spiffe_id) {
         Some(held) if now() < held.renew_at() => return Ok(held),
-        Some(held) => match renew(enrol, &held).await {
+        Some(held) => match renew(enrol, spiffe_id, &held).await {
             Ok(next) => next,
             Err(e) => {
                 println!("tunnelward connector: {e}; using the kept SVID meanwhile");
                 return Ok(held);
             }
         },
-        None => enrol_with_token(enrol).await?,
+        None => issue(enrol, spiffe_id).await?,
     };
     claims_its_certificate(&held.identity(), spiffe_id)?;
     save(&enrol.state_dir, &held)?;
@@ -200,7 +220,7 @@ async fn renew_and_apply(
     held: &Held,
     rotating: &RotatingIdentity,
 ) -> Result<Held, String> {
-    let next = renew(enrol, held).await?;
+    let next = renew(enrol, spiffe_id, held).await?;
     let id = next.identity();
     claims_its_certificate(&id, spiffe_id)?;
     save(&enrol.state_dir, &next)?;
@@ -262,8 +282,10 @@ mod tests {
         dir: &Path,
     ) -> Result<Enrol, Box<dyn std::error::Error + Send + Sync>> {
         Ok(Enrol {
-            url,
-            token_file: Some(dir.join("token")),
+            issuer: Issuer::Gateway {
+                url,
+                token_file: Some(dir.join("token")),
+            },
             state_dir: dir.join("state"),
             roots: pki::roots(pki::CA)?,
         })
@@ -320,6 +342,64 @@ mod tests {
             .unwrap_or_default();
         assert!(err.contains("is not the certificate's"), "{err}");
         assert!(load(&dir.join("state")).is_none(), "nothing kept");
+        Ok(())
+    }
+
+    /// The live server `scripts/identity-e2e.sh` started: its address,
+    /// its TLS CA and its PKI root, both PEM files.
+    fn live_vault(
+        dir: &Path,
+    ) -> Result<(Enrol, PathBuf), Box<dyn std::error::Error + Send + Sync>> {
+        let var = |name: &str| std::env::var(name).map_err(|_| format!("set {name}"));
+        let vault = crate::vault::Vault {
+            addr: var("TW_VAULT_ADDR")?,
+            mount: "pki".into(),
+            role: "connector".into(),
+            token_file: None,
+            namespace: None,
+            ttl: Some("90s".into()),
+        };
+        let enrol = Enrol {
+            issuer: Issuer::Vault(vault),
+            state_dir: dir.join("state"),
+            roots: crate::agents::system_roots(Some(var("TW_VAULT_CA")?.into()))?,
+        };
+        Ok((enrol, var("TW_VAULT_PKI_ROOT")?.into()))
+    }
+
+    #[tokio::test]
+    #[ignore = "needs a Vault or OpenBao dev server: scripts/identity-e2e.sh"]
+    async fn a_vault_signed_svid_is_accepted_and_renewed() -> Res {
+        let dir = std::env::temp_dir().join(format!("tw-enrolled-vault-{}", std::process::id()));
+        let _fresh = std::fs::remove_dir_all(&dir);
+        let (enrol, pki_root) = live_vault(&dir)?;
+        let (rotating, keeper) = start(enrol.clone(), ID.into()).await?;
+        keeper.abort();
+        assert_eq!(
+            crate::testing::handshake(&pki_root, rotating.clone()).await?,
+            ID
+        );
+        let held = load(&enrol.state_dir).ok_or("nothing kept")?;
+        let renewed = renew(&enrol, ID, &held).await?;
+        assert_ne!(
+            enrol::public_key(&renewed.cert),
+            enrol::public_key(&held.cert),
+            "a new key"
+        );
+        rotating.set(renewed.identity())?;
+        assert_eq!(
+            crate::testing::handshake(&pki_root, rotating).await?,
+            ID,
+            "the renewed SVID"
+        );
+        let refused = issue(&enrol, "spiffe://other.example/connector")
+            .await
+            .err()
+            .unwrap_or_default();
+        assert!(
+            refused.contains("Vault: status 400"),
+            "the role refuses another trust domain: {refused}"
+        );
         Ok(())
     }
 

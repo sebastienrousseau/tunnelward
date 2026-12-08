@@ -71,13 +71,39 @@ impl Claims {
         }
     }
 
-    /// The scopes granted, from the space-separated `scope`.
-    pub(crate) fn scopes(&self) -> Vec<&str> {
-        self.scope
-            .as_deref()
-            .map(|s| s.split(' ').filter(|s| !s.is_empty()).collect())
-            .unwrap_or_default()
+    /// The client the token was issued to: `client_id` (RFC 9068), else
+    /// `azp` (OIDC: Keycloak, Entra ID v2), `cid` (Okta) or
+    /// `appid` (Entra ID v1).
+    pub(crate) fn client(&self) -> Option<String> {
+        let named = |claim| {
+            self.other
+                .get(claim)
+                .and_then(|v| v.as_str())
+                .map(str::to_owned)
+        };
+        (self.client_id.clone().or_else(|| self.azp.clone()))
+            .or_else(|| named("cid"))
+            .or_else(|| named("appid"))
     }
+
+    /// The scopes granted: the space-separated `scope` (RFC 9068); in a
+    /// token without one, `scp`, space-separated (Entra ID) or an array
+    /// (Okta).
+    pub(crate) fn scopes(&self) -> Vec<&str> {
+        if let Some(scope) = self.scope.as_deref() {
+            return words(scope);
+        }
+        match self.other.get("scp") {
+            Some(serde_json::Value::String(s)) => words(s),
+            Some(serde_json::Value::Array(all)) => all.iter().filter_map(|v| v.as_str()).collect(),
+            _ => Vec::new(),
+        }
+    }
+}
+
+/// The words of a space-separated list.
+fn words(list: &str) -> Vec<&str> {
+    list.split(' ').filter(|s| !s.is_empty()).collect()
 }
 
 /// A token split and decoded, its signature not yet checked.
@@ -168,6 +194,40 @@ mod tests {
 
     const CLAIMS: &str =
         r#"{"iss":"https://as","aud":["x","https://gw"],"exp":9,"scope":"a  b","azp":"c"}"#;
+
+    fn claims(json: &str) -> Result<Claims, serde_json::Error> {
+        serde_json::from_str(json)
+    }
+
+    #[test]
+    fn scopes_and_client_follow_each_issuers_claims() -> Result<(), serde_json::Error> {
+        let base = r#""iss":"https://as","aud":"https://gw","exp":9"#;
+        // Keycloak and RFC 9068: scope, client_id or azp.
+        let keycloak = claims(&format!(r#"{{{base},"scope":"openid mcp","azp":"agent"}}"#))?;
+        assert_eq!(keycloak.scopes(), ["openid", "mcp"]);
+        assert_eq!(keycloak.client().as_deref(), Some("agent"));
+        // Okta: scp as an array, cid.
+        let okta = claims(&format!(r#"{{{base},"scp":["mcp","read"],"cid":"0oa1"}}"#))?;
+        assert_eq!(okta.scopes(), ["mcp", "read"]);
+        assert_eq!(okta.client().as_deref(), Some("0oa1"));
+        // Entra ID v2: scp as a string, azp; v1: appid.
+        let entra = claims(&format!(
+            r#"{{{base},"scp":"mcp.read mcp.write","azp":"app"}}"#
+        ))?;
+        assert_eq!(entra.scopes(), ["mcp.read", "mcp.write"]);
+        assert_eq!(entra.client().as_deref(), Some("app"));
+        let v1 = claims(&format!(r#"{{{base},"appid":"app1"}}"#))?;
+        assert_eq!(v1.client().as_deref(), Some("app1"));
+        // scope wins over scp, and client_id over the rest.
+        let both = claims(&format!(
+            r#"{{{base},"scope":"a","scp":["b"],"client_id":"x","azp":"y","cid":"z"}}"#
+        ))?;
+        assert_eq!(both.scopes(), ["a"]);
+        assert_eq!(both.client().as_deref(), Some("x"));
+        // Approvers' role mapping still sees them.
+        assert!(okta.other.contains_key("scp") && okta.other.contains_key("cid"));
+        Ok(())
+    }
 
     #[test]
     fn a_well_formed_token_parses() {
