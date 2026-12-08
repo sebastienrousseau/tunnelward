@@ -269,3 +269,51 @@ fn each_line_written_is_forwarded_as_written() {
     assert!(forwarded.iter().any(|l| l.contains("checkpoint")));
     std::fs::remove_dir_all(&dir).unwrap_or_else(|e| unreachable!("{e:?}"));
 }
+
+#[test]
+fn a_rotated_key_signs_from_the_rotation_on() {
+    let dir = dir("rotate");
+    let path = dir.join("audit.jsonl");
+    let (old, old_public) = key();
+    let (new, new_public) = key();
+    let mut settings = Settings::new(path.clone(), old, [7; 32]);
+    settings.receipts = true;
+    let sink = Sink::open(settings).unwrap_or_else(|e| unreachable!("{e:?}"));
+    for n in 0..3 {
+        sink.record(request(&sink, n), None);
+    }
+    let body = tunnelward_audit::receipt::Receipt::default();
+    let before = sink.receipt(&body).unwrap_or_default();
+    let id = sink.rotate(new).unwrap_or_else(|e| unreachable!("{e:?}"));
+    assert_eq!(id, tunnelward_audit::key_id(&new_public));
+    assert_eq!(sink.public_key(), new_public);
+    let after = sink.receipt(&body).unwrap_or_default();
+    for n in 3..5 {
+        sink.record(request(&sink, n), None);
+    }
+    sink.close();
+
+    let file = || {
+        std::io::BufReader::new(
+            std::fs::File::open(&path).unwrap_or_else(|e| unreachable!("{e:?}")),
+        )
+    };
+    let both = verify(file(), &[old_public.clone(), new_public.clone()])
+        .unwrap_or_else(|e| unreachable!("{e:?}"));
+    assert!(both.ok(), "{both:?}");
+    assert_eq!((both.entries, both.checkpoints, both.unsigned), (5, 2, 0));
+    let old_only = check(&path, &old_public);
+    assert!(
+        !old_only.ok(),
+        "the lines after the rotation need the new key"
+    );
+    assert_eq!(
+        old_only.signed_through,
+        Some(3),
+        "the old key signed all before it"
+    );
+    assert!(tunnelward_audit::receipt::verify(&old_public, &before).is_ok());
+    assert!(tunnelward_audit::receipt::verify(&new_public, &after).is_ok());
+    assert!(tunnelward_audit::receipt::verify(&old_public, &after).is_err());
+    std::fs::remove_dir_all(&dir).unwrap_or_else(|e| unreachable!("{e:?}"));
+}

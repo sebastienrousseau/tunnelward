@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use tunnelward_gateway::Gateway;
+use tokio::sync::mpsc;
+use tunnelward_audit::Sink;
+use tunnelward_gateway::{AdminAction, AdminRequest, Gateway};
 
 use crate::config;
 use crate::serve::{Listeners, bind, until_stopped};
@@ -24,13 +26,16 @@ pub(crate) async fn run(path: &Path) -> Result<(), String> {
         every: checked.reload_every,
     };
     let gateway = Gateway::new(checked.gateway);
+    let (actions, asked) = mpsc::channel(4);
+    checked.admin.actions = Some(actions);
     let listeners = listeners(&checked.listen, checked.admin).await?;
     println!("tunnelward gateway: {}", listeners.describe());
-    let mut tasks = vec![tokio::spawn(reload(
-        path.to_owned(),
-        gateway.clone(),
-        watch,
-    ))];
+    let running = Running {
+        path: path.to_owned(),
+        gateway: gateway.clone(),
+        audit: audit.clone(),
+    };
+    let mut tasks = vec![tokio::spawn(reload(running, watch, asked))];
     let every = checked.key_refresh;
     tasks.extend(
         checked
@@ -115,45 +120,106 @@ async fn admission(gateway: Gateway, admission: Option<Arc<tunnelward_attest::Ad
     }
 }
 
-/// Every `every`, looks for changed files; when one changed, checks the
-/// whole file again and swaps in its TLS configurations (G16). A file
-/// that fails its checks leaves the running configuration in place.
-async fn reload(path: PathBuf, gateway: Gateway, watch: Watch) {
+/// What the reload loop works on: the file, the gateway it configures,
+/// and the audit log whose key it rotates.
+struct Running {
+    path: PathBuf,
+    gateway: Gateway,
+    audit: Option<Arc<Sink>>,
+}
+
+impl Running {
+    /// Checks the whole file again and swaps in its TLS configurations
+    /// (G16), policy and attestation rules; returns the files to watch.
+    /// A file that fails its checks leaves the running configuration.
+    fn apply(&self) -> Result<Vec<PathBuf>, String> {
+        let checked = config::load(&self.path)
+            .and_then(|file| config::check(&self.path, file).map_err(|p| p.join("; ")))?;
+        let gateway = &self.gateway;
+        gateway.set_tls(checked.gateway.tls.clone());
+        gateway.set_ingress_tls(checked.gateway.ingress.tls.clone());
+        // With [control] the policy comes from bundles, not the file.
+        if checked.control.is_none() {
+            gateway.set_policy(checked.gateway.ingress.policy.clone());
+        }
+        tokio::spawn(admission(
+            gateway.clone(),
+            checked.gateway.attestation.clone(),
+        ));
+        println!("tunnelward gateway: certificates and policy reloaded");
+        Ok(checked.watched)
+    }
+
+    /// The key `[audit] key` now names, from a file that passes its checks.
+    fn audit_key(&self) -> Result<tunnelward_crypto::composite::SigningKey, String> {
+        let mut checked = config::load(&self.path)
+            .and_then(|file| config::check(&self.path, file).map_err(|p| p.join("; ")))?;
+        let audit = checked.audit.take();
+        Ok(audit
+            .ok_or("the file no longer has an [audit] section")?
+            .into_key())
+    }
+
+    /// Signs the audit log and receipts with the key in `[audit] key`
+    /// from now on; returns its id.
+    async fn rotate(&self) -> Result<String, String> {
+        let sink = self
+            .audit
+            .clone()
+            .ok_or("this gateway has no [audit] log")?;
+        let key = self.audit_key()?;
+        if key.public_key() == sink.public_key() {
+            return Err("[audit] key holds the key in use: make a new one with \
+                        `tunnelward audit keygen` and point key at it"
+                .into());
+        }
+        let id = tokio::task::spawn_blocking(move || sink.rotate(key))
+            .await
+            .map_err(|e| e.to_string())??;
+        println!("tunnelward gateway: audit key rotated to {id}");
+        Ok(format!("key:{id}"))
+    }
+}
+
+/// Takes `request`'s action and answers it; returns the files to watch
+/// after a reload.
+async fn act(running: &Running, request: AdminRequest) -> Option<Vec<PathBuf>> {
+    let (result, watched) = match request.action {
+        AdminAction::RotateKeys => (running.rotate().await, None),
+        _ => match running.apply() {
+            Ok(watched) => (Ok("reloaded".to_owned()), Some(watched)),
+            Err(e) => (Err(e), None),
+        },
+    };
+    let _answered = request.reply.send(result);
+    watched
+}
+
+/// Every `every`, looks for changed files and reloads when one changed;
+/// takes the admin API's reload and rotate requests as they come.
+async fn reload(running: Running, watch: Watch, mut asked: mpsc::Receiver<AdminRequest>) {
     let Watch {
         mut files,
         mut seen,
         every,
     } = watch;
     loop {
-        tokio::time::sleep(every).await;
-        let now = stamps(&files);
-        if now == seen {
-            continue;
-        }
-        seen = now;
-        match config::load(&path)
-            .and_then(|file| config::check(&path, file).map_err(|p| p.join("; ")))
-        {
-            Ok(checked) => {
-                gateway.set_tls(checked.gateway.tls.clone());
-                gateway.set_ingress_tls(checked.gateway.ingress.tls.clone());
-                // With [control] the policy comes from bundles, not the file.
-                if checked.control.is_none() {
-                    gateway.set_policy(checked.gateway.ingress.policy.clone());
+        let watched = tokio::select! {
+            () = tokio::time::sleep(every) => {
+                let now = stamps(&files);
+                if now == seen {
+                    continue;
                 }
-                tokio::spawn(admission(
-                    gateway.clone(),
-                    checked.gateway.attestation.clone(),
-                ));
-                seen = stamps(&checked.watched);
-                files = checked.watched;
-                println!("tunnelward gateway: certificates and policy reloaded");
-            }
-            Err(e) => {
-                eprintln!(
+                seen = now;
+                running.apply().map_err(|e| eprintln!(
                     "tunnelward gateway: not reloaded, keeping the running certificates: {e}"
-                );
+                )).ok()
             }
+            Some(request) = asked.recv() => act(&running, request).await,
+        };
+        if let Some(watched) = watched {
+            seen = stamps(&watched);
+            files = watched;
         }
     }
 }

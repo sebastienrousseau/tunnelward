@@ -1,0 +1,83 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-only
+
+name: Bug report
+description: The gateway or a connector did something it should not, or refused something it should allow
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If this is a security issue (a request admitted that policy should
+        refuse, an identity accepted that should not be, a secret in a log),
+        **stop** and report it privately through
+        [GitHub's private vulnerability reporting](https://github.com/sebastienrousseau/tunnelward/security/advisories/new)
+        instead. See [SECURITY.md](https://github.com/sebastienrousseau/tunnelward/blob/main/SECURITY.md).
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: The error id (`TW-…`) and the log lines around it, pasted rather than summarised.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected instead
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: The commands and the configuration, with tokens, keys and private host names removed.
+      render: shell
+      placeholder: tunnelward dev --to http://127.0.0.1:3000
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: tunnelward version
+      description: Output of `tunnelward --version`, for the gateway and the connector if they differ.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: side
+    attributes:
+      label: Where it failed
+      options:
+        - Gateway
+        - Connector
+        - Both
+        - CLI tool (audit, receipt, policy, enrol, ...)
+        - An SDK (TypeScript, Java)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: runs
+    attributes:
+      label: How it runs
+      options:
+        - Release binary
+        - Container image
+        - Helm chart
+        - Kubernetes operator
+        - Embedded as a Rust crate
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and architecture
+      placeholder: Ubuntu 24.04, x86_64
+    validations:
+      required: true

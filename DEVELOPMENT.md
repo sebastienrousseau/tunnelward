@@ -26,9 +26,13 @@ cargo xtask ci
 Runs, in order and stopping at the first failure: `cargo fmt --check`,
 `cargo clippy` with warnings denied, `cargo test`, `cargo doc` with
 warnings denied, `cargo deny check`, `scripts/licence-boundary.sh`,
-`cargo vet`, `reuse lint`, `scripts/semver.sh` (`cargo semver-checks`
-against crates.io, so it needs the network and `cargo install
-cargo-semver-checks --locked`), `scripts/complexity.sh` and
+`scripts/unsafe-boundary.sh`, `cargo vet` (`scripts/vet.sh`),
+`reuse lint`, `scripts/readme-check.sh`, `scripts/docs-check.sh` (the
+community files, `docs/ARCHITECTURE.md`, `CITATION.cff`'s version and
+every relative Markdown link), `scripts/install-smoke.sh` (`make
+install` staged under `DESTDIR`, then `make uninstall`), `scripts/semver.sh` (`cargo
+semver-checks` against crates.io, so it needs the network and `cargo
+install cargo-semver-checks --locked`), `scripts/complexity.sh` and
 `scripts/deps-baseline.sh` (no third-party crate beyond
 `.dependency-baseline`). CI runs this
 command and nothing else on Linux x86_64, so passing it locally means
@@ -63,14 +67,17 @@ TW_SERVER=https://127.0.0.1:<port> KUBECTL="colima ssh -- sudo k3s kubectl" \
 
 The port is the `server:` in `/etc/rancher/k3s/k3s.yaml` inside the VM.
 
-## The gateway-blind SDK helpers
+## The SDKs
 
 `scripts/sdk-interop.sh` runs the TypeScript and Java agent helpers
 (`sdk/typescript/blind`, `sdk/java/blind`) against the Rust connector
-side, both directions (ADR 0016). It needs Node 24.7 or later and JDK 25
-or later, and fails rather than skips when either is missing. CI runs
-the Java half; its Node has no ML-KEM, so run the script before every
-release and after any change to `sdk/*/blind` or the wire format.
+side, both directions (ADR 0016), and the TypeScript and Java receipt
+verifiers (`sdk/typescript/receipt`, `sdk/java/receipt`) against
+receipts the Rust side issues (ADR 0008). It needs Node 24.7 or later
+and JDK 25 or later, and fails rather than skips when either is missing.
+CI runs the Java blind helper only; its Node has no ML-KEM, so run the
+script before every release and after any change to `sdk/` or either
+wire format.
 
 ## MCP compliance: passmcp and the conformance suite
 

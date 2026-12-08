@@ -62,6 +62,13 @@ impl Checked {
     }
 }
 
+impl Checked {
+    /// The signing key, for rotating a running log to it.
+    pub(crate) fn into_key(self) -> composite::SigningKey {
+        self.settings.key
+    }
+}
+
 /// `<key>` with `suffix` added.
 fn beside(key: &Path, suffix: &str) -> PathBuf {
     let mut name = key.as_os_str().to_owned();

@@ -55,6 +55,17 @@ tunnelward audit verify --key audit.key.pub audit.jsonl
 checks the chain, the order and every checkpoint's signature. After a
 key rotation, pass both public keys, comma-separated.
 
+## Rotating the signing key
+
+Make a new key with `tunnelward audit keygen --out audit-2.key`, point
+`[audit] key` at it (keep `pseudonym_key` as it is: a new one ends
+linkability across the rotation), then `POST /keys/rotate` on the admin
+API. The gateway checkpoints everything already queued with the old
+key, then signs checkpoints and receipts with the new one; no request
+waits and nothing goes unsigned. From then on, `audit verify` needs
+both public keys, and a receipt verifies with the key that was in use
+when it was issued. Without the admin API, a restart does the same.
+
 ## Receipts
 
 With `receipts = true`, every answer carries a `tw-receipt`: a signed
@@ -64,6 +75,12 @@ keep and anyone can check without the log:
 ```bash
 tunnelward receipt verify --key audit.key.pub <receipt>
 ```
+
+A caller can check them in its own code too, with nothing but its
+runtime: the TypeScript verifier on Node 24.7 or later
+([`sdk/typescript/receipt`](../../sdk/typescript/receipt/README.md)) and
+the Java one on JDK 25 or later
+([`sdk/java/receipt`](../../sdk/java/receipt/README.md)).
 
 ## To a SIEM
 

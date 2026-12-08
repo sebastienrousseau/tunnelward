@@ -13,16 +13,20 @@
 //! | POST | `/drain?connector=<hex>\|route=<r>\|peer=<ip>[&deadline_ms=<n>]` | the [`DrainReport`](crate::DrainReport) as JSON |
 //! | POST | `/dark?connector=<hex>\|route=<r>\|peer=<ip>&on=true\|false` | turns a target dark or back (G14) |
 //! | GET | `/dark` | the dark targets as JSON |
+//! | POST | `/policy/reload` | checks the configuration again and swaps it in; 200, or 409 with why not |
+//! | POST | `/keys/rotate` | signs the audit log and receipts with the key now in its file; 200 with the new key id, or 409 |
 //!
 //! Every request needs `Authorization: Bearer <token>` when
 //! [`AdminConfig::token`] is set; without a token only loopback clients
 //! are served. Anything else gets 401.
 
+mod actions;
 mod inventory;
 mod metrics;
 
 use metrics::openmetrics;
 
+pub use actions::{AdminAction, AdminRequest};
 pub use inventory::{Connection, Inventory, Redaction, Tls};
 
 use std::convert::Infallible;
@@ -58,6 +62,9 @@ pub struct AdminConfig {
     /// The bearer token every request must carry. `None` serves loopback
     /// clients only.
     pub token: Option<String>,
+    /// Where `POST /policy/reload` and `POST /keys/rotate` are handed
+    /// over; `None` answers them 501.
+    pub actions: Option<tokio::sync::mpsc::Sender<AdminRequest>>,
 }
 
 impl AdminConfig {
@@ -66,6 +73,7 @@ impl AdminConfig {
     pub fn with_token(token: impl Into<String>) -> Self {
         Self {
             token: Some(token.into()),
+            actions: None,
         }
     }
 }
@@ -75,6 +83,7 @@ impl std::fmt::Debug for AdminConfig {
         let token = self.token.as_ref().map(|_| "<redacted>");
         f.debug_struct("AdminConfig")
             .field("token", &token)
+            .field("actions", &self.actions.is_some())
             .finish()
     }
 }
@@ -150,7 +159,8 @@ fn drain_target(query: &str) -> Option<DrainTarget> {
 /// The answer to a method a path does not take, or to an unknown path.
 fn elsewhere(path: &str) -> Answer {
     match path {
-        "/healthz" | "/readyz" | "/inventory" | "/metrics" | "/drain" | "/dark" => {
+        "/healthz" | "/readyz" | "/inventory" | "/metrics" | "/drain" | "/dark"
+        | "/policy/reload" | "/keys/rotate" => {
             text(StatusCode::METHOD_NOT_ALLOWED, "method not allowed\n")
         }
         _ => text(StatusCode::NOT_FOUND, "not found\n"),
@@ -228,7 +238,7 @@ impl Gateway {
         let path = request.uri().path();
         match *request.method() {
             Method::GET => self.get(path, query, openmetrics(request.headers())),
-            Method::POST => self.post(path, query, peer.ip()).await,
+            Method::POST => self.post(admin, path, query, peer.ip()).await,
             _ => elsewhere(path),
         }
     }
@@ -252,8 +262,10 @@ impl Gateway {
         }
     }
 
-    async fn post(&self, path: &str, query: &str, peer: IpAddr) -> Answer {
+    async fn post(&self, admin: &AdminConfig, path: &str, query: &str, peer: IpAddr) -> Answer {
         match path {
+            "/policy/reload" => self.action(admin, AdminAction::Reload, peer).await,
+            "/keys/rotate" => self.action(admin, AdminAction::RotateKeys, peer).await,
             "/drain" => self.drain_request(query, peer).await,
             "/dark" => self.dark_request(query, peer),
             _ => elsewhere(path),
@@ -278,14 +290,22 @@ impl Gateway {
         let Some(sink) = &self.inner.config.audit else {
             return;
         };
-        let pseudonyms = sink.pseudonyms();
         let target = match target {
             DrainTarget::Peer(ip) => {
-                format!("peer:{}", pseudonyms.of("ip", ip.to_string().as_bytes()))
+                let ip = sink.pseudonyms().of("ip", ip.to_string().as_bytes());
+                format!("peer:{ip}")
             }
             other => label(other),
         };
-        let peer = pseudonyms.of("ip", peer.to_string().as_bytes());
+        self.audit_entry(action, target, changed, peer);
+    }
+
+    /// Records an admin action on `target`, already safe to log.
+    fn audit_entry(&self, action: &str, target: String, changed: bool, peer: IpAddr) {
+        let Some(sink) = &self.inner.config.audit else {
+            return;
+        };
+        let peer = sink.pseudonyms().of("ip", peer.to_string().as_bytes());
         let entry = tunnelward_audit::AdminEntry::new(action, target, changed, peer);
         sink.record(tunnelward_audit::Entry::Admin(entry), None);
     }

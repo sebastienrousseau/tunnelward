@@ -60,7 +60,7 @@ mod state;
 mod telemetry;
 mod tls;
 
-pub use admin::{AdminConfig, Connection, Inventory, Redaction, Tls};
+pub use admin::{AdminAction, AdminConfig, AdminRequest, Connection, Inventory, Redaction, Tls};
 pub use approval::Approvals;
 pub use auth::{AgentAuth, Caller, Issuer, KeyError, KeySet, TokenRule};
 pub use botauth::{BotAuth, BotAuthError, OnInvalid, Signer};

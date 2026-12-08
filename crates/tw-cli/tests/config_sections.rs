@@ -96,6 +96,48 @@ fn web_bot_auth_signers_check_ok_or_list_their_problems() -> Res<()> {
     Ok(std::fs::remove_dir_all(dir)?)
 }
 
+#[test]
+fn a_route_may_set_its_own_on_invalid() -> Res<()> {
+    let dir = pki_dir("signer-routes")?;
+    let signers = "[[providers.signers]]\nsignature_agent = \"https://chatgpt.com\"\n\
+                   provider = \"openai\"\nagent = \"chatgpt-agent\"\n";
+    let good = format!(
+        "[providers]\non_invalid = \"downgrade\"\nca = \"ca.crt\"\n{signers}\
+         [[providers.routes]]\nroute = \"mcp/payments\"\non_invalid = \"reject\"\n"
+    );
+    let path = write_config(&dir, &good)?;
+    let out = tunnelward(&["config", "check", &path.to_string_lossy()])?;
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    let bad = format!(
+        "[providers]\nca = \"ca.crt\"\n{signers}\
+         [[providers.routes]]\nroute = \"mcp\"\non_invalid = \"ignore\"\n\
+         [[providers.routes]]\nroute = \"docs\"\non_invalid = \"reject\"\n\
+         [[providers.routes]]\nroute = \"docs\"\non_invalid = \"downgrade\"\n"
+    );
+    let path = write_config(&dir, &bad)?;
+    let out = tunnelward(&["config", "check", &path.to_string_lossy()])?;
+    assert_eq!(out.status.code(), Some(1));
+    let errors = text(&out.stderr);
+    for expected in [
+        "[[providers.routes]] \"mcp\": on_invalid \"ignore\": give reject or downgrade",
+        "[[providers.routes]] \"docs\" is listed twice",
+    ] {
+        assert!(
+            errors.contains(expected),
+            "{expected} missing from: {errors}"
+        );
+    }
+    let alone = "[providers]\n[[providers.routes]]\nroute = \"mcp\"\non_invalid = \"reject\"\n";
+    let path = write_config(&dir, alone)?;
+    let out = tunnelward(&["config", "check", &path.to_string_lossy()])?;
+    let errors = text(&out.stderr);
+    assert!(
+        errors.contains("[[providers.routes]] needs [[providers.signers]]"),
+        "{errors}"
+    );
+    Ok(std::fs::remove_dir_all(dir)?)
+}
+
 /// `tunnelward providers keygen` into `key`, checking it wrote a
 /// composite public key beside it and that a second run refuses to
 /// overwrite either file.

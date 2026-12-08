@@ -7,6 +7,87 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.26]
+
+### Security
+
+- `serde_json` 1.0.157 (was 1.0.154), fixing RUSTSEC-2026-0649 (a
+  `RawValue` read from a `Map` skipped JSON validation) and
+  RUSTSEC-2026-0650 (crafted input could exhaust the stack past the
+  128-level nesting limit). The gateway parses JSON from agents, so the
+  second applied to untrusted input. The workspace now requires 1.0.157,
+  so no affected version can resolve.
+
+### Added
+
+- Signed-receipt verification in the TypeScript and Java SDKs
+  (`sdk/typescript/receipt`, `sdk/java/receipt`). A caller checks a
+  `tw-receipt` offline with nothing but its runtime: Node 24.7 or later,
+  or JDK 25 or later. Both check the composite signature (Ed25519 and
+  ML-DSA-65, both must verify), the format version and the key id, and
+  report the same four reasons as `tunnelward receipt verify`.
+- `crates/tw-audit/tests/sdk_receipts.rs` runs both verifiers against
+  receipts the Rust side issues: a good one, a changed byte, another
+  key, a cut signature, a forged ML-DSA half, a forged Ed25519 half, a
+  lying key id, version 2, a payload that is not JSON and two kinds of
+  garbage. `scripts/sdk-interop.sh` runs it.
+- Admin API `POST /policy/reload`: checks the gateway's file again and
+  swaps in its certificates, policy and attestation rules at once,
+  rather than at the next `reload_secs`; 409 with the problems and the
+  running configuration kept when the file fails its checks.
+- Admin API `POST /keys/rotate`: the running gateway signs its audit
+  log and receipts with the key `[audit] key` now names. Lines already
+  queued are checkpointed with the old key first, so each key signs an
+  unbroken run and `audit verify` takes both public keys; refused when
+  the file still names the key in use. Embedders receive both actions
+  on `AdminConfig::actions` and answer them.
+- `[[providers.routes]]`: a route's own `on_invalid` for failing Web Bot
+  Auth signatures, so one route can refuse (`TW-I010`) while the
+  gateway downgrades, or the other way round. Without it, nothing
+  changes.
+- `tunnelward man` prints the manual page (roff) and `tunnelward
+  completions bash|zsh|fish|powershell` a completion script, both
+  generated from the help text, so a command added there appears in
+  both. No new dependency.
+- `GNUmakefile`: `make install` and `make uninstall` honour `PREFIX`
+  and `DESTDIR` and install the binary, manual page, completions and
+  licence texts. `scripts/install-smoke.sh`, in the gate, stages an
+  install, runs the binary from it and checks uninstall leaves nothing.
+- `docs/ARCHITECTURE.md`: the two connections, the order the ingress
+  checks a request in, the crates with their licences and dependencies,
+  where state lives and the trust boundaries.
+- `SUPPORT.md`, `CITATION.cff`, issue templates (bug, feature, and a
+  link to private vulnerability reporting) and a pull request template.
+- `scripts/docs-check.sh`, in the gate and the release preflight: the
+  files above exist, `CITATION.cff` names the workspace version, and
+  every relative link in a tracked Markdown file resolves (173 today).
+  It reads no network, so links to other sites are not checked.
+- Alerts and runbooks: the Helm chart's `prometheusRule.enabled=true`
+  renders a `PrometheusRule` with seven alerts (gateway down, no
+  connectors, error budget burn over two windows, slow requests,
+  requests waiting, a stuck drain, dropped spans). They defend a
+  per-route availability objective (99.5% without a 5xx) and latency
+  objective (99% within 1 s), both chart values. Each alert links its
+  page in `docs/runbooks/`. `docs-check.sh` fails on an alert without a
+  runbook or a runbook without an alert; `helm-check.sh` fails when an
+  alert names a metric the running gateway does not export.
+- `scripts/reproduce.sh [--remap] [<commit>]`: builds the release binary
+  twice, from two checkout paths with two empty `CARGO_HOME`s, and
+  compares the digests. Today's release recipe does not reproduce: the
+  binary embeds the builder's checkout, `CARGO_HOME` and toolchain paths
+  (303 of them, home directory included), and on macOS the linker's
+  `LC_UUID` follows the target directory's path. `--remap` adds
+  `--remap-path-prefix` for all three and one fixed target directory,
+  and with it the two digests match (aarch64-apple-darwin, rustc
+  1.100.0). The release workflow does not use it yet.
+
+### Changed
+
+- The roadmap moves by two releases: 0.0.25 carried only dependency and
+  CI fixes, and 0.0.26 carries the receipt verifiers. The .NET SDK is
+  planned for 0.0.27, supply chain for 0.0.28, and tool trust for
+  0.0.33 to 0.0.38; the threat model's planned versions follow.
+
 ## [0.0.25]
 
 ### Security

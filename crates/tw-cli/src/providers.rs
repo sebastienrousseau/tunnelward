@@ -258,6 +258,7 @@ mod tests {
             on_invalid: None,
             ca: None,
             signers: Vec::new(),
+            routes: Vec::new(),
         };
         let mut problems = Vec::new();
         let checked = check(dir, &section, &mut problems).ok_or(problems.join("; "))?;
@@ -316,6 +317,8 @@ pub(crate) struct Section {
     ca: Option<PathBuf>,
     #[serde(default)]
     signers: Vec<crate::signers::SignerPart>,
+    #[serde(default)]
+    routes: Vec<crate::signers::RoutePart>,
 }
 
 /// A public key from hex: Ed25519 (32 bytes) or composite.
@@ -374,11 +377,14 @@ pub(crate) fn check(base: &Path, section: &Section, problems: &mut Vec<String>) 
         bot_auth: None,
         signer_keys: Vec::new(),
     };
+    if section.signers.is_empty() && !section.routes.is_empty() {
+        problems.push("[[providers.routes]] needs [[providers.signers]]: it sets what their failing signatures lead to".into());
+    }
     if !section.signers.is_empty() {
         let ca = section.ca.as_ref().map(|c| crate::config::resolve(base, c));
         let on_invalid = section.on_invalid.as_deref();
         if let Some((auth, keys)) =
-            crate::signers::check(&section.signers, on_invalid, ca, problems)
+            crate::signers::check(&section.signers, on_invalid, &section.routes, ca, problems)
         {
             checked.bot_auth = Some(auth);
             checked.signer_keys = keys;

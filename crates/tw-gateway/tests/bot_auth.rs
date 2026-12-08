@@ -240,6 +240,7 @@ mod through_the_ingress {
 
     use super::common::ingress::{get, h1, ingress_config, start_ingress};
     use super::common::jwt::b64;
+    use super::common::{registration, start_connector};
 
     #[derive(Debug, Default)]
     struct Tags(Mutex<Vec<Option<ProviderTag>>>);
@@ -252,18 +253,23 @@ mod through_the_ingress {
         }
     }
 
-    /// A gateway trusting `key` as agent `a` of provider `test`.
-    async fn gateway(key: &Ed25519KeyPair, on_invalid: OnInvalid) -> Res<(String, Arc<Tags>)> {
+    /// Agent `a` of provider `test`, signing with `key`.
+    fn signer(key: &Ed25519KeyPair) -> Res<Signer> {
         let jwk = format!(
             r#"{{"keys":[{{"kty":"OKP","crv":"Ed25519","x":"{}"}}]}}"#,
             b64(key.public_key().as_ref())
         );
-        let signer = Signer {
+        Ok(Signer {
             signature_agent: "https://agent.test".into(),
             provider: "test".into(),
             agent: "a".into(),
             keys: Arc::new(KeySet::from_jwks(jwk.as_bytes())?),
-        };
+        })
+    }
+
+    /// A gateway trusting `key` as agent `a` of provider `test`.
+    async fn gateway(key: &Ed25519KeyPair, on_invalid: OnInvalid) -> Res<(String, Arc<Tags>)> {
+        let signer = signer(key)?;
         let tags = Arc::new(Tags::default());
         let observer = tags.clone();
         let config = ingress_config(|i| {
@@ -362,5 +368,56 @@ mod through_the_ingress {
         assert_ne!(status, StatusCode::UNAUTHORIZED, "downgraded, not refused");
         assert_eq!(last_tag(&tags), None, "and not tagged");
         Ok(())
+    }
+
+    /// A request signed for the wrong authority, to `path`.
+    fn failing(
+        key: &Ed25519KeyPair,
+        path: &str,
+    ) -> Res<hyper::Request<http_body_util::Full<bytes::Bytes>>> {
+        let mut request = signed(key, "elsewhere.test")?;
+        *request.uri_mut() = path.parse()?;
+        Ok(request)
+    }
+
+    /// A gateway that downgrades failing signatures except on `mcp`, with
+    /// a connector for `mcp` and `docs`: its ingress, and the connector.
+    async fn strict_mcp(key: &Ed25519KeyPair) -> Res<(String, impl Sized)> {
+        let mut bot_auth = BotAuth::new(vec![signer(key)?], OnInvalid::Downgrade);
+        bot_auth.routes = vec![("mcp".into(), OnInvalid::Reject)];
+        let config = ingress_config(|i| i.bot_auth = Some(Arc::new(bot_auth)))?;
+        let (_gateway, connectors, ingress) = start_ingress(config).await?;
+        let connector =
+            start_connector(&connectors, "echo", registration(1, &["mcp", "docs"], &[])).await?;
+        Ok((ingress, connector))
+    }
+
+    #[tokio::test]
+    async fn a_route_can_be_stricter_or_looser_than_the_gateway() -> Res<()> {
+        let key = Ed25519KeyPair::generate().map_err(|_| "keygen")?;
+        let (ingress, _connector) = strict_mcp(&key).await?;
+
+        let rejected = h1(&ingress, failing(&key, "/mcp/x")?).await?;
+        assert_eq!(rejected.0, StatusCode::UNAUTHORIZED, "mcp rejects");
+        assert_eq!(
+            rejected.1.get("tw-error").map(HeaderValue::as_bytes),
+            Some(&b"TW-I010"[..])
+        );
+        let downgraded = h1(&ingress, failing(&key, "/docs/x")?).await?;
+        assert_eq!(
+            downgraded.0,
+            StatusCode::OK,
+            "docs keeps the gateway's downgrade"
+        );
+        assert_eq!(
+            bot_auth_default(),
+            OnInvalid::Reject,
+            "the default is unchanged"
+        );
+        Ok(())
+    }
+
+    fn bot_auth_default() -> OnInvalid {
+        BotAuth::new(Vec::new(), OnInvalid::Reject).on_invalid_for(Some("anything"))
     }
 }

@@ -87,8 +87,11 @@ impl std::error::Error for BotAuthError {}
 pub struct BotAuth {
     /// The agents accepted.
     pub signers: Vec<Signer>,
-    /// What a failing signature leads to.
+    /// What a failing signature leads to, unless its route says otherwise.
     pub on_invalid: OnInvalid,
+    /// Route claims with their own [`OnInvalid`], by exact claim: a request
+    /// takes the rule of the route that would serve it.
+    pub routes: Vec<(String, OnInvalid)>,
     /// How old `created` may be.
     pub max_age: Duration,
 }
@@ -119,8 +122,18 @@ impl BotAuth {
         Self {
             signers,
             on_invalid,
+            routes: Vec::new(),
             max_age: Duration::from_secs(300),
         }
+    }
+
+    /// What a failing signature leads to on `route`, the claim that would
+    /// serve the request (`None` when no connector holds one).
+    #[must_use]
+    pub fn on_invalid_for(&self, route: Option<&str>) -> OnInvalid {
+        route
+            .and_then(|r| self.routes.iter().find(|(claim, _)| claim == r))
+            .map_or(self.on_invalid, |(_, rule)| *rule)
     }
 
     /// The signer of a request for `authority` with `method` and `path`,
@@ -203,10 +216,11 @@ fn unix(at: SystemTime) -> u64 {
 }
 
 /// Raises `info`'s provider tag to `signature` for a verified signature;
-/// a failing one is refused (`TW-I010`) or ignored as configured.
+/// a failing one is refused (`TW-I010`) or ignored, as the route that
+/// would serve the request, or else the gateway, is configured.
 pub(crate) async fn identify<B>(
+    gateway: &crate::Gateway,
     bot_auth: &BotAuth,
-    state: &dyn SharedState,
     request: &http::Request<B>,
     info: &mut crate::RequestInfo,
 ) -> Result<(), crate::refusal::Refusal> {
@@ -227,9 +241,12 @@ pub(crate) async fn identify<B>(
         request.uri().path(),
         request.headers(),
     );
+    let state = gateway.inner.config.state.as_ref();
+    let route = gateway.route_of(Some(authority), request.uri().path());
+    let rule = bot_auth.on_invalid_for(route.as_deref());
     match bot_auth.verify(parts, SystemTime::now(), state).await {
         Ok(Some(signer)) => info.provider = Some(crate::ProviderTag::signed(signer)),
-        Err(e) if bot_auth.on_invalid == OnInvalid::Reject => {
+        Err(e) if rule == OnInvalid::Reject => {
             let reason = format!("the Web Bot Auth signature fails: {e}");
             return Err(crate::refusal::Refusal::new(
                 "TW-I010",

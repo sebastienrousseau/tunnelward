@@ -12,7 +12,7 @@ use hyper::client::conn::http1;
 use hyper::{Method, Request, StatusCode};
 use hyper_util::rt::TokioIo;
 use tokio::net::{TcpListener, TcpStream};
-use tunnelward_gateway::{AdminConfig, Gateway};
+use tunnelward_gateway::{AdminAction, AdminConfig, AdminRequest, Gateway};
 
 use common::{Res, eventually, gateway_config, registration, start, start_connector};
 
@@ -209,5 +209,98 @@ async fn dark_mode_is_set_listed_and_shown() -> Res<()> {
             "{bad}"
         );
     }
+    Ok(())
+}
+
+/// Answers each admin action as `answer` says, recording what was asked.
+fn handler(
+    answer: fn(AdminAction) -> Result<String, String>,
+) -> (
+    tokio::sync::mpsc::Sender<AdminRequest>,
+    std::sync::Arc<std::sync::Mutex<Vec<AdminAction>>>,
+) {
+    let (tx, mut rx) = tokio::sync::mpsc::channel::<AdminRequest>(4);
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = asked.clone();
+    tokio::spawn(async move {
+        while let Some(request) = rx.recv().await {
+            let _sent = request.reply.send(answer(request.action));
+            if let Ok(mut seen) = seen.lock() {
+                seen.push(request.action);
+            }
+        }
+    });
+    (tx, asked)
+}
+
+/// Each action done, saying what was done.
+fn done(action: AdminAction) -> Result<String, String> {
+    match action {
+        AdminAction::Reload => Ok("reloaded".into()),
+        AdminAction::RotateKeys => Ok("key:0123456789abcdef".into()),
+        _ => Err("unknown".into()),
+    }
+}
+
+/// Fails unless `method path` answers `want` with `text` in the body.
+async fn answers(admin: &str, method: Method, path: &str, want: StatusCode, text: &str) -> Res<()> {
+    let (status, body) = call(admin, method, path, None).await?;
+    assert_eq!(status, want, "{path}: {body}");
+    assert!(body.contains(text), "{path}: {body}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn reload_and_rotate_are_handed_to_the_embedder() -> Res<()> {
+    let (tx, asked) = handler(done);
+    let mut config = AdminConfig::default();
+    config.actions = Some(tx);
+    let (_gateway, admin) = admin_rig(config).await?;
+
+    answers(
+        &admin,
+        Method::POST,
+        "/policy/reload",
+        StatusCode::OK,
+        "\"done\":\"reloaded\"",
+    )
+    .await?;
+    answers(
+        &admin,
+        Method::POST,
+        "/keys/rotate",
+        StatusCode::OK,
+        "key:0123456789abcdef",
+    )
+    .await?;
+    answers(
+        &admin,
+        Method::GET,
+        "/keys/rotate",
+        StatusCode::METHOD_NOT_ALLOWED,
+        "",
+    )
+    .await?;
+    eventually("both were asked, in order", || {
+        asked
+            .lock()
+            .is_ok_and(|a| *a == [AdminAction::Reload, AdminAction::RotateKeys])
+    })
+    .await
+}
+
+#[tokio::test]
+async fn a_refused_or_unavailable_action_says_why() -> Res<()> {
+    let (tx, _) = handler(|_| Err("gateway.toml: [audit] key: no such file".into()));
+    let mut config = AdminConfig::default();
+    config.actions = Some(tx);
+    let (_gateway, admin) = admin_rig(config).await?;
+    let (status, body) = call(&admin, Method::POST, "/keys/rotate", None).await?;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert!(body.contains("no such file"), "{body}");
+
+    let (_gateway, admin) = admin_rig(AdminConfig::default()).await?;
+    let (status, _) = call(&admin, Method::POST, "/policy/reload", None).await?;
+    assert_eq!(status, StatusCode::NOT_IMPLEMENTED, "nothing handles it");
     Ok(())
 }

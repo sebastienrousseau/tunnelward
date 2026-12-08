@@ -39,6 +39,12 @@ if helm template t "$chart" "${required[@]}" --set admin.enabled=false \
   --set serviceMonitor.enabled=true >/dev/null 2>&1; then
   fail "rendered a ServiceMonitor without the admin API"
 fi
+if helm template t "$chart" "${required[@]}" --set admin.enabled=false \
+  --set prometheusRule.enabled=true >/dev/null 2>&1; then
+  fail "rendered a PrometheusRule without the admin API"
+fi
+helm template t "$chart" "${required[@]}" --set prometheusRule.enabled=true \
+  --show-only templates/prometheusrule.yaml >"$work/rules.yaml"
 
 # --- A test PKI, laid out as the chart mounts it -----------------------
 mkdir -p "$work/tls" "$work/ingress" "$work/config" "$work/pki"
@@ -97,4 +103,17 @@ done
 "$tw" conformance --gateway "127.0.0.1:$connectors" --server-name gateway.test \
   --ca "$work/tls/ca.crt" --cert "$pki/connector.crt" --key "$pki/connector.key" \
   --timeout-secs 2 || fail "the chart's gateway failed the conformance kit"
-echo "helm check: chart lints; its gateway file runs and passes the conformance kit"
+# --- Every metric the alerts use is one the gateway exports ----------
+# The span counters exist only with [telemetry], which this file lacks.
+curl -fsS -H "Authorization: Bearer helm-check" "http://127.0.0.1:$admin/metrics" \
+  >"$work/metrics.txt" || fail "the chart's gateway did not serve /metrics"
+used=0
+for metric in $(grep -oE 'tunnelward_[a-z_]+' "$work/rules.yaml" | sort -u); do
+  used=$((used + 1))
+  [[ $metric == tunnelward_span* ]] && continue
+  family="$(sed -E 's/_(bucket|count|sum)$//' <<<"$metric")"
+  grep -q "^# TYPE $family " "$work/metrics.txt" ||
+    fail "an alert uses $metric, which the gateway does not export"
+done
+((used > 0)) || fail "the rendered PrometheusRule uses no metric"
+echo "helm check: chart lints; its gateway file runs and passes the conformance kit; the alerts' $used metrics exist"
