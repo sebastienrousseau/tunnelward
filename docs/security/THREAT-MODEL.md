@@ -43,7 +43,8 @@ implementation plan. The external review's scope is
    over stdio. The connector trusts its target as much as the operator
    who configured it, and no further for the tools the target describes.
 4. **Admin API**: a separate listener; a bearer token is required
-   unless it is bound to loopback.
+   unless it is bound to loopback. It serves the read-only console
+   (`/console`) under the same check.
 5. **Identity issuance**: the SPIFFE Workload API over a local Unix
    socket, or the gateway's enrolment endpoints with a one-time token.
 
@@ -82,6 +83,9 @@ own logic.
 | Harvest now, decrypt later | Recording connector traffic for a future quantum computer | X25519MLKEM768 offered first on every hop; `HybridOnly` refuses classical-only peers | Built: `tw-crypto/tests/handshake.rs` |
 | Disclosure to the gateway operator | The operator reads payment arguments | Gateway-blind mode: HPKE with X-Wing to the connector's key; the gateway routes and polices by tool name but reads neither call nor answer | Built, experimental: `tw-gateway/tests/blind.rs` |
 | Disclosure through the admin API | The inventory leaks peer addresses | Admin token required off loopback; addresses redacted unless `?redaction=internal` | Built: `tw-gateway/tests/admin.rs` |
+| Script injection through the console | A tool name, path or client id in the log carries markup that runs in the operator's browser | Every value escaped; a Content-Security-Policy allowing no script and no framing; `nosniff`, `no-store`; the console only reads (any other method is 405) | Built: `tw-gateway/tests/console.rs` |
+| A false record shown as evidence | A console search or dispute bundle shows an entry the signed log does not back | Search verifies the whole log first and refuses one that fails; a bundle is checked against the gateway's key before it is served, and its reader checks it again with a key they hold | Built: `tw-audit/tests/search.rs`, `tw-gateway/tests/console.rs` |
+| Exhausting the gateway through the console | Many searches each read the whole log | Searches run off the request path, at most `[admin] console_searches` at once; more get 503 | Built: `tw-gateway/src/admin/console/mod.rs` (unit test) |
 | Tampering through the admin API | A holder of the admin token swaps in a signing key of their own, or a weaker policy | `POST /keys/rotate` and `POST /policy/reload` carry no key or policy: they re-read the gateway's own file, which must pass every check; both are audited, and `audit verify` trusts only the public keys the verifier names | Built: `tw-cli/tests/admin_actions.rs` |
 | Spoofing an agent | A script sets `User-Agent` or MCP `clientInfo` to a known assistant | Declared fields never count as identity; provider address ranges, HTTP message signatures and the OAuth client id decide (FR-12, FR-14) | Built: `tw-gateway/tests/mismatch.rs`, `providers.rs`, `bot_auth.rs` |
 | Choosing one's own address | A forged `X-Forwarded-For` | Forwarding and PROXY headers believed only from `[ingress] trusted_proxies`; those a sender adds are removed | Built: `tw-gateway/tests/ingress.rs` |

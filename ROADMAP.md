@@ -7,7 +7,7 @@ What is planned after the current release, in order. Plans change; the
 [CHANGELOG](CHANGELOG.md) records what shipped. Each release adds 0.0.1
 to the version.
 
-## Readiness (v0.0.32)
+## Tool trust and delegated identity (v0.0.33 to v0.0.38)
 
 (Identity integrations, the Keycloak, Entra ID and Okta guides and SLSA
 Build Level 3 shipped in v0.0.29; OpenVEX, the signing keys and the
@@ -19,12 +19,9 @@ guide and cert-manager; Entra ID and Okta need a tenant, so
 experience: the five-minute quickstart, `examples/`, deb, rpm, AUR,
 Nix and winget packages, and the NuGet and Maven Central packages,
 which wait for the maintainer's registry accounts to be published;
-see `docs/PACKAGING.md`.)
-
-- **v0.0.32**: the console's accessibility audit, audit search and
-  receipt export for disputes, conformance kit 1.0, a bug bounty.
-
-## Tool trust and delegated identity (v0.0.33 to v0.0.38)
+see `docs/PACKAGING.md`. v0.0.32 shipped readiness: audit search,
+dispute bundles, a read-only console checked against WCAG 2.2 AA,
+conformance kit 1.0, signed rpms and registry publishing from CI.)
 
 From a review of the research on MCP security: enforcement belongs
 outside the model, so each of these is a deterministic check at the

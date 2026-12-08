@@ -23,6 +23,7 @@ key = "audit.key"
 checkpoint_every = 1000   # a signed checkpoint after this many lines
 checkpoint_secs = 60      # or after this long
 receipts = false          # true: a signed receipt on every answer
+previous_keys = []        # .pub files of keys that signed it before `key`
 ```
 
 Checkpoints and receipts are signed with a composite ML-DSA-65 and
@@ -55,6 +56,48 @@ tunnelward audit verify --key audit.key.pub audit.jsonl
 checks the chain, the order and every checkpoint's signature. After a
 key rotation, pass both public keys, comma-separated.
 
+## Searching it
+
+```bash
+tunnelward audit search --key audit.key.pub --decision refused \
+  --tool delete_file --since 2026-12-01T00:00:00Z audit.jsonl
+```
+
+verifies the whole log first, as `audit verify` does, and searches only
+a log that passes: an entry it prints is one the signed chain backs. It
+prints the newest matches as JSON Lines, newest first, each with its
+`seq`, its time in RFC 3339 and `signed`, false for lines after the
+last checkpoint. Filters, all optional and all required to match:
+`--request`, `--decision`, `--tool`, `--client` (the OAuth client id),
+`--path` (a prefix), `--error`, `--min-risk`, `--since` and `--until`.
+`--limit` is 100 by default and 1,000 at most; the count of every match
+goes to standard error.
+
+## Disputes
+
+When a caller disputes what the gateway did with a request, give them
+the evidence for that one request, not the log:
+
+```bash
+tunnelward audit dispute --key audit.key.pub --request <id> \
+  --receipt <receipt | file | -> --out dispute.json audit.jsonl
+tunnelward audit dispute verify --key audit.key.pub dispute.json
+```
+
+The bundle (`tunnelward-dispute/1`, JSON) holds the request's line, the
+lines after it up to the checkpoint that signs them, exactly as the log
+holds them, and the caller's receipt if they kept one. `dispute verify`
+needs nothing but the bundle and the gateway's public key, which the
+person checking must get from you, not from the bundle: it follows the
+chain to the checkpoint, checks its signature, and checks that the
+receipt is signed, names the same request and is the one whose digest
+the entry recorded. Changing any byte of the entry fails it. The lines
+between the request and its checkpoint are other callers' entries, with
+addresses as pseudonyms and bodies as digests, at most a checkpoint
+interval of them: lower `checkpoint_every` if that is too many to
+share. A request no checkpoint signs yet has no bundle until the next
+checkpoint, at most `checkpoint_secs` later.
+
 ## Rotating the signing key
 
 Make a new key with `tunnelward audit keygen --out audit-2.key`, point
@@ -63,7 +106,8 @@ linkability across the rotation), then `POST /keys/rotate` on the admin
 API. The gateway checkpoints everything already queued with the old
 key, then signs checkpoints and receipts with the new one; no request
 waits and nothing goes unsigned. From then on, `audit verify` needs
-both public keys, and a receipt verifies with the key that was in use
+both public keys (add the old one to `previous_keys`, so the gateway's
+own console can check the whole log after a restart), and a receipt verifies with the key that was in use
 when it was issued. Without the admin API, a restart does the same.
 
 ## Receipts

@@ -42,12 +42,22 @@ fn a_running_gateway_passes_the_kit() -> Res<()> {
     let out = run(&kit_args(&dir, &connectors))?;
     let stdout = text(&out.stdout);
     assert!(out.status.success(), "{stdout}{}", text(&out.stderr));
-    assert!(stdout.contains("6 of 6 checks passed"), "{stdout}");
+    assert!(
+        stdout.contains("6 of 6 checks passed (conformance 1.0)"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("pass TWC-001 alpn"), "{stdout}");
     let mut json = kit_args(&dir, &connectors);
     json.extend(["--format".into(), "json".into()]);
     let out = run(&json)?;
     let report: serde_json::Value = serde_json::from_slice(&out.stdout)?;
+    assert_eq!(report["format"], "tunnelward-conformance/1");
+    assert_eq!(report["spec"], "1.0");
     assert_eq!(report["kit"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(report["protocol"], "tw/1");
+    assert_eq!(report["passed"], true);
+    assert_eq!(report["target"]["route"], "conformance");
+    assert_eq!(report["outcomes"][5]["id"], "TWC-006");
     assert_eq!(report["outcomes"].as_array().map(Vec::len), Some(6));
     Ok(())
 }
@@ -61,7 +71,7 @@ fn nothing_listening_fails_with_every_check_named() -> Res<()> {
     let out = run(&kit_args(&dir, &closed))?;
     let stdout = text(&out.stdout);
     assert_eq!(out.status.code(), Some(1), "{stdout}");
-    assert!(stdout.contains("FAIL register"), "{stdout}");
+    assert!(stdout.contains("FAIL TWC-006 register"), "{stdout}");
     assert!(text(&out.stderr).contains("a check failed"));
     Ok(())
 }

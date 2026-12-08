@@ -88,8 +88,8 @@ bash|zsh|fish|powershell`.
 
 ```toml
 [dependencies]
-tunnelward-connector = "0.0.31"   # embed a connector in your service
-tunnelward-gateway = "0.0.31"     # embed a gateway in your server
+tunnelward-connector = "0.0.32"   # embed a connector in your service
+tunnelward-gateway = "0.0.32"     # embed a gateway in your server
 ```
 
 `tunnelward-proto` and `tunnelward-crypto` are the wire protocol and
@@ -150,7 +150,7 @@ its own.
 | `tunnelward-risk` | A 0 to 100 risk score from velocity, tool-sequence drift, canary tools and canary records | Refusing a scripted bulk export, ending a session that touched a canary |
 | `tunnelward-gateway` | Ingress, routing, admission, admin API | The public side agents connect to |
 | `tunnelward-connector` | Outbound registration, stdio bridge | The private side next to the MCP server |
-| `tunnelward-conformance` | Protocol checks run against a gateway as a connector (alpha) | Showing a gateway, ours or another, speaks `tw/1` and refuses what it must |
+| `tunnelward-conformance` | Protocol checks run against a gateway as a connector, conformance 1.0 | Showing a gateway, ours or another, speaks `tw/1` and refuses what it must |
 | `tunnelward` | The `tunnelward` binary | Operating all of the above |
 
 ---
@@ -195,7 +195,7 @@ its own.
 | Admission by attestation | A route can admit only connectors that present a passmcp statement about one of its targets, signed (cosign or DSSE) by a key the gateway trusts, recent enough and with the checks the route requires; revoking a statement drains its connections (`[attestation]`, `tunnelward attest verify`) | Shipped in 0.0.15 |
 | Risk scoring | Every request scored 0 to 100 from velocity per client, tool and IP prefix (counted across gateways), tool-sequence drift, canary tools and canary records; policy can forbid by score (`risk = 70`); a canary refuses the call and ends the session (`TW-I013`); the score is in the audit entry and the span (`[risk]`) | Shipped in 0.0.16 |
 | Telemetry | RED metrics per route on `/metrics` (exemplars in OpenMetrics) and a Grafana dashboard; a span per request as OTLP/HTTP JSON, continuing the client's trace, with route, tools, identities, TLS group and risk (`[telemetry]`); no OpenTelemetry SDK | Shipped in 0.0.16 |
-| Conformance kit | `tunnelward conformance` runs six protocol checks against a gateway as a connector (ALPN, malformed and over-long frames, version, identity, registration and HTTP/2), as text or JSON (alpha) | Shipped in 0.0.17 |
+| Conformance kit | `tunnelward conformance` runs six protocol checks against a gateway as a connector (ALPN, malformed and over-long frames, version, identity, registration and HTTP/2), each with a permanent id, as text or a versioned JSON report ([`docs/conformance.md`](docs/conformance.md)) | Shipped in 0.0.17; 1.0 in 0.0.32 |
 | Kubernetes | Helm chart for the gateway (non-root, read-only root, Secrets for TLS and the admin token, optional ServiceMonitor), published as a signed OCI chart | Shipped in 0.0.17 |
 | Testcontainers | Java module starting a gateway and a connector with a throwaway PKI, for integration tests through Tunnelward | Shipped in 0.0.17 |
 | Control plane (alpha) | `tunnelward control` signs tool policies operators publish with OIDC tokens (roles `viewer`, `operator`, `admin` from a token claim) and serves them to gateways over mutual TLS; a gateway with `[control]` applies each newer signed bundle and denies every call until its first; publishes and rollbacks are in the audit log with who made them (ADR 0012) | Shipped in 0.0.19 |
@@ -212,6 +212,7 @@ its own.
 | Identity integrations | Connector SVIDs from SPIRE's Workload API, Vault or OpenBao PKI roles, or cert-manager Secrets, the first three tested against the real servers (`scripts/identity-e2e.sh`); agents' tokens from Keycloak, Entra ID and Okta (manual chapter 9); release binaries built and attested in an isolated workflow, SLSA Build Level 3 | Shipped in 0.0.29 |
 | Operations | Kubernetes Gateway API routes in the Helm chart (`gatewayAPI`), tested on k3s with Traefik and cert-manager (`scripts/k8s-e2e.sh`); Splunk and Sentinel alerts on the OCSF events (`deploy/siem/`); upgrades one release apart tested both ways (`scripts/skew.sh`); a multi-region reference architecture (manual chapter 10) | Shipped in 0.0.30 |
 | Developer experience | A five-minute quickstart run as written by the gate (`docs/QUICKSTART.md`), `tunnelward dev -- <stdio server>`, tested `examples/`, deb and rpm packages built in-house, a Nix flake, AUR, Homebrew and winget files, NuGet and Maven Central packages ready to publish (`docs/PACKAGING.md`) | Shipped in 0.0.31 |
+| Readiness | `tunnelward audit search` and offline-checkable dispute bundles; a read-only console on the admin listener, checked against WCAG 2.2 AA on every change; conformance kit 1.0 with permanent check ids; signed rpms, and NuGet, Maven Central and AUR publishing from the release workflow | Shipped in 0.0.32 |
 
 ---
 

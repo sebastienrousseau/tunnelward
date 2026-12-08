@@ -21,6 +21,7 @@ use tokio::sync::mpsc;
 
 pub use logs::OtlpLogSettings;
 pub use syslog::SyslogSettings;
+pub(crate) use syslog::rfc3339;
 
 /// Where and how audit events are exported. [`SiemSettings::new`] gives
 /// the defaults, with no destination.

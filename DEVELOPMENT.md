@@ -197,3 +197,21 @@ exists. Then each crate names `release.yml` as its trusted publisher on
 crates.io, and the repository variable `CRATES_IO_TRUSTED_PUBLISHING` is
 set to `true`; from there the workflow's `crates` job publishes every
 release without a stored token. docs.rs builds each published version.
+
+### Release settings
+
+What `release.yml` reads besides its own token. A job whose variable is
+not `true` is skipped, so a release works before any of this is set.
+
+| Setting | Kind | Used by | What it is |
+| :--- | :--- | :--- | :--- |
+| `CRATES_IO_TRUSTED_PUBLISHING` | variable | `crates` | `true` once every crate names `release.yml` as its trusted publisher |
+| `GPG_PRIVATE_KEY` | secret | `publish` | The maintainer's signing subkey, armoured (`gpg --export-secret-subkeys`), never the primary key |
+| `GPG_PASSPHRASE` | secret | `publish` | Its passphrase |
+| `PACKAGE_SIGNING` | variable | `publish` | `true` makes a release without `GPG_PRIVATE_KEY` fail instead of shipping unsigned rpms and an unsigned Maven bundle |
+| `NUGET_TRUSTED_PUBLISHING` | variable | `nuget` | `true` once nuget.org has a trusted-publishing policy for this repository and `release.yml` |
+| `NUGET_USER` | secret | `nuget` | The nuget.org account name the policy belongs to |
+| `MAVEN_CENTRAL_PUBLISHING` | variable | `maven-central` | `true` once `io.github.sebastienrousseau` is verified in the Central Portal |
+| `CENTRAL_TOKEN_USERNAME`, `CENTRAL_TOKEN_PASSWORD` | secrets | `maven-central` | A Central Portal user token |
+| `AUR_PUBLISHING` | variable | `aur` | `true` once the AUR account exists |
+| `AUR_SSH_KEY` | secret | `aur` | The private key of the AUR account's SSH key, kept for this job only |

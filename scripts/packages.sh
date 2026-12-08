@@ -11,7 +11,9 @@
 # the VM's architecture, checked against its SHA256SUMS. Each package is
 # built twice and must be the same bytes, installed with the
 # distribution's own tool, run, verified against its digests and
-# removed, leaving nothing behind. Needs Docker, curl, openssl and jq.
+# removed, leaving nothing behind. The rpm is also signed with a throwaway
+# key and must verify, refuse a damaged signature and install with rpm
+# alone. Needs Docker, curl, openssl, jq and gpg.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -67,6 +69,22 @@ build() {
 build deb "$deb_arch" tunnelward.deb
 build rpm "$arch" tunnelward.rpm
 
+# The release signs the rpm with the maintainer's key (TW_GPG_KEY); here a
+# throwaway Ed25519 key in its own keyring signs it the same way.
+export GNUPGHOME="$work/gnupg"
+mkdir -m 700 "$GNUPGHOME"
+gpg --batch -q --passphrase '' --quick-gen-key 'Tunnelward packages test <test@invalid>' ed25519 sign never 2>/dev/null
+gpg --batch -q --armor --export test@invalid >"$work/test-key.asc"
+SOURCE_DATE_EPOCH=1700000000 TW_GPG_KEY=test@invalid \
+  python3 -I scripts/pkg/rpm.py "$work/stage" "$version" "$arch" "$work/signed.rpm"
+# A copy whose signature packet is damaged: rpm must call it BAD.
+python3 -I -c '
+import sys
+data = bytearray(open(sys.argv[1], "rb").read())
+data[data.index(b"\x88", 96 + 16) + 20] ^= 0xFF
+open(sys.argv[2], "wb").write(data)
+' "$work/signed.rpm" "$work/corrupt.rpm"
+
 docker run --rm -v "$work:/pkg:ro" "$DEBIAN" sh -euc "
   export DEBIAN_FRONTEND=noninteractive
   apt-get install -qq -y /pkg/tunnelward.deb >/dev/null
@@ -85,8 +103,19 @@ docker run --rm -v "$work:/pkg:ro" "$FEDORA" sh -euc "
   rpm -V tunnelward
   dnf remove -y -q tunnelward >/dev/null 2>&1
   test ! -e /usr/bin/tunnelward && test ! -e /usr/share/doc/tunnelward
+  # Signed: refused before its key is imported, then installed by rpm alone.
+  ! rpm -i /pkg/signed.rpm 2>/dev/null
+  rpm --import /pkg/test-key.asc
+  rpm -Kv /pkg/signed.rpm | grep -q 'Header OpenPGP V4 EdDSA/SHA256 signature, key fingerprint: .*: OK'
+  ! rpm -K /pkg/corrupt.rpm >/dev/null 2>&1
+  rpm -Kv /pkg/corrupt.rpm 2>/dev/null | grep -q 'signature, key fingerprint: .*: BAD'
+  rpm -i /pkg/signed.rpm
+  test \"\$(tunnelward --version)\" = 'tunnelward $version'
+  rpm -V tunnelward
+  rpm -e tunnelward
+  test ! -e /usr/bin/tunnelward
 " || fail "the rpm did not install, run and remove cleanly in Fedora"
-echo "packages: rpm installs, runs, verifies and removes in Fedora"
+echo "packages: rpm installs, runs, verifies and removes in Fedora, unsigned and signed"
 
 # --- AUR and winget: rendered from the previous release's archives -----
 # Both download what they describe, so they describe a published release.

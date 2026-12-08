@@ -8,6 +8,7 @@ mod approval;
 mod args;
 mod attest;
 mod audit;
+mod audit_cmd;
 mod backend;
 mod blind;
 mod completions;
@@ -99,6 +100,16 @@ Commands:
                  signed by any of the keys
   audit export <log>
                  Write the log's entries as OCSF 1.3.0 events (JSON Lines)
+  audit search --key <file.pub>[,...] [--request <id>] [--decision <d>]
+      [--tool <name>] [--client <id>] [--path <prefix>] [--error <id>]
+      [--min-risk <n>] [--since <time>] [--until <time>] [--limit <n>] <log>
+                 Verify a log, then print its newest matching entries as
+                 JSON Lines (times RFC 3339; --limit 100 by default, 1000 most)
+  audit dispute --key <file.pub>[,...] --request <id> [--receipt <r | file | ->]
+      --out <file> <log>
+                 Write the bundle that proves one request's entry offline
+  audit dispute verify --key <file.pub>[,...] <bundle>
+                 Check a dispute bundle and print the entry it proves
   receipt verify --key <file.pub> <receipt | file | ->
                  Check a tw-receipt offline and print what it says
   attest verify (--key <file.pub>[,<file.pub>...] | --config <gateway file>
@@ -109,8 +120,9 @@ Commands:
   conformance --gateway <host:port> --server-name <name> --ca <file>
       --cert <file> --key <file> [--route <route>] [--timeout-secs <n>]
       [--format text|json]
-                 Run the conformance kit against a gateway as the connector
-                 in <cert>; fail unless every check passes
+                 Run conformance kit 1.0 against a gateway as the connector
+                 in <cert>; fail unless every check passes (the checks and
+                 the JSON report: docs/conformance.md)
   control --config <file>
                  Run the control plane: operators publish tool policies with
                  OIDC tokens, gateways with [control] pull them signed
@@ -342,37 +354,6 @@ fn policy(args: &[String]) -> Result<(), Outcome> {
         .ok_or_else(|| Outcome::Failed("a policy case failed".into()))
 }
 
-fn audit_usage() -> UsageError {
-    UsageError("usage: tunnelward audit keygen|verify|export (see --help)".into())
-}
-
-fn audit_keygen(args: &Args) -> Result<(), Outcome> {
-    let out = args.get("out").ok_or_else(audit_usage)?;
-    let (public, pseudonym) = audit::keygen(Path::new(out)).map_err(Outcome::Failed)?;
-    println!("{out}\n{}\n{}", public.display(), pseudonym.display());
-    Ok(())
-}
-
-fn audit_verify(args: &Args, log: &str) -> Result<(), Outcome> {
-    let keys = args.get("key").ok_or_else(audit_usage)?;
-    let keys: Vec<_> = keys.split(',').map(std::path::PathBuf::from).collect();
-    let report = audit::verify_log(Path::new(log), &keys).map_err(Outcome::Failed)?;
-    println!("{report}");
-    Ok(())
-}
-
-fn audit(args: &[String]) -> Result<(), Outcome> {
-    let args = Args::parse(args, &["out", "key"])?;
-    match args.positional.as_slice() {
-        [command] if command == "keygen" => audit_keygen(&args),
-        [command, log] if command == "verify" => audit_verify(&args, log),
-        [command, log] if command == "export" => {
-            audit::export(Path::new(log)).map_err(Outcome::Failed)
-        }
-        _ => Err(audit_usage().into()),
-    }
-}
-
 fn receipt(args: &[String]) -> Result<(), Outcome> {
     let args = Args::parse(args, &["key"])?;
     let usage = || UsageError("usage: tunnelward receipt verify --key <file.pub> <receipt>".into());
@@ -439,7 +420,7 @@ const COMMANDS: [(&[&str], Command); 20] = [
     (&["providers"], providers),
     (&["enrol"], enrol),
     (&["policy"], policy),
-    (&["audit"], audit),
+    (&["audit"], audit_cmd::command),
     (&["receipt"], receipt),
     (&["attest"], attest),
     (&["conformance"], conformance::command),

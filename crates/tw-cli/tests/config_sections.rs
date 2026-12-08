@@ -255,3 +255,16 @@ fn approval_checks_ok_or_lists_its_problems() -> Res<()> {
     }
     Ok(std::fs::remove_dir_all(dir)?)
 }
+
+#[test]
+fn console_searches_must_be_at_least_one() -> Res<()> {
+    let dir = pki_dir("console-searches")?;
+    let path = write_config(&dir, "[admin]\nconsole_searches = 4\n")?;
+    let out = tunnelward(&["config", "check", &path.to_string_lossy()])?;
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    let path = write_config(&dir, "[admin]\nconsole_searches = 0\n")?;
+    let out = tunnelward(&["config", "check", &path.to_string_lossy()])?;
+    assert_eq!(out.status.code(), Some(1));
+    assert!(text(&out.stderr).contains("[admin] console_searches: at least 1"));
+    Ok(std::fs::remove_dir_all(dir)?)
+}

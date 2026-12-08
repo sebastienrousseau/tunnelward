@@ -239,6 +239,8 @@ fn owners(parts: &[OwnerPart], problems: &mut Problems) -> Vec<RouteOwner> {
 #[serde(deny_unknown_fields)]
 struct Admin {
     token_env: Option<String>,
+    /// Console searches that may run at once.
+    console_searches: Option<usize>,
 }
 
 /// Everything wrong with a file, each as one line for the operator.
@@ -365,8 +367,19 @@ fn ingress_tls(
     }
 }
 
-/// The admin API's token, read from the environment variable the file names.
+/// The admin API's token, read from the environment variable the file
+/// names, and its console's search limit.
 fn admin(listen: &Listen, admin: &Admin, problems: &mut Problems) -> AdminConfig {
+    let mut config = admin_token(listen, admin, problems);
+    match admin.console_searches {
+        Some(0) => problems.push("[admin] console_searches: at least 1".into()),
+        Some(n) => config.console_searches = n,
+        None => {}
+    }
+    config
+}
+
+fn admin_token(listen: &Listen, admin: &Admin, problems: &mut Problems) -> AdminConfig {
     let Some(var) = &admin.token_env else {
         if listen.admin.is_some_and(|a| !a.ip().is_loopback()) {
             problems.push("[admin]: a non-loopback admin listener needs token_env".into());

@@ -55,6 +55,13 @@ location fit.
 **The control plane** (`tunnelward control`, ADR 0012) records each
 policy publish and rollback with the operator's `sub`.
 
+**Dispute bundles** (`tunnelward audit dispute`, the console) hand one
+caller the evidence for one request: its entry and every line after it
+up to the next checkpoint, at most `checkpoint_every` lines. Those
+lines are other callers' entries, as pseudonyms and digests.
+**[controller]**: decide whether that disclosure fits, and lower
+`checkpoint_every` to shorten it.
+
 ## 3. Necessity and proportionality
 
 - **Minimisation**: addresses and certificates are pseudonyms; contents
@@ -79,6 +86,8 @@ policy publish and rollback with the operator's `sub`.
 | Approval arguments seen by the wrong person | **[controller]** | Only the agent's own user or an approver group, after an OIDC sign-in; single-use links and forms | Group membership, the store's access |
 | The shared store is read by others | **[controller]** | Keys expire with `ttl_secs` | Store authentication and network isolation |
 | A log is altered to hide an action | **[controller]** | Hash chain with signed checkpoints, `audit verify` | Keep the public key apart from the log |
+| A dispute bundle shows other callers' entries | **[controller]** | Pseudonyms and digests only; at most `checkpoint_every` lines | `checkpoint_every`, who receives bundles |
+| The console is reached by the wrong person | **[controller]** | The admin API's token, or loopback only; read-only; no script | Network access to the admin listener, the token's storage |
 
 ## 5. Outcome
 

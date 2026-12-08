@@ -38,6 +38,9 @@ pub(crate) struct Section {
     raw_days: Option<u32>,
     #[serde(default)]
     receipts: bool,
+    /// Public keys (`.pub` files) that signed the log before `key`.
+    #[serde(default)]
+    previous_keys: Vec<PathBuf>,
     export: Option<crate::export::Section>,
 }
 
@@ -106,8 +109,17 @@ pub(crate) fn check(base: &Path, section: &Section, problems: &mut Problems) -> 
     let key = signing_key(&key_path).map_err(|e| problems.push(format!("[audit] key: {e}")));
     let pseudonyms = pseudonym_key(&pseudonym_path)
         .map_err(|e| problems.push(format!("[audit] pseudonym_key: {e}")));
+    let previous: Vec<PathBuf> = section
+        .previous_keys
+        .iter()
+        .map(|p| resolve(base, p))
+        .collect();
+    let previous =
+        public_keys(&previous).map_err(|e| problems.push(format!("[audit] previous_keys: {e}")));
     let export = (section.export.as_ref()).map(|e| crate::export::check(base, e, problems));
-    let (Ok(key), Ok(pseudonyms), None | Some(Some(_))) = (key, pseudonyms, &export) else {
+    let (Ok(key), Ok(pseudonyms), Ok(previous), None | Some(Some(_))) =
+        (key, pseudonyms, previous, &export)
+    else {
         return None;
     };
     let mut settings = Settings::new(resolve(base, &section.path), key, pseudonyms);
@@ -116,6 +128,7 @@ pub(crate) fn check(base: &Path, section: &Section, problems: &mut Problems) -> 
         std::time::Duration::from_secs(section.checkpoint_secs.unwrap_or(60).max(1));
     settings.raw_days = raw_days;
     settings.receipts = section.receipts;
+    settings.previous_keys = previous;
     Some(Checked {
         settings,
         export: export.flatten(),
@@ -137,7 +150,7 @@ pub(crate) fn keygen(out: &Path) -> Result<(PathBuf, PathBuf), String> {
 }
 
 /// The composite public keys in the files `paths`, in hex.
-fn public_keys(paths: &[PathBuf]) -> Result<Vec<Vec<u8>>, String> {
+pub(crate) fn public_keys(paths: &[PathBuf]) -> Result<Vec<Vec<u8>>, String> {
     paths
         .iter()
         .map(|path| {
@@ -190,7 +203,7 @@ pub(crate) fn export(log: &Path) -> Result<(), String> {
 
 /// The receipt `arg` names: from standard input for `-`, from the file
 /// it names, or `arg` itself.
-fn receipt_text(arg: &str) -> Result<String, String> {
+pub(crate) fn receipt_text(arg: &str) -> Result<String, String> {
     if arg == "-" {
         let mut text = String::new();
         std::io::stdin()
@@ -244,6 +257,25 @@ mod tests {
         sink.close();
         let report = verify_log(&dir.join("audit.jsonl"), &[public]).unwrap();
         assert!(report.contains("0 entries"), "{report}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn previous_keys_are_read_and_checked() {
+        let dir = dir("previous");
+        let (old, _) = keygen(&dir.join("old.key")).unwrap();
+        keygen(&dir.join("audit.key")).unwrap();
+        let toml = "path = \"a\"\nkey = \"audit.key\"\nprevious_keys = [\"old.key.pub\"]\n";
+        let section: Section = toml::from_str(toml).unwrap();
+        let mut problems = Problems::new();
+        let checked = check(&dir, &section, &mut problems).unwrap();
+        assert!(problems.is_empty(), "{problems:?}");
+        let want = public_keys(&[old]).unwrap();
+        assert_eq!(checked.settings.previous_keys, want);
+        let toml = "path = \"a\"\nkey = \"audit.key\"\nprevious_keys = [\"gone.pub\"]\n";
+        let section: Section = toml::from_str(toml).unwrap();
+        assert!(check(&dir, &section, &mut problems).is_none());
+        assert!(problems[0].contains("previous_keys"), "{problems:?}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

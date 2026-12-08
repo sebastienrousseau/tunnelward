@@ -58,6 +58,8 @@ Approved by name:
 | `rand_core` 0.6 | test only: `kyberlib`'s own dependency, and from 0.0.23 a direct dev-dependency of `tunnelward-crypto` for `kyberlib`'s RNG trait | 0.0.22 | no package added: the same locked version |
 | `signal-hook-registry` 1.4 | runtime (`tunnelward`, through tokio's `signal` feature) | 0.0.23 | graceful shutdown on SIGTERM and SIGINT; a signal handler needs `unsafe` code, which this workspace forbids |
 | `errno` 0.3 | runtime, through `signal-hook-registry` 1.4.8 | 0.0.23 | restores `errno` when a signal handler returns (signal-hook-registry 1.4.8) |
+| `NuGet/login` action 1.2.0 | release only (`release.yml`'s `nuget` job) | 0.0.32 | NuGet trusted publishing: a short-lived API key from the workflow's OIDC token, so no NuGet key is stored; the same action and pin as the maintainer's pain001 SDK |
+| `axe-core` (npm, MPL-2.0) | CI only: the console's accessibility audit | 0.0.32 | WCAG 2.2 rules in a headless browser; one package with no dependencies, run in the Chrome the runner already has, pinned by its registry integrity hash |
 
 ## Complexity
 

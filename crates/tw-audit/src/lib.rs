@@ -18,11 +18,14 @@
 pub mod b64;
 mod calls;
 mod chain;
+pub mod dispute;
 mod entry;
 pub mod ocsf;
 mod pseudonym;
 mod raw;
 pub mod receipt;
+pub mod search;
+mod settings;
 mod sink;
 pub mod verify;
 
@@ -31,7 +34,8 @@ pub use chain::{GENESIS, hash_line, key_id};
 pub use entry::{AdminEntry, Call, Entry, RegistrationEntry, RequestEntry};
 pub use pseudonym::{KEY_LEN as PSEUDONYM_KEY_LEN, Pseudonyms};
 pub use raw::Raw;
-pub use sink::{Forward, MAX_RAW_DAYS, Settings, Sink};
+pub use settings::{Forward, Settings};
+pub use sink::{MAX_RAW_DAYS, Sink};
 
 /// Lower-case hex.
 #[must_use]
