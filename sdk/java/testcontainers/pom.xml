@@ -25,6 +25,17 @@ SPDX-License-Identifier: MIT OR Apache-2.0
       <url>https://www.apache.org/licenses/LICENSE-2.0</url>
     </license>
   </licenses>
+  <developers>
+    <developer>
+      <name>Sebastien Rousseau</name>
+      <url>https://github.com/sebastienrousseau</url>
+    </developer>
+  </developers>
+  <scm>
+    <connection>scm:git:https://github.com/sebastienrousseau/tunnelward.git</connection>
+    <developerConnection>scm:git:ssh://git@github.com/sebastienrousseau/tunnelward.git</developerConnection>
+    <url>https://github.com/sebastienrousseau/tunnelward</url>
+  </scm>
 
   <properties>
     <maven.compiler.release>17</maven.compiler.release>

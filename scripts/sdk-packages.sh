@@ -8,16 +8,20 @@
 #   Tunnelward.<v>.nupkg, .snupkg   for NuGet (dotnet pack in the pinned
 #                                   .NET SDK image)
 #   central-bundle-<v>.zip          for Maven Central's Publisher Portal:
-#                                   tunnelward-receipt and tunnelward-blind,
-#                                   each a jar, sources, javadoc and pom,
+#                                   tunnelward-receipt, tunnelward-blind and
+#                                   tunnelward-testcontainers, each a jar,
+#                                   sources, javadoc and pom,
 #                                   with .md5 and .sha1, and .asc when
 #                                   TW_GPG_KEY names a key to sign with
 #
 # The Java jars are built with the JDK alone (javac, jar, javadoc): the
-# SDKs depend on nothing, so no Maven plugin is needed. Interop.java,
-# the harness the Rust interop tests run, is left out. Nothing is
-# published: docs/PACKAGING.md says how the maintainer does that.
-# Needs Docker, JDK 25, openssl and zip.
+# SDKs depend on nothing, so no Maven plugin is needed. The Testcontainers
+# module does depend on Testcontainers and Bouncy Castle: Maven resolves
+# them (`mvn compile`, as CI's java job already runs it) and its compiler
+# plugin's debug line gives the classpath javac and javadoc use here.
+# Interop.java, the harness the Rust interop tests run, is left out.
+# Nothing is published: the release workflow does that.
+# Needs Docker, JDK 25, Maven, openssl and zip.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -56,9 +60,18 @@ unzip -l "$nupkg" | grep -q ' README.md$' || fail "the nupkg has no README.md"
 echo "sdk-packages: Tunnelward.$version.nupkg, no dependencies, readme and symbols"
 
 # --- Maven Central --------------------------------------------------------
-# java_artifact <sdk dir> <artifactId>: jar, sources, javadoc and pom.
+# classpath <sdk dir>: the compile classpath Maven resolves for a module.
+classpath() {
+  (cd "$1" && mvn -B -X -DskipTests clean compile 2>/dev/null) |
+    sed -nE 's/^\[DEBUG\] -d [^ ]+ -classpath ([^ ]+) .*/\1/p' | head -1
+}
+
+# java_artifact <sdk dir> <artifactId> <release> [classpath]: jar,
+# sources, javadoc and pom.
 java_artifact() {
-  local dir="sdk/java/$1" id="$2" work="$out/build/$2"
+  local dir="sdk/java/$1" id="$2" release="$3" cp="${4:-}" work="$out/build/$2"
+  local -a libs=()
+  [[ -n "$cp" ]] && libs=(--class-path "$cp")
   local dest="$out/bundle/$GROUP/$id/$version" base="$id-$version"
   [[ "$(sed -nE 's#^  <version>([^<]+)</version>$#\1#p' "$dir/pom.xml" | head -1)" == "$version" ]] ||
     fail "$dir/pom.xml is not at $version"
@@ -68,8 +81,8 @@ java_artifact() {
   mkdir -p "$work/src" "$work/classes" "$work/doc" "$dest"
   (cd "$dir/src/main/java" && find . -name '*.java' ! -name Interop.java | cpio -pdm --quiet "$work/src")
   find "$work/src" -name '*.java' >"$work/sources"
-  javac --release 25 -Werror -Xlint:all -d "$work/classes" @"$work/sources"
-  javadoc --release 25 -quiet -Xdoclint:all,-missing -d "$work/doc" @"$work/sources" >/dev/null
+  javac --release "$release" -Werror -Xlint:all "${libs[@]}" -d "$work/classes" @"$work/sources"
+  javadoc --release "$release" -quiet -Xdoclint:all,-missing "${libs[@]}" -d "$work/doc" @"$work/sources" >/dev/null
   jar --create --date="$date" --file "$dest/$base.jar" -C "$work/classes" .
   jar --create --date="$date" --file "$dest/$base-sources.jar" -C "$work/src" .
   jar --create --date="$date" --file "$dest/$base-javadoc.jar" -C "$work/doc" .
@@ -84,8 +97,15 @@ java_artifact() {
   done
   echo "sdk-packages: $base: jar, sources, javadoc and pom"
 }
-java_artifact receipt tunnelward-receipt
-java_artifact blind tunnelward-blind
+java_artifact receipt tunnelward-receipt 25
+java_artifact blind tunnelward-blind 25
+tc_classpath="$(classpath sdk/java/testcontainers)"
+grep -q 'testcontainers-[0-9.]*\.jar' <<<"$tc_classpath" || fail "Maven gave no classpath for the Testcontainers module"
+java_artifact testcontainers tunnelward-testcontainers 17 "$tc_classpath"
+tc_pom="$out/bundle/$GROUP/tunnelward-testcontainers/$version/tunnelward-testcontainers-$version.pom"
+for want in '<artifactId>testcontainers</artifactId>' '<artifactId>bcpkix-jdk18on</artifactId>'; do
+  grep -qF "$want" "$tc_pom" || fail "the Testcontainers pom does not declare $want"
+done
 (cd "$out/bundle" && zip -qrX "$out/central-bundle-$version.zip" .)
 if [[ -z "${TW_GPG_KEY:-}" ]]; then
   echo "sdk-packages: central-bundle-$version.zip is unsigned (no TW_GPG_KEY): Central refuses it until signed"
