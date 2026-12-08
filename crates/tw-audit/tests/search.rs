@@ -99,6 +99,11 @@ fn query(set: impl FnOnce(&mut Query)) -> Query {
     query
 }
 
+/// Searches, or fails the test with why not.
+fn run(path: &Path, keys: &[Vec<u8>], query: &Query) -> search::Found {
+    search::search(path, keys, query).unwrap_or_else(|e| unreachable!("{e}"))
+}
+
 fn ids(found: &search::Found) -> Vec<String> {
     found
         .hits
@@ -117,8 +122,7 @@ fn search_filters_newest_first_and_caps_the_results() {
     let (key, public) = keypair();
     let _ = write(&path, key, 12, 5, true);
     let keys = [public];
-    let all =
-        search::search(&path, &keys, &Query::default()).unwrap_or_else(|e| unreachable!("{e}"));
+    let all = run(&path, &keys, &Query::default());
     assert_eq!(
         ids(&all),
         [
@@ -131,7 +135,7 @@ fn search_filters_newest_first_and_caps_the_results() {
     );
 
     let refused = query(|q| q.decision = Some("refused".into()));
-    let found = search::search(&path, &keys, &refused).unwrap_or_else(|e| unreachable!("{e}"));
+    let found = run(&path, &keys, &refused);
     assert_eq!(ids(&found), ["R9", "R6", "R3", "R0"]);
 
     let narrow = query(|q| {
@@ -141,15 +145,15 @@ fn search_filters_newest_first_and_caps_the_results() {
         q.min_risk = Some(50);
         q.path = Some("/mcp/files".into());
     });
-    let found = search::search(&path, &keys, &narrow).unwrap_or_else(|e| unreachable!("{e}"));
+    let found = run(&path, &keys, &narrow);
     assert_eq!(ids(&found), ["R6", "R0"]);
 
     let one = query(|q| q.request_id = Some("R7".into()));
-    let found = search::search(&path, &keys, &one).unwrap_or_else(|e| unreachable!("{e}"));
+    let found = run(&path, &keys, &one);
     assert_eq!(ids(&found), ["R7"]);
 
     let capped = query(|q| q.limit = 3);
-    let found = search::search(&path, &keys, &capped).unwrap_or_else(|e| unreachable!("{e}"));
+    let found = run(&path, &keys, &capped);
     assert_eq!(ids(&found), ["R11", "R10", "R9"], "the newest three");
     assert_eq!(found.matched, 12, "every match is counted");
 
@@ -328,7 +332,8 @@ fn the_sink_names_every_key_its_log_needs() {
     sink.close();
 
     assert_eq!(keys, [old_public, now_public, next_public.clone()]);
-    let found = search::search(&path, &keys, &Query::default()).unwrap_or_else(|e| unreachable!("{e}"));
+    let found =
+        search::search(&path, &keys, &Query::default()).unwrap_or_else(|e| unreachable!("{e}"));
     assert_eq!(ids(&found), ["R4", "R3", "R2", "R1", "R0"]);
     assert!(
         search::search(&path, &[next_public], &Query::default()).is_err(),

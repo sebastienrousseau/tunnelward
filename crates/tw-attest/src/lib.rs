@@ -43,11 +43,11 @@ use aws_lc_rs::digest::{SHA256, digest};
 pub use envelope::PAYLOAD_TYPE;
 pub use keys::TrustedKey;
 pub use revoked::Revoked;
-pub use time::parse as parse_rfc3339;
 pub use rule::{Admission, Refusal, Rule, Target};
 pub use statement::{
     Counts, PREDICATE_TYPE, STATEMENT_TYPE, SUBJECT_KIND, Server, descriptor, subject_digest,
 };
+pub use time::parse as parse_rfc3339;
 
 use envelope::Envelope;
 use statement::Statement;

@@ -177,7 +177,10 @@ impl Sink {
     /// with since. [`crate::verify`] and [`crate::search`] take them.
     #[must_use]
     pub fn public_keys(&self) -> Vec<Vec<u8>> {
-        self.keys.read().unwrap_or_else(PoisonError::into_inner).clone()
+        self.keys
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     fn signer(&self) -> Signer {
@@ -206,7 +209,10 @@ impl Sink {
         let id = signer.id.clone();
         let public = signer.key.public_key();
         *self.signer.write().unwrap_or_else(PoisonError::into_inner) = signer;
-        self.keys.write().unwrap_or_else(PoisonError::into_inner).push(public);
+        self.keys
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(public);
         Ok(id)
     }
 

@@ -27,13 +27,7 @@ fn usage() -> UsageError {
 
 /// Runs `tunnelward audit ...`.
 pub(crate) fn command(args: &[String]) -> Result<(), Outcome> {
-    let known: &[&str] = match args.first().map(String::as_str) {
-        Some("keygen") => &["out"],
-        Some("search") => SEARCH_FLAGS,
-        Some("dispute") => &["key", "request", "receipt", "out"],
-        _ => &["key"],
-    };
-    let args = Args::parse(args, known)?;
+    let args = Args::parse(args, flags(args.first().map(String::as_str)))?;
     let words: Vec<&str> = args.positional.iter().map(String::as_str).collect();
     match words.as_slice() {
         ["keygen"] => keygen(&args),
@@ -43,6 +37,16 @@ pub(crate) fn command(args: &[String]) -> Result<(), Outcome> {
         ["dispute", "verify", bundle] => dispute_verify(&args, bundle),
         ["dispute", log] => dispute(&args, log),
         _ => Err(usage().into()),
+    }
+}
+
+/// The flags `subcommand` accepts.
+fn flags(subcommand: Option<&str>) -> &'static [&'static str] {
+    match subcommand {
+        Some("keygen") => &["out"],
+        Some("search") => SEARCH_FLAGS,
+        Some("dispute") => &["key", "request", "receipt", "out"],
+        _ => &["key"],
     }
 }
 
