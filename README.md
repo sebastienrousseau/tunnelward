@@ -84,8 +84,8 @@ bash|zsh|fish|powershell`.
 
 ```toml
 [dependencies]
-tunnelward-connector = "0.0.26"   # embed a connector in your service
-tunnelward-gateway = "0.0.26"     # embed a gateway in your server
+tunnelward-connector = "0.0.27"   # embed a connector in your service
+tunnelward-gateway = "0.0.27"     # embed a gateway in your server
 ```
 
 `tunnelward-proto` and `tunnelward-crypto` are the wire protocol and
@@ -177,6 +177,7 @@ its own.
 | Benchmarks | Added latency, memory per connection and scaling measured against NFR-1 to NFR-3, with method and caveats (`docs/BENCHMARKS.md`, `cargo xtask bench`) | Shipped in 0.0.13 |
 | Audit log | Every request, admin action and connector registration (accepted or refused, with the identity the certificate proves and the attestation it was admitted with) in a hash-chained JSON Lines log with composite ML-DSA-65 + Ed25519 signed checkpoints; client addresses and certificates as keyed-hash pseudonyms, arguments and results as digests; raw addresses only on opt-in, beside the chain, for at most 30 days (`[audit]`, `tunnelward audit verify`, `audit export` to OCSF 1.3.0) | Shipped in 0.0.14; registrations Shipped in 0.0.18 |
 | Call receipts | An opt-in signed `tw-receipt` on every answer, naming the request, caller, calls, decision and status, checked offline with `tunnelward receipt verify` | Shipped in 0.0.14 |
+| .NET SDK | Receipt verification and the agent side of gateway-blind mode for .NET 10, with no NuGet dependency (`sdk/dotnet`); ML-DSA and ML-KEM from the platform (Windows, or Linux with OpenSSL 3.5), Ed25519 and X25519 written in-house and checked against aws-lc ([ADR 0018](docs/adr/0018-dotnet-sdk-crypto.md)) | Shipped in 0.0.27 |
 | Receipt verifiers in the SDKs | A caller checks a `tw-receipt` in its own code with only its runtime: TypeScript on Node 24.7 or later, Java on JDK 25 or later (`sdk/*/receipt`); both halves of the composite signature must verify, with the same verdicts as the CLI | Shipped in 0.0.26 |
 | Live reload and key rotation | `POST /policy/reload` and `POST /keys/rotate` on the admin API: the file's certificates, policy and attestation rules swapped in at once, and the audit log and receipts signed by a new key with no unsigned gap; both audited | Shipped in 0.0.26 |
 | Per-route Web Bot Auth rule | `[[providers.routes]]` sets `on_invalid` for one route, so a sensitive route refuses a failing signature while the rest downgrade | Shipped in 0.0.26 |
