@@ -2,16 +2,22 @@
 # SPDX-FileCopyrightText: 2026 Sebastien Rousseau
 # SPDX-License-Identifier: GPL-3.0-only
 #
-# The SDKs against the Rust side, on Node and on the JDK:
+# The SDKs against the Rust side, on Node, the JDK and .NET:
 # - the gateway-blind helpers (ADR 0016) each seal a call the Rust
 #   connector side opens and open the answer it seals
 #   (crates/tw-mcp/tests/sdk_interop.rs);
 # - the receipt verifiers (ADR 0008) each reach the Rust verifier's
 #   verdict on receipts the Rust gateway side issues
-#   (crates/tw-audit/tests/sdk_receipts.rs).
-# Needs Node 24.7 or later (node:crypto's ML-KEM and ML-DSA) and JDK 25 or
-# later; NODE and JAVA name other binaries. Fails, rather than skips, when
-# one is missing.
+#   (crates/tw-audit/tests/sdk_receipts.rs);
+# - the .NET SDK's own Ed25519 and X25519, which .NET lacks, agree with
+#   aws-lc (crates/tw-audit/tests/sdk_ed25519.rs,
+#   crates/tw-crypto/tests/sdk_x25519.rs).
+# Needs Node 24.7 or later (node:crypto's ML-KEM and ML-DSA), JDK 25 or
+# later and .NET 10; NODE, JAVA and DOTNET name other binaries. .NET's
+# ML-DSA and ML-KEM need Windows or Linux with OpenSSL 3.5: on macOS the
+# .NET receipt and blind checks run in a container
+# (scripts/dotnet-linux.sh, docker).
+# Fails, rather than skips, when one is missing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -30,6 +36,17 @@ jversion="$("$java" -version 2>&1 | head -1)" || fail "no Java ($java): install 
 jmajor="$(sed -E 's/.*version "([0-9]+).*/\1/' <<<"$jversion")"
 ((jmajor >= 25)) || fail "$jversion: need JDK 25 or later"
 
-echo "sdk interop: Node $version, Java $jmajor"
-NODE="$node" JAVA="$java" cargo test -q --locked -p tunnelward-mcp --test sdk_interop -- --ignored
-NODE="$node" JAVA="$java" cargo test -q --locked -p tunnelward-audit --test sdk_receipts -- --ignored
+dotnet="${DOTNET:-dotnet}"
+dversion="$("$dotnet" --version 2>/dev/null)" || fail "no .NET ($dotnet): install .NET 10, or set DOTNET"
+((${dversion%%.*} >= 10)) || fail ".NET $dversion: need 10 or later"
+dotnet_pq="$dotnet"
+if [[ "$(uname -s)" == Darwin ]]; then
+  docker info >/dev/null 2>&1 || fail "macOS .NET has no ML-DSA, and docker is not running for scripts/dotnet-linux.sh"
+  dotnet_pq="$PWD/scripts/dotnet-linux.sh"
+fi
+
+echo "sdk interop: Node $version, Java $jmajor, .NET $dversion"
+NODE="$node" JAVA="$java" DOTNET="$dotnet_pq" cargo test -q --locked -p tunnelward-mcp --test sdk_interop -- --ignored
+NODE="$node" JAVA="$java" DOTNET="$dotnet_pq" cargo test -q --locked -p tunnelward-audit --test sdk_receipts -- --ignored
+DOTNET="$dotnet" cargo test -q --locked -p tunnelward-audit --test sdk_ed25519 -- --ignored
+DOTNET="$dotnet" cargo test -q --locked -p tunnelward-crypto --test sdk_x25519 -- --ignored

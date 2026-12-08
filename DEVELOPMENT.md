@@ -27,7 +27,9 @@ Runs, in order and stopping at the first failure: `cargo fmt --check`,
 `cargo clippy` with warnings denied, `cargo test`, `cargo doc` with
 warnings denied, `cargo deny check`, `scripts/licence-boundary.sh`,
 `scripts/unsafe-boundary.sh`, `cargo vet` (`scripts/vet.sh`),
-`reuse lint`, `scripts/readme-check.sh`, `scripts/docs-check.sh` (the
+`reuse lint`, `scripts/readme-check.sh`, `scripts/version-check.sh`
+(one version for every crate, the Helm chart, the operator's image,
+the citation and every SDK), `scripts/docs-check.sh` (the
 community files, `docs/ARCHITECTURE.md`, `CITATION.cff`'s version and
 every relative Markdown link), `scripts/install-smoke.sh` (`make
 install` staged under `DESTDIR`, then `make uninstall`), `scripts/semver.sh` (`cargo

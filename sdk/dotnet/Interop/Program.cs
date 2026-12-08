@@ -1,0 +1,95 @@
+// SPDX-FileCopyrightText: 2026 Sebastien Rousseau
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+// The .NET side of the interop checks, run by the Rust tests:
+//   receipt <key, base64url>  reads one receipt per line; prints
+//                             "ok <payload JSON>" or "error <kind>"
+//                             (crates/tw-audit/tests/sdk_receipts.rs)
+//   blind <key, base64url>    reads a tools/call, prints it sealed; reads
+//                             the sealed answer, prints it opened
+//                             (crates/tw-mcp/tests/sdk_interop.rs)
+//   x25519                    reads "<scalar> <u>" in hex per line;
+//                             prints X25519 in hex, or "zero"
+//                             (crates/tw-mcp/tests/sdk_x25519.rs)
+//   ed25519                   reads "<public> <message> <signature>" in
+//                             hex per line; prints "ok" or "bad"
+//                             (crates/tw-audit/tests/sdk_ed25519.rs)
+using System;
+using System.IO;
+using Tunnelward;
+
+return args switch
+{
+    ["receipt", string key] => Receipts(key),
+    ["blind", string key] => Exchange(key),
+    ["x25519"] => Agreements(),
+    ["ed25519"] => Signatures(),
+    _ => Usage(),
+};
+
+static int Usage()
+{
+    Console.Error.WriteLine("usage: Interop receipt <key> | blind <key> | x25519 | ed25519");
+    return 2;
+}
+
+static int Receipts(string key)
+{
+    byte[] publicKey = FromBase64Url(key);
+    TextReader input = Console.In;
+    for (string? line = input.ReadLine(); line != null; line = input.ReadLine())
+    {
+        try
+        {
+            Console.WriteLine("ok " + Receipt.Verify(publicKey, line));
+        }
+        catch (InvalidReceiptException e)
+        {
+            Console.WriteLine("error " + e.Error.ToString().ToLowerInvariant());
+        }
+        Console.Out.Flush();
+    }
+    return 0;
+}
+
+static int Signatures()
+{
+    TextReader input = Console.In;
+    for (string? line = input.ReadLine(); line != null; line = input.ReadLine())
+    {
+        string[] parts = line.Split(' ');
+        bool ok = parts.Length == 3 && Ed25519.Verify(
+            Convert.FromHexString(parts[0]), Convert.FromHexString(parts[1]), Convert.FromHexString(parts[2]));
+        Console.WriteLine(ok ? "ok" : "bad");
+        Console.Out.Flush();
+    }
+    return 0;
+}
+
+static byte[] FromBase64Url(string text) =>
+    Convert.FromBase64String(text.Replace('-', '+').Replace('_', '/') + new string('=', (4 - (text.Length % 4)) % 4));
+
+static int Exchange(string key)
+{
+    string call = Console.ReadLine() ?? throw new InvalidDataException("no call");
+    (string body, ResponseKey responseKey) = Blind.SealCall(call, FromBase64Url(key));
+    Console.WriteLine(body);
+    Console.Out.Flush();
+    string answer = Console.ReadLine() ?? throw new InvalidDataException("no answer");
+    Console.WriteLine(Blind.OpenAnswer(answer, responseKey));
+    return 0;
+}
+
+static int Agreements()
+{
+    TextReader input = Console.In;
+    byte[] output = new byte[32];
+    for (string? line = input.ReadLine(); line != null; line = input.ReadLine())
+    {
+        string[] parts = line.Split(' ');
+        bool nonzero = X25519.ScalarMult(output, Convert.FromHexString(parts[0]), Convert.FromHexString(parts[1]));
+        Console.WriteLine(nonzero ? Convert.ToHexStringLower(output) : "zero");
+        Console.Out.Flush();
+    }
+    return 0;
+}

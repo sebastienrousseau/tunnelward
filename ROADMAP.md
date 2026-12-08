@@ -7,11 +7,8 @@ What is planned after the current release, in order. Plans change; the
 [CHANGELOG](CHANGELOG.md) records what shipped. Each release adds 0.0.1
 to the version.
 
-## Readiness (v0.0.27 to v0.0.32)
+## Readiness (v0.0.28 to v0.0.32)
 
-- **v0.0.27**: a .NET SDK (connector, gateway-blind helper and
-  receipt verifier). The TypeScript and Java receipt verifiers shipped
-  in 0.0.26.
 - **v0.0.28**: supply chain: builds reproduced by a second builder, SLSA
   Build Level 3, OpenVEX statements, `security.txt`.
 - **v0.0.29**: identity integrations (SPIRE, cert-manager, Vault) and
@@ -20,7 +17,8 @@ to the version.
   Sentinel content, a multi-region reference architecture, version-skew
   tests. (SLOs and runbooks shipped early, in v0.0.26.)
 - **v0.0.31**: developer experience: a five-minute quickstart, an
-  examples repository, packages for common package managers.
+  examples repository, packages for common package managers; the .NET
+  and Java SDKs on NuGet and Maven Central.
 - **v0.0.32**: the console's accessibility audit, audit search and
   receipt export for disputes, conformance kit 1.0, a bug bounty.
 
