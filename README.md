@@ -304,9 +304,11 @@ Errors carry stable ids (`TW-S001` and so on), explained in
 ## Examples
 
 The [Quick Start](#quick-start) is the first example: a gateway and a
-connector on one machine with `tunnelward dev`. For embedding, the
-gateway's tests show each feature end to end
-(`crates/tw-gateway/tests/`).
+connector on one machine with `tunnelward dev`. [`examples/`](examples/)
+has the rest, each run by the gate as written: a stdio MCP server to try
+Tunnelward with, and a gateway and a connector from their own files with
+mutual TLS and a tested tool policy. For embedding, the gateway's tests
+show each feature end to end (`crates/tw-gateway/tests/`).
 
 ---
 

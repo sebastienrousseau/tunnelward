@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: MIT OR Apache-2.0
+#
+# A connector beside the hello-mcp server. It dials the gateway (it
+# listens on nothing), proves it is spiffe://example.org/hello, claims
+# the route /mcp/hello and starts the server once per MCP session.
+# Every key is documented in manual chapter 4.
+
+[gateway]
+address = "127.0.0.1:27443"
+server_name = "gateway.test"
+ca = "pki/ca.crt"
+
+[identity]
+spiffe_id = "spiffe://example.org/hello"
+cert = "pki/connector.crt"
+key = "pki/connector.key"
+
+[register]
+routes = ["mcp/hello"]           # requests under /mcp/hello
+
+[target]
+stdio = ["python3", "../hello-mcp/server.py"]
+max_sessions = 8

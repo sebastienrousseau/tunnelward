@@ -133,6 +133,12 @@ const STEPS: &[Step] = &[
         env: &[],
     },
     Step {
+        name: "examples",
+        program: "bash",
+        args: &["scripts/examples.sh"],
+        env: &[],
+    },
+    Step {
         name: "semver",
         program: "bash",
         args: &["scripts/semver.sh"],

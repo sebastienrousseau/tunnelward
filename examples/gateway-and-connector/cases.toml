@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: MIT OR Apache-2.0
+#
+# Decisions policy.toml must make: tunnelward policy test --policy policy.toml cases.toml
+
+[[case]]
+name = "anyone may start a session"
+path = "/mcp/hello"
+method = "initialize"
+evidence = "declared"
+expect = "allow"
+
+[[case]]
+name = "anyone may say hello"
+path = "/mcp/hello"
+method = "tools/call"
+tool = "hello"
+evidence = "declared"
+expect = "allow"
+
+[[case]]
+name = "no other tool"
+path = "/mcp/hello"
+method = "tools/call"
+tool = "delete_everything"
+evidence = "declared"
+expect = "deny"
+
+[[case]]
+name = "nothing on another path"
+path = "/mcp/other"
+method = "tools/call"
+tool = "hello"
+evidence = "declared"
+expect = "deny"
