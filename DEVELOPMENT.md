@@ -74,6 +74,25 @@ TW_SERVER=https://127.0.0.1:<port> KUBECTL="colima ssh -- sudo k3s kubectl" \
 
 The port is the `server:` in `/etc/rancher/k3s/k3s.yaml` inside the VM.
 
+## Packages
+
+`scripts/pkg/deb.py` and `scripts/pkg/rpm.py` write the Debian and RPM
+packages of a staged install (`make install DESTDIR=... PREFIX=/usr`),
+with Python's standard library and no packaging tool: the same stage
+and `SOURCE_DATE_EPOCH` make the same bytes. `scripts/packages.sh`
+builds both twice, then installs, runs, verifies and removes each in
+its distribution, in Docker:
+
+```bash
+scripts/packages.sh
+```
+
+The images, pinned by digest in the script and approved for tests only
+on 2026-12-08: `debian:stable-slim` and `fedora:latest`. The RPM is not
+OpenPGP-signed, so rpm 6 installs it through `dnf install ./file.rpm`
+(which warns) and refuses a bare `rpm -i`; the release's Sigstore bundle
+and SLSA provenance cover the file.
+
 ## The SDKs
 
 `scripts/sdk-interop.sh` runs the TypeScript and Java agent helpers
