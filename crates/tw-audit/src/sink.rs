@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tunnelward_crypto::composite::SigningKey;
 
+use crate::settings::{Forward, Settings};
 use crate::{Entry, Pseudonyms, Raw, chain, raw, receipt};
 
 /// Longest last line [`Sink::open`] reads back to continue a file.
@@ -26,57 +27,6 @@ const PRUNE_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 /// The longest raw window D7 allows, in days.
 pub const MAX_RAW_DAYS: u32 = 30;
-
-/// How a [`Sink`] writes.
-#[derive(Debug)]
-#[non_exhaustive]
-pub struct Settings {
-    /// The log file, created if absent, continued if not.
-    pub path: PathBuf,
-    /// Signs checkpoints, and receipts when they are on.
-    pub key: SigningKey,
-    /// The key for pseudonyms.
-    pub pseudonym_key: [u8; crate::PSEUDONYM_KEY_LEN],
-    /// A checkpoint after this many lines (1,000 by default).
-    pub checkpoint_every: u64,
-    /// A checkpoint after this long with unsigned lines (60 s).
-    pub checkpoint_interval: Duration,
-    /// Days to keep raw addresses beside the log; 0 (the default) keeps
-    /// none. At most [`MAX_RAW_DAYS`].
-    pub raw_days: u32,
-    /// Whether answers carry a signed receipt.
-    pub receipts: bool,
-    /// Entries waiting to be written before more are dropped (16,384).
-    pub queue: usize,
-    /// Where each line goes once written, such as a SIEM forwarder.
-    pub forward: Option<Arc<dyn Forward>>,
-}
-
-/// Takes each line after the log has written it: the file stays the
-/// record, and what is forwarded is a copy (a SIEM export, ADR 0013).
-pub trait Forward: Send + Sync + core::fmt::Debug {
-    /// `line`, without its newline, was written. Called on the writer's
-    /// thread, so it must not block.
-    fn line(&self, line: &[u8]);
-}
-
-impl Settings {
-    /// Defaults for the log at `path`.
-    #[must_use]
-    pub fn new(path: PathBuf, key: SigningKey, pseudonym_key: [u8; 32]) -> Self {
-        Self {
-            path,
-            key,
-            pseudonym_key,
-            checkpoint_every: 1000,
-            checkpoint_interval: Duration::from_secs(60),
-            raw_days: 0,
-            receipts: false,
-            queue: 16_384,
-            forward: None,
-        }
-    }
-}
 
 enum Message {
     Entry(Box<Entry>, u64, Option<Raw>),
@@ -112,6 +62,8 @@ pub struct Sink {
     raw: bool,
     receipts: bool,
     writer: Mutex<Option<JoinHandle<()>>>,
+    path: PathBuf,
+    keys: RwLock<Vec<Vec<u8>>>,
 }
 
 impl core::fmt::Debug for Sink {
@@ -137,6 +89,8 @@ impl Sink {
         let (next, prev) = tail(&settings.path).map_err(|e| format!("{shown}: {e}"))?;
         let file = append(&settings.path).map_err(|e| format!("{shown}: {e}"))?;
         let signer = Signer::new(settings.key);
+        let mut keys = settings.previous_keys;
+        keys.push(signer.key.public_key());
         let (tx, rx) = std::sync::mpsc::sync_channel(settings.queue.max(1));
         let dropped = Arc::new(AtomicU64::new(0));
         let writer = Writer {
@@ -166,6 +120,8 @@ impl Sink {
             raw: settings.raw_days > 0,
             receipts: settings.receipts,
             writer: Mutex::new(Some(handle)),
+            path: settings.path,
+            keys: RwLock::new(keys),
         })
     }
 
@@ -210,6 +166,20 @@ impl Sink {
         self.signer().key.public_key()
     }
 
+    /// The log file.
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Every key the log's checkpoints may be signed by, oldest first:
+    /// the previous keys it was opened with, then each key it has signed
+    /// with since. [`crate::verify`] and [`crate::search`] take them.
+    #[must_use]
+    pub fn public_keys(&self) -> Vec<Vec<u8>> {
+        self.keys.read().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
     fn signer(&self) -> Signer {
         self.signer
             .read()
@@ -234,7 +204,9 @@ impl Sink {
             .map_err(|_| closed())?;
         wait.recv().map_err(|_| closed())?;
         let id = signer.id.clone();
+        let public = signer.key.public_key();
         *self.signer.write().unwrap_or_else(PoisonError::into_inner) = signer;
+        self.keys.write().unwrap_or_else(PoisonError::into_inner).push(public);
         Ok(id)
     }
 
