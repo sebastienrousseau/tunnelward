@@ -1,0 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// Name: Tunnelward - refused requests from one client
+// Severity: Medium; run every 5 minutes over the last 5
+// One client had many requests refused: a misconfigured agent, or one
+// probing routes and policy.
+TunnelwardOCSF
+| where TimeGenerated > ago(5m) and class_uid == 4002
+| where tostring(e.unmapped.decision) == "refused"
+| summarize Refused = count(), Errors = make_set(tostring(e.status_detail)),
+    Paths = make_set(tostring(e.http_request.url.path)) by Client = tostring(e.src_endpoint.uid)
+| where Refused >= 50

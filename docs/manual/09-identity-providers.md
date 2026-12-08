@@ -22,10 +22,22 @@ How the gateway reads the claims each provider uses:
 `scope` is read first when a token has it; `scp` only when it does not.
 The client claim is what tool policy matches as `agent`.
 
-**Tested:** the claim handling, with tokens shaped as each provider
-documents them (`auth::jwt` tests). **Not tested:** these walkthroughs
-against a live Keycloak, Entra ID tenant or Okta org; check each step
-against your provider's current documentation.
+**Tested:**
+
+- **Keycloak, live:** the walkthrough below against Keycloak 26.8.2
+  (`scripts/identity-e2e.sh keycloak`). A realm is set up exactly as
+  described, and its client-credentials tokens go through `[agents]` as
+  a gateway loads it. The token with `mcp` is accepted and names its
+  client; one without is refused; a gateway with another `resource`
+  refuses the first.
+- **Entra ID's key set, live:** a gateway loads the keys published at
+  `https://login.microsoftonline.com/<tenant>/discovery/keys` (RSA, no
+  `alg`).
+- **Entra ID and Okta tokens:** by unit tests, with claims shaped as
+  each provider documents them (`auth::jwt`). To check your own tenant
+  or org end to end, `scripts/oidc-live.sh entra` or `okta` takes a
+  client-credentials token from it and runs the same test as for
+  Keycloak; the variables it needs are at its top.
 
 ## Keycloak
 

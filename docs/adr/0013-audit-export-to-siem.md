@@ -60,5 +60,6 @@ gateway and the control both read it, as part of `[audit]`.
   JSON event can exceed a datagram. Not offered.
 - **The OpenTelemetry SDK or a syslog crate** would add dependencies for
   a few hundred lines we own (D9).
-- **A Splunk HEC or Sentinel connector** is planned with the
-  integrations in 0.0.30; both also ingest syslog and OTLP today.
+- **A Splunk HEC or Sentinel connector** was planned for 0.0.30. Both
+  ingest syslog today, so 0.0.30 ships alerts for each over the OCSF
+  events instead (`deploy/siem/`, manual chapter 6) and no new sender.

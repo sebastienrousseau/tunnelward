@@ -57,6 +57,27 @@ service:
     port: 8443
     annotations: {}
 
+# Kubernetes Gateway API routes to the two listeners above, attached to a
+# Gateway you run; its controller must support the route kinds. Each
+# needs parentRefs (the Gateway and, usually, its listener's
+# sectionName) and hostnames (the names clients send in SNI or Host).
+gatewayAPI:
+  # A TLSRoute in passthrough mode: mutual TLS must end at this gateway,
+  # which reads the connector's SVID, so the Gateway must not terminate
+  # it. Its hostnames hold connectors' [gateway] server_name.
+  connectors:
+    enabled: false
+    parentRefs: []
+    hostnames: []
+  # With tls.ingressSecret, a TLSRoute in passthrough mode (this gateway
+  # terminates TLS); without, an HTTPRoute (the Gateway's listener
+  # terminates TLS, or serves plain HTTP).
+  agents:
+    enabled: false
+    parentRefs: []
+    hostnames: []
+  # TLSRoute is v1 from Gateway API 1.5; v1alpha2 before.
+  tlsRouteApiVersion: gateway.networking.k8s.io/v1
 resources:
   requests:
     cpu: 100m

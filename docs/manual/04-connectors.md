@@ -88,8 +88,10 @@ that issued it.
    cert-manager renews the Secret, the kubelet swaps the mounted files
    in one step, and the connector loads the new pair at its next look
    (a test reproduces that swap). The gateway's `[tls] client_ca` takes
-   the issuer's CA (`ca.crt` in the Secret). The manifest itself is not
-   tested against a live cert-manager.
+   the issuer's CA (`ca.crt` in the Secret). Tested in CI against
+   cert-manager 1.21 on k3s (`scripts/k8s-e2e.sh`): this Certificate,
+   as written, issues the SVID of a connector pod that registers; when
+   cert-manager issues a new one, the pod loads it without a restart.
 4. **The gateway's enrolment CA**, for connectors with none of these. Once, on
    the gateway:
 

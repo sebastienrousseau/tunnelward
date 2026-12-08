@@ -7,6 +7,54 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.30]
+
+### Added
+
+- Manual chapter 10, a multi-region reference architecture: regions
+  apart (a store per region, what that gives up) or one fleet across
+  regions (one store), from how gateways, connectors and `[state]`
+  behave; which parts are tested, and that no layout is tested across
+  real regions.
+- Splunk and Microsoft Sentinel content in `deploy/siem/`: a sourcetype
+  and six saved searches for Splunk, a parser function and the same six
+  analytics rules in KQL for Sentinel (refused-request bursts, identity
+  mismatches, refused connector registrations, admin changes, shadow
+  policy denials, high-risk requests). A test checks every field and
+  class they name against the exported events; they are not tested in
+  a running Splunk or Sentinel.
+- The Helm chart renders Kubernetes Gateway API routes
+  (`gatewayAPI.connectors`, `gatewayAPI.agents`): a passthrough
+  TLSRoute for connectors, so mutual TLS still ends at the gateway, and
+  an HTTPRoute for agents (or a passthrough TLSRoute with
+  `tls.ingressSecret`). Off by default.
+- `scripts/k8s-e2e.sh` runs the chart on k3s 1.37 (pinned by digest,
+  approved for tests only) behind Traefik's Gateway API, with
+  cert-manager 1.21 issuing the gateway's certificate and the
+  connector's SVID from manual chapter 4's Certificate as written. The
+  connector registers through the TLSRoute, an agent's request comes
+  back through the HTTPRoute, and a new SVID from cert-manager is
+  loaded without a restart.
+- Manual chapter 9's Keycloak walkthrough is tested against Keycloak
+  26.8.2 (`scripts/identity-e2e.sh keycloak`, image pinned by digest,
+  for tests only): a realm set up as the chapter says issues
+  client-credentials tokens that go through `[agents]` as a gateway
+  loads it; the token with the scope is accepted and names its client,
+  one without it is refused.
+- `scripts/oidc-live.sh entra|okta` runs the same check against your
+  own Entra ID tenant or Okta org, from client credentials in the
+  environment. A gateway loads Entra ID's published key set, tested
+  live.
+- `scripts/skew.sh`: the previous release's published binary, checked
+  against its `SHA256SUMS`, and this build carry a request both ways
+  (old connector with the new gateway, new connector with the old
+  gateway). Manual chapter 7 states the window: one release apart.
+
+### Fixed
+
+- The OCSF export carries a request's risk score and signals
+  (`unmapped.risk`, `unmapped.risk_signals`), which it dropped before.
+
 ## [0.0.29]
 
 ### Added

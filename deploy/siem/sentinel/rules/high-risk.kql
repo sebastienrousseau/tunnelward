@@ -1,0 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// Name: Tunnelward - high-risk request
+// Severity: High; run every 5 minutes over the last 5
+// The gateway's risk score for a request reached 70 of 100; the signals
+// say why.
+TunnelwardOCSF
+| where TimeGenerated > ago(5m) and class_uid == 4002
+| where toint(e.unmapped.risk) >= 70
+| project TimeGenerated, Client = tostring(e.src_endpoint.uid), App = tostring(e.actor.app_uid),
+    Risk = toint(e.unmapped.risk), Signals = e.unmapped.risk_signals,
+    Decision = tostring(e.unmapped.decision), Path = tostring(e.http_request.url.path)

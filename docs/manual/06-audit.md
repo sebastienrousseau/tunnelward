@@ -87,3 +87,31 @@ the Java one on JDK 25 or later
 `tunnelward audit export audit.jsonl` writes the entries as OCSF 1.3.0
 events. `[audit.export]` ([`export.rs`](../../crates/tw-cli/src/export.rs))
 sends them live, over TLS, as they are written.
+
+### Splunk and Microsoft Sentinel
+
+[`deploy/siem/`](../../deploy/siem) has six alerts for each, the same in
+both: many refused requests from one client, an agent identity
+mismatch, a refused connector registration, an admin change, a policy
+in shadow mode that would deny, and a request with a risk score of 70
+or more.
+
+- **Splunk:** `splunk/props.conf` defines the sourcetype
+  `tunnelward:ocsf`, one event per line; `splunk/savedsearches.conf`
+  holds the alerts. Splunk's TCP input does not read the octet-counted
+  framing `[audit.export.syslog]` sends, so put a relay that writes one
+  message per line in front (SC4S, rsyslog, syslog-ng), or index the
+  output of `tunnelward audit export`.
+- **Sentinel:** send `[audit.export.syslog]` to a host with the Azure
+  Monitor Agent and a Syslog data collection rule for facility
+  `log_audit`. Save `sentinel/TunnelwardOCSF.kql` as a workspace
+  function named `TunnelwardOCSF`; each file in `sentinel/rules/` is a
+  scheduled analytics rule's query, its name and severity in its
+  header.
+
+**Tested:** every field a search or rule names, and every event class
+it filters on, is checked against the events the gateway exports
+(`crates/tw-audit/tests/siem_content.rs`), so a change to the OCSF
+mapping that breaks an alert fails the build. **Not tested:** the
+content in a running Splunk or Sentinel; check the thresholds against
+your traffic.

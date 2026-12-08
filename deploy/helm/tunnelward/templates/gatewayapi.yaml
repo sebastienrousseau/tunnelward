@@ -1,0 +1,28 @@
+{{/*
+SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+SPDX-License-Identifier: GPL-3.0-only
+*/}}
+{{- $api := .Values.gatewayAPI }}
+{{- range $name, $route := dict "connectors" $api.connectors "agents" $api.agents }}
+{{- if $route.enabled }}
+{{- if not $route.parentRefs }}{{ fail (printf "gatewayAPI.%s.parentRefs: the Gateway to attach to" $name) }}{{ end }}
+{{- if not $route.hostnames }}{{ fail (printf "gatewayAPI.%s.hostnames: the names clients send" $name) }}{{ end }}
+{{- $tls := or (eq $name "connectors") $.Values.tls.ingressSecret }}
+---
+apiVersion: {{ ternary $api.tlsRouteApiVersion "gateway.networking.k8s.io/v1" (not (not $tls)) }}
+kind: {{ ternary "TLSRoute" "HTTPRoute" (not (not $tls)) }}
+metadata:
+  name: {{ include "tunnelward.fullname" $ }}-{{ $name }}
+  labels:
+    {{- include "tunnelward.labels" $ | nindent 4 }}
+spec:
+  parentRefs:
+    {{- toYaml $route.parentRefs | nindent 4 }}
+  hostnames:
+    {{- toYaml $route.hostnames | nindent 4 }}
+  rules:
+    - backendRefs:
+        - name: {{ include "tunnelward.fullname" $ }}-{{ $name }}
+          port: {{ (index $.Values.service $name).port }}
+{{- end }}
+{{- end }}

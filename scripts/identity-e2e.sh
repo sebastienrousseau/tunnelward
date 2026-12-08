@@ -7,6 +7,7 @@
 #   scripts/identity-e2e.sh vault     # HashiCorp Vault's PKI engine
 #   scripts/identity-e2e.sh openbao   # OpenBao's, the same API
 #   scripts/identity-e2e.sh spire     # a SPIRE server and agent
+#   scripts/identity-e2e.sh keycloak  # agents' tokens from Keycloak
 #
 # vault, openbao: starts the dev server with TLS, mounts a PKI engine with
 # an ECDSA P-256 root and a role that signs only spiffe://example.org/*
@@ -23,11 +24,21 @@
 # <arch>-unknown-linux-musl target and a C compiler for it (musl-tools on
 # Linux); or set TW_E2E_TEST_BIN to that test binary, built elsewhere.
 #
+# keycloak: starts Keycloak with HTTPS (a throwaway CA and certificate
+# for localhost), sets up a realm as manual chapter 9 says (a client
+# scope mcp whose audience mapper names the gateway's resource, a
+# confidential client with that scope optional), takes two
+# client-credentials tokens, with and without mcp, and runs the ignored
+# test that loads [agents] as a gateway does: the key set fetched over
+# HTTPS, the first token accepted with its client named, the second
+# refused.
+#
 # Images are pinned by digest; all were approved for tests only and never
 # ship.
 set -euo pipefail
 
-server="${1:?usage: identity-e2e.sh vault|openbao|spire}"
+server="${1:?usage: identity-e2e.sh vault|openbao|spire|keycloak}"
+keycloak_image='quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43'
 spire_server='ghcr.io/spiffe/spire-server:1.16.0@sha256:ff546f4c62dafc479a0cd79eae9a7b6df2975754d75efd31706098e0d7548837'
 spire_agent='ghcr.io/spiffe/spire-agent:1.16.0@sha256:ab3a8ce70435374cc5d84c81eabf0278dc046ddbc0a736d59694ba9e5975b1b6'
 case "$server" in
@@ -37,7 +48,7 @@ case "$server" in
   openbao)
     image='openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9'
     cli=bao ;;
-  spire) ;;
+  spire | keycloak) ;;
   *) echo "identity-e2e: unknown server $server" >&2; exit 2 ;;
 esac
 
@@ -182,4 +193,77 @@ spire() {
   docker start -a "$name"
 }
 
-if [[ "$server" == spire ]]; then spire; else vault; fi
+# --- Keycloak ------------------------------------------------------------------
+
+resource='https://mcp.example.org'
+
+# A CA and a certificate for localhost, signed by it, in $work/conf.
+tls_for_localhost() {
+  mkdir -p "$work/conf"
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
+    -subj '/CN=identity-e2e CA' -keyout "$work/ca.key" -out "$work/conf/ca.crt" 2>/dev/null
+  openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+    -subj '/CN=localhost' -keyout "$work/conf/tls.key" -out "$work/tls.csr" 2>/dev/null
+  printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\n' >"$work/ext"
+  openssl x509 -req -in "$work/tls.csr" -CA "$work/conf/ca.crt" -CAkey "$work/ca.key" \
+    -CAcreateserial -days 1 -extfile "$work/ext" -out "$work/conf/tls.crt" 2>/dev/null
+  # Keycloak runs as uid 1000 and must read the key; it is a test key.
+  chmod 644 "$work/conf/tls.key"
+}
+
+in_keycloak() { docker exec "$name" /opt/keycloak/bin/kcadm.sh "$@"; }
+
+# The realm as manual chapter 9 sets it up.
+keycloak_realm() {
+  in_keycloak config credentials --server http://localhost:8080 --realm master \
+    --user admin --password admin >/dev/null
+  in_keycloak create realms -s realm=agents -s enabled=true
+  local scope client
+  scope="$(in_keycloak create client-scopes -r agents -i -s name=mcp \
+    -s protocol=openid-connect -s 'attributes."include.in.token.scope"=true')"
+  in_keycloak create "client-scopes/$scope/protocol-mappers/models" -r agents \
+    -s name=audience -s protocol=openid-connect -s protocolMapper=oidc-audience-mapper \
+    -s "config.\"included.custom.audience\"=$resource" \
+    -s 'config."access.token.claim"=true' >/dev/null
+  client="$(in_keycloak create clients -r agents -i -s clientId=agent -s publicClient=false \
+    -s serviceAccountsEnabled=true -s standardFlowEnabled=false -s secret=agent-secret)"
+  in_keycloak update "clients/$client/optional-client-scopes/$scope" -r agents
+}
+
+# A client-credentials token, asking for scope "$1" (none if empty).
+keycloak_token() {
+  curl -fsS --cacert "$work/conf/ca.crt" \
+    -d grant_type=client_credentials -d client_id=agent -d client_secret=agent-secret \
+    ${1:+-d "scope=$1"} \
+    https://localhost:8443/realms/agents/protocol/openid-connect/token | jq -r .access_token
+}
+
+keycloak() {
+  tls_for_localhost
+  docker create --name "$name" -p 127.0.0.1:8443:8443 \
+    -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin \
+    "$keycloak_image" start-dev --hostname=https://localhost:8443 \
+    --https-certificate-file=/conf/tls.crt --https-certificate-key-file=/conf/tls.key >/dev/null
+  docker cp "$work/conf" "$name:/conf" >/dev/null
+  docker start "$name" >/dev/null
+  for _ in $(seq 120); do
+    curl -fsS --cacert "$work/conf/ca.crt" https://localhost:8443/realms/master >/dev/null 2>&1 && break
+    sleep 1
+  done
+  curl -fsS --cacert "$work/conf/ca.crt" https://localhost:8443/realms/master >/dev/null
+  keycloak_realm
+  echo "identity-e2e: Keycloak $(docker exec "$name" /opt/keycloak/bin/kc.sh --version 2>/dev/null | grep -m1 -o '[0-9][0-9.]*') is up"
+  TW_OIDC_ISSUER=https://localhost:8443/realms/agents \
+    TW_OIDC_JWKS=https://localhost:8443/realms/agents/protocol/openid-connect/certs \
+    TW_OIDC_CA="$work/conf/ca.crt" TW_OIDC_RESOURCE="$resource" TW_OIDC_SCOPE=mcp \
+    TW_OIDC_CLIENT=agent TW_OIDC_TOKEN="$(keycloak_token mcp)" \
+    TW_OIDC_TOKEN_UNSCOPED="$(keycloak_token '')" \
+    cargo test --locked -q -p tunnelward --bin tunnelward -- --ignored --exact \
+    agents::tests::a_live_issuers_tokens_are_checked
+}
+
+case "$server" in
+  spire) spire ;;
+  keycloak) keycloak ;;
+  *) vault ;;
+esac

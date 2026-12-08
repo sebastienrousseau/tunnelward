@@ -43,6 +43,27 @@ if helm template t "$chart" "${required[@]}" --set admin.enabled=false \
   --set prometheusRule.enabled=true >/dev/null 2>&1; then
   fail "rendered a PrometheusRule without the admin API"
 fi
+# --- Gateway API routes: kinds, and refused without a Gateway or names --
+gw=(--set gatewayAPI.connectors.enabled=true --set 'gatewayAPI.connectors.parentRefs[0].name=edge'
+  --set 'gatewayAPI.connectors.hostnames[0]=gateway.test' --set gatewayAPI.agents.enabled=true
+  --set 'gatewayAPI.agents.parentRefs[0].name=edge' --set 'gatewayAPI.agents.hostnames[0]=mcp.test')
+kinds="$(helm template t "$chart" "${required[@]}" "${gw[@]}" --show-only templates/gatewayapi.yaml |
+  grep '^kind:' | sort | tr '\n' ' ')"
+[[ "$kinds" == "kind: HTTPRoute kind: TLSRoute " ]] || fail "Gateway API routes rendered as: $kinds"
+kinds="$(helm template t "$chart" "${required[@]}" "${gw[@]}" --set tls.ingressSecret=i \
+  --show-only templates/gatewayapi.yaml | grep -c '^kind: TLSRoute')"
+[[ "$kinds" == 2 ]] || fail "agents with tls.ingressSecret did not get a passthrough TLSRoute"
+if helm template t "$chart" "${required[@]}" --set gatewayAPI.connectors.enabled=true >/dev/null 2>&1; then
+  fail "rendered a TLSRoute without parentRefs"
+fi
+if helm template t "$chart" "${required[@]}" --set gatewayAPI.agents.enabled=true \
+  --set 'gatewayAPI.agents.parentRefs[0].name=edge' >/dev/null 2>&1; then
+  fail "rendered an HTTPRoute without hostnames"
+fi
+if helm template t "$chart" "${required[@]}" | grep -q 'gateway.networking.k8s.io'; then
+  fail "rendered Gateway API routes by default"
+fi
+
 helm template t "$chart" "${required[@]}" --set prometheusRule.enabled=true \
   --show-only templates/prometheusrule.yaml >"$work/rules.yaml"
 
