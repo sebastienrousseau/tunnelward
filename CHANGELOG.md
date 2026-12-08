@@ -7,6 +7,21 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.30]
+
+### Added
+
+- Manual chapter 9's Keycloak walkthrough is tested against Keycloak
+  26.8.2 (`scripts/identity-e2e.sh keycloak`, image pinned by digest,
+  for tests only): a realm set up as the chapter says issues
+  client-credentials tokens that go through `[agents]` as a gateway
+  loads it; the token with the scope is accepted and names its client,
+  one without it is refused.
+- `scripts/oidc-live.sh entra|okta` runs the same check against your
+  own Entra ID tenant or Okta org, from client credentials in the
+  environment. A gateway loads Entra ID's published key set, tested
+  live.
+
 ## [0.0.29]
 
 ### Added
