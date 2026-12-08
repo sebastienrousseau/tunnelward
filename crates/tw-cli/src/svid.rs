@@ -3,8 +3,10 @@
 
 //! Where a connector's X.509-SVID comes from, and how it stays current:
 //! files read again when they change, the SPIFFE Workload API's stream,
-//! or enrolment with the gateway and renewal. Every SVID must be for the configured SPIFFE ID, proven by
-//! its certificate; one that is not is refused and the current one kept.
+//! or an issuer (the gateway's enrolment, or a Vault or `OpenBao` PKI
+//! role) and renewal. Every SVID must be for the configured SPIFFE ID,
+//! proven by its certificate; one that is not is refused and the current
+//! one kept.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -25,7 +27,7 @@ pub(crate) enum Source {
     /// The Workload API on this Unix socket.
     #[cfg(unix)]
     Workload(PathBuf),
-    /// Enrolment with the gateway, then renewal.
+    /// An issuer (the gateway's enrolment, or Vault), then renewal.
     Enrol(crate::enrolled::Enrol),
 }
 
@@ -130,9 +132,7 @@ mod workload {
         socket: PathBuf,
         spiffe_id: String,
     ) -> Result<(Arc<RotatingIdentity>, JoinHandle<()>), String> {
-        let (stream, svids) = tokio::time::timeout(FIRST, first(&socket))
-            .await
-            .map_err(|_| fail(&"no SVID within 10 s"))??;
+        let (stream, svids) = first(&socket).await?;
         let id = choose(&svids, &spiffe_id)?;
         let rotating = RotatingIdentity::new(id).map_err(|e| fail(&e))?;
         let keeper = tokio::spawn(follow(stream, socket, spiffe_id, rotating.clone()));
@@ -143,10 +143,29 @@ mod workload {
         format!("[identity] workload_api: {e}")
     }
 
-    /// The stream and its first message.
+    /// The stream and its first message, tried again within [`FIRST`]:
+    /// an agent refuses a workload until it has synced its entry, and
+    /// may still be starting. The last error, if none came.
     async fn first(socket: &std::path::Path) -> Result<(X509Stream, Vec<Svid>), String> {
-        let mut stream = fetch_x509(socket).await.map_err(|e| fail(&e))?;
-        let svids = stream.next().await.map_err(|e| fail(&e))?;
+        let deadline = tokio::time::Instant::now() + FIRST;
+        let mut wait = Duration::from_millis(250);
+        loop {
+            let error = match tokio::time::timeout_at(deadline, fetch_first(socket)).await {
+                Ok(Ok(found)) => return Ok(found),
+                Ok(Err(e)) => e,
+                Err(_) => return Err(fail(&format!("no SVID within {FIRST:?}"))),
+            };
+            if tokio::time::Instant::now() + wait >= deadline {
+                return Err(fail(&error));
+            }
+            tokio::time::sleep(wait).await;
+            wait = (wait * 2).min(Duration::from_secs(2));
+        }
+    }
+
+    async fn fetch_first(socket: &std::path::Path) -> Result<(X509Stream, Vec<Svid>), String> {
+        let mut stream = fetch_x509(socket).await.map_err(|e| e.to_string())?;
+        let svids = stream.next().await.map_err(|e| e.to_string())?;
         Ok((stream, svids))
     }
 
@@ -245,6 +264,18 @@ mod tests {
         Ok(())
     }
 
+    #[tokio::test]
+    async fn the_first_svid_waits_for_an_agent_without_our_entry_yet() -> Res {
+        // SPIRE refuses a workload until it has synced its entry.
+        let (socket, feed) = agent::start_refusing(3)?;
+        feed.send(message(pki::CONNECTOR_ID, pki::CONNECTOR))
+            .await?;
+        let (rotating, keeper) = start(Source::Workload(socket), pki::CONNECTOR_ID.into()).await?;
+        assert_eq!(rotating.leaf().as_ref(), pki::CONNECTOR.0);
+        keeper.abort();
+        Ok(())
+    }
+
     fn write_pair(dir: &std::path::Path, pair: pki::Pair) -> std::io::Result<()> {
         std::fs::write(dir.join("svid.crt"), pki::pem("CERTIFICATE", pair.0))?;
         std::fs::write(dir.join("svid.key"), pki::pem("PRIVATE KEY", pair.1))
@@ -276,6 +307,47 @@ mod tests {
         Ok(std::fs::remove_dir_all(dir)?)
     }
 
+    /// A Secret as the kubelet mounts it in `dir`: `..v1` live through
+    /// `..data`, `..v2` (the next pair) written beside it.
+    #[cfg(unix)]
+    fn mounted_secret(dir: &std::path::Path) -> std::io::Result<()> {
+        use std::os::unix::fs::symlink;
+        let _fresh = std::fs::remove_dir_all(dir);
+        for (version, pair) in [("..v1", pki::CONNECTOR), ("..v2", pki::CONNECTOR_NEXT)] {
+            std::fs::create_dir_all(dir.join(version))?;
+            write_pair(&dir.join(version), pair)?;
+        }
+        symlink("..v1", dir.join("..data"))?;
+        for file in ["svid.crt", "svid.key"] {
+            symlink(format!("..data/{file}"), dir.join(file))?;
+        }
+        Ok(())
+    }
+
+    /// A mounted Kubernetes Secret (cert-manager's) is renewed by the
+    /// kubelet's atomic writer: a new timestamped directory, then the
+    /// `..data` link swapped to it; the files are links through `..data`.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_renewed_kubernetes_secret_is_picked_up() -> Res {
+        use std::os::unix::fs::symlink;
+        let dir = std::env::temp_dir().join(format!("tw-svid-secret-{}", std::process::id()));
+        mounted_secret(&dir)?;
+        let source = Source::Files {
+            cert: dir.join("svid.crt"),
+            key: dir.join("svid.key"),
+            every: Duration::from_millis(20),
+        };
+        let (rotating, keeper) = start(source, pki::CONNECTOR_ID.into()).await?;
+        assert_eq!(rotating.leaf().as_ref(), pki::CONNECTOR.0);
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        symlink("..v2", dir.join("..data_tmp"))?;
+        std::fs::rename(dir.join("..data_tmp"), dir.join("..data"))?;
+        assert!(presents(&rotating, pki::CONNECTOR_NEXT.0).await, "renewed");
+        keeper.abort();
+        Ok(std::fs::remove_dir_all(dir)?)
+    }
+
     #[tokio::test]
     async fn an_agent_without_our_identity_is_an_error() -> Res {
         let (socket, feed) = agent::start()?;
@@ -297,6 +369,45 @@ mod tests {
         assert!(
             err.is_some_and(|e| e.contains("is not the certificate's")),
             "label alone is not trusted"
+        );
+        Ok(())
+    }
+
+    /// A real SPIRE agent's Workload API (`scripts/identity-e2e.sh spire`):
+    /// the SVID is accepted by a gateway trusting SPIRE's bundle, and is
+    /// replaced as the agent rotates it (the entry's SVIDs live 30 s, and
+    /// the agent rotates at half life).
+    #[cfg(unix)]
+    #[tokio::test]
+    #[ignore = "needs a SPIRE agent: scripts/identity-e2e.sh spire"]
+    async fn a_spire_svid_is_accepted_and_rotates() -> Res {
+        let var = |name: &str| std::env::var(name).map_err(|_| format!("set {name}"));
+        let (socket, bundle, id) = (
+            var("TW_SPIRE_SOCKET")?,
+            var("TW_SPIRE_BUNDLE")?,
+            var("TW_SPIRE_ID")?,
+        );
+        let (rotating, keeper) = start(Source::Workload(socket.into()), id.clone()).await?;
+        let bundle = std::path::Path::new(&bundle);
+        assert_eq!(
+            crate::testing::handshake(bundle, rotating.clone()).await?,
+            id
+        );
+        let first = rotating.leaf().to_vec();
+        let mut rotated = false;
+        for _ in 0..60 {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            if rotating.leaf().as_ref() != first.as_slice() {
+                rotated = true;
+                break;
+            }
+        }
+        keeper.abort();
+        assert!(rotated, "no new SVID within 60 s");
+        assert_eq!(
+            crate::testing::handshake(bundle, rotating).await?,
+            id,
+            "the rotated SVID"
         );
         Ok(())
     }

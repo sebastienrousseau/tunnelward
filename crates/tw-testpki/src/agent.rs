@@ -4,6 +4,8 @@
 //! TEST-ONLY: a fake SPIFFE Workload API agent. gRPC over HTTP/2 on a
 //! Unix socket; the first `FetchX509SVID` stream gets the frames a test
 //! sends through [`Feed`], later ones are told the agent is unavailable.
+//! [`start_refusing`] first refuses a number of requests, as SPIRE does
+//! until it has the workload's registration entry.
 
 use std::convert::Infallible;
 use std::path::PathBuf;
@@ -94,6 +96,16 @@ pub fn trailers(code: u32) -> Frame<Bytes> {
 ///
 /// The socket cannot be bound.
 pub fn start() -> std::io::Result<(PathBuf, Feed)> {
+    start_refusing(0)
+}
+
+/// [`start`], with the first `refusals` requests answered with gRPC
+/// status 7 (`PERMISSION_DENIED`, "no identity issued").
+///
+/// # Errors
+///
+/// The socket cannot be bound.
+pub fn start_refusing(refusals: u32) -> std::io::Result<(PathBuf, Feed)> {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
     let path = std::env::temp_dir().join(format!("tw-agent-{}-{n}.sock", std::process::id()));
@@ -101,12 +113,22 @@ pub fn start() -> std::io::Result<(PathBuf, Feed)> {
     let listener = UnixListener::bind(&path)?;
     let (feed, rx) = mpsc::channel(16);
     let first = Arc::new(Mutex::new(Some(rx)));
+    let refusals = Arc::new(Mutex::new(refusals));
     tokio::spawn(async move {
         while let Ok((stream, _)) = listener.accept().await {
-            let first = first.clone();
+            let (first, refusals) = (first.clone(), refusals.clone());
             let service = service_fn(move |req: Request<Incoming>| {
-                let rx = first.lock().unwrap_or_else(PoisonError::into_inner).take();
-                std::future::ready(Ok::<_, Infallible>(answer(&req, rx)))
+                let refuse = {
+                    let mut left = refusals.lock().unwrap_or_else(PoisonError::into_inner);
+                    left.checked_sub(1).map(|n| *left = n).is_some()
+                };
+                let response = if refuse {
+                    refused()
+                } else {
+                    let rx = first.lock().unwrap_or_else(PoisonError::into_inner).take();
+                    answer(&req, rx)
+                };
+                std::future::ready(Ok::<_, Infallible>(response))
             });
             let builder = hyper::server::conn::http2::Builder::new(TokioExecutor::new());
             tokio::spawn(async move {
@@ -117,6 +139,19 @@ pub fn start() -> std::io::Result<(PathBuf, Feed)> {
         }
     });
     Ok((path, feed))
+}
+
+/// A refusal: status 7, as SPIRE answers a workload it has no entry for.
+fn refused() -> Response<Channel> {
+    let mut response = Response::new(Channel(mpsc::channel(1).1));
+    let headers = response.headers_mut();
+    headers.insert("content-type", HeaderValue::from_static("application/grpc"));
+    headers.insert("grpc-status", HeaderValue::from_static("7"));
+    headers.insert(
+        "grpc-message",
+        HeaderValue::from_static("no identity issued"),
+    );
+    response
 }
 
 /// The stream for a well-formed request, status 3 for one without the
