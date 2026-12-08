@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: MIT OR Apache-2.0
+#
+# Which calls the gateway lets through to /mcp/hello. Forbid wins; a
+# call no rule matches is denied. The format is in manual chapter 5;
+# cases.toml checks it: tunnelward policy test --policy policy.toml cases.toml
+
+default = "deny"
+# The baseline (D6) asks every call for an agent's token or a known AI
+# provider's address. This example runs on one machine with no identity
+# provider, so it is off here; in production keep it on and give the
+# gateway an [agents] section (manual chapter 9).
+baseline = false
+
+[[rules]]                  # an MCP session's housekeeping
+effect = "permit"
+paths = ["/mcp/hello"]
+methods = ["initialize", "notifications/*", "ping", "tools/list"]
+
+[[rules]]                  # the one tool this server offers
+effect = "permit"
+paths = ["/mcp/hello"]
+methods = ["tools/call"]
+tools = ["hello"]

@@ -28,6 +28,8 @@ check "the operator's image" "$(sed -nE 's#.*image: ghcr.io/sebastienrousseau/tu
 check "CITATION.cff" "$(sed -nE 's/^version: *"?([^"]+)"?$/\1/p' CITATION.cff)"
 check "the .NET SDK" "$(sed -nE 's#.*<Version>([^<]+)</Version>.*#\1#p' sdk/dotnet/Directory.Build.props)"
 check "the Java Testcontainers module" "$(sed -nE 's#^  <version>([^<]+)</version>$#\1#p' sdk/java/testcontainers/pom.xml | head -1)"
+check "the Java receipt verifier" "$(sed -nE 's#^  <version>([^<]+)</version>$#\1#p' sdk/java/receipt/pom.xml | head -1)"
+check "the Java blind helper" "$(sed -nE 's#^  <version>([^<]+)</version>$#\1#p' sdk/java/blind/pom.xml | head -1)"
 check "the Java Testcontainers test's image" "$(sed -nE 's#.*ghcr.io/sebastienrousseau/tunnelward:([0-9.]+).*#\1#p' sdk/java/testcontainers/src/test/java/io/github/sebastienrousseau/tunnelward/testcontainers/TunnelwardContainersTest.java)"
 while IFS= read -r manifest; do
   check "$manifest" "$(jq -r '.version // empty' "$manifest")"

@@ -73,6 +73,10 @@ Pre-built binaries for Linux (static musl), macOS and Windows, with
 checksums, an SBOM and build provenance, are on each
 [GitHub Release](https://github.com/sebastienrousseau/tunnelward/releases).
 A container image is at `ghcr.io/sebastienrousseau/tunnelward`.
+From 0.0.31 each release also carries `.deb` and `.rpm` packages, and
+the repository is a Nix flake (`nix profile install
+github:sebastienrousseau/tunnelward`); [docs/PACKAGING.md](docs/PACKAGING.md)
+lists every way to install it, and which registries are still to come.
 
 From a checkout, `make install` puts the binary, its manual page and
 bash, zsh and fish completions under `PREFIX` (default `/usr/local`;
@@ -84,8 +88,8 @@ bash|zsh|fish|powershell`.
 
 ```toml
 [dependencies]
-tunnelward-connector = "0.0.30"   # embed a connector in your service
-tunnelward-gateway = "0.0.30"     # embed a gateway in your server
+tunnelward-connector = "0.0.31"   # embed a connector in your service
+tunnelward-gateway = "0.0.31"     # embed a gateway in your server
 ```
 
 `tunnelward-proto` and `tunnelward-crypto` are the wire protocol and
@@ -108,13 +112,18 @@ envelopes. API documentation is on
 
 ## Quick Start
 
-Put a tunnel in front of a service running on your machine:
+Put a stdio MCP server behind a tunnel on your machine, or a local HTTP
+service with `--to http://127.0.0.1:8080`:
 
 ```bash
-python3 -m http.server 8080 &              # any local HTTP service
-tunnelward dev --to http://127.0.0.1:8080  # gateway and connector, one process
-curl http://127.0.0.1:8000/                # an agent's request, through the tunnel
+curl -fsSLO https://raw.githubusercontent.com/sebastienrousseau/tunnelward/main/examples/hello-mcp/server.py
+tunnelward dev -- python3 server.py   # gateway and connector, one process
 ```
+
+Agents now reach the server's `hello` tool at `http://127.0.0.1:8000/mcp`.
+The [five-minute quickstart](docs/QUICKSTART.md) goes on to call it,
+connect an agent and check the signed audit log; the gate runs it as
+written on every change.
 
 `tunnelward dev` runs a gateway and a connector together. The connector
 dials the gateway over the same mutual TLS, with post-quantum key
@@ -202,6 +211,7 @@ its own.
 | Supply-chain evidence | OpenVEX statements for every advisory the project has dealt with, as a document per release (`scripts/openvex.sh`); the release signing keys in `docs/security/allowed_signers`; a release build that carries no builder path and reproduces (`scripts/release-build.sh`, `scripts/reproduce.sh --remap`) | Shipped in 0.0.28 |
 | Identity integrations | Connector SVIDs from SPIRE's Workload API, Vault or OpenBao PKI roles, or cert-manager Secrets, the first three tested against the real servers (`scripts/identity-e2e.sh`); agents' tokens from Keycloak, Entra ID and Okta (manual chapter 9); release binaries built and attested in an isolated workflow, SLSA Build Level 3 | Shipped in 0.0.29 |
 | Operations | Kubernetes Gateway API routes in the Helm chart (`gatewayAPI`), tested on k3s with Traefik and cert-manager (`scripts/k8s-e2e.sh`); Splunk and Sentinel alerts on the OCSF events (`deploy/siem/`); upgrades one release apart tested both ways (`scripts/skew.sh`); a multi-region reference architecture (manual chapter 10) | Shipped in 0.0.30 |
+| Developer experience | A five-minute quickstart run as written by the gate (`docs/QUICKSTART.md`), `tunnelward dev -- <stdio server>`, tested `examples/`, deb and rpm packages built in-house, a Nix flake, AUR, Homebrew and winget files, NuGet and Maven Central packages ready to publish (`docs/PACKAGING.md`) | Shipped in 0.0.31 |
 
 ---
 
@@ -299,9 +309,11 @@ Errors carry stable ids (`TW-S001` and so on), explained in
 ## Examples
 
 The [Quick Start](#quick-start) is the first example: a gateway and a
-connector on one machine with `tunnelward dev`. For embedding, the
-gateway's tests show each feature end to end
-(`crates/tw-gateway/tests/`).
+connector on one machine with `tunnelward dev`. [`examples/`](examples/)
+has the rest, each run by the gate as written: a stdio MCP server to try
+Tunnelward with, and a gateway and a connector from their own files with
+mutual TLS and a tested tool policy. For embedding, the gateway's tests
+show each feature end to end (`crates/tw-gateway/tests/`).
 
 ---
 

@@ -7,6 +7,37 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.31]
+
+### Added
+
+- A five-minute quickstart, `docs/QUICKSTART.md`: a stdio MCP server
+  behind `tunnelward dev`, a tool call through the tunnel, an agent
+  connected, and the signed audit log checked. The gate runs it as
+  written (`scripts/quickstart.py`).
+- `tunnelward dev -- <command> [args]` puts a stdio MCP server behind
+  the throwaway tunnel, one process per MCP session, as `--to` does an
+  HTTP service.
+- `examples/`: `hello-mcp`, a one-tool stdio MCP server on Python's
+  standard library, and `gateway-and-connector`, a gateway and a
+  connector from their own files with mutual TLS and a tool policy
+  with its cases. The gate runs both (`scripts/examples.sh`).
+- `.deb` and `.rpm` packages for x86_64 and aarch64, written in-house
+  from the staged install (`scripts/pkg/`) and reproducible; an AUR
+  `tunnelward-bin` PKGBUILD and winget manifests rendered from each
+  release; a Nix flake building from source. `scripts/packages.sh`
+  installs, runs and removes each in Debian, Fedora and Arch.
+- The NuGet package and a Maven Central bundle for
+  `tunnelward-receipt` and `tunnelward-blind`, built and checked by
+  `scripts/sdk-packages.sh`, ready for the maintainer to publish
+  (`docs/PACKAGING.md`).
+- The Homebrew formula installs the manual page and completions.
+
+### Fixed
+
+- `tunnelward <command> --help` printed "unknown option '--help'" and
+  exited 2; it prints the usage.
+
 ## [0.0.30]
 
 ### Added

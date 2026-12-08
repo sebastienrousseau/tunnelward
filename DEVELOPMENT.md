@@ -35,7 +35,9 @@ statements valid, covering every advisory the CHANGELOG names and every
 signed by a key in `docs/security/allowed_signers`), `scripts/docs-check.sh` (the
 community files, `docs/ARCHITECTURE.md`, `CITATION.cff`'s version and
 every relative Markdown link), `scripts/install-smoke.sh` (`make
-install` staged under `DESTDIR`, then `make uninstall`), `scripts/semver.sh` (`cargo
+install` staged under `DESTDIR`, then `make uninstall`),
+`scripts/quickstart.py` (`docs/QUICKSTART.md` run as written),
+`scripts/examples.sh` (`examples/` run as their READMEs say), `scripts/semver.sh` (`cargo
 semver-checks` against crates.io, so it needs the network and `cargo
 install cargo-semver-checks --locked`), `scripts/complexity.sh` and
 `scripts/deps-baseline.sh` (no third-party crate beyond
@@ -71,6 +73,27 @@ TW_SERVER=https://127.0.0.1:<port> KUBECTL="colima ssh -- sudo k3s kubectl" \
 ```
 
 The port is the `server:` in `/etc/rancher/k3s/k3s.yaml` inside the VM.
+
+## Packages
+
+`scripts/pkg/deb.py` and `scripts/pkg/rpm.py` write the Debian and RPM
+packages of a staged install (`make install DESTDIR=... PREFIX=/usr`),
+with Python's standard library and no packaging tool: the same stage
+and `SOURCE_DATE_EPOCH` make the same bytes. `scripts/packages.sh`
+builds both twice, then installs, runs, verifies and removes each in
+its distribution, does the same with the AUR package, checks the winget
+manifests against the Windows zip, and builds the Nix flake, in Docker:
+
+```bash
+scripts/packages.sh
+```
+
+The images, pinned by digest in the script and approved for tests only
+on 2026-12-08: `debian:stable-slim`, `fedora:latest`, `archlinux:latest`
+(emulated on arm64) and `nixos/nix:latest`, which builds the flake from source. The RPM is not
+OpenPGP-signed, so rpm 6 installs it through `dnf install ./file.rpm`
+(which warns) and refuses a bare `rpm -i`; the release's Sigstore bundle
+and SLSA provenance cover the file.
 
 ## The SDKs
 

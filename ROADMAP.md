@@ -7,7 +7,7 @@ What is planned after the current release, in order. Plans change; the
 [CHANGELOG](CHANGELOG.md) records what shipped. Each release adds 0.0.1
 to the version.
 
-## Readiness (v0.0.31 to v0.0.32)
+## Readiness (v0.0.32)
 
 (Identity integrations, the Keycloak, Entra ID and Okta guides and SLSA
 Build Level 3 shipped in v0.0.29; OpenVEX, the signing keys and the
@@ -15,11 +15,12 @@ reproducible release build in v0.0.28. v0.0.30 shipped operations: the
 Gateway API routes, Splunk and Sentinel alerts, version-skew tests, a
 multi-region reference architecture, and live tests of the Keycloak
 guide and cert-manager; Entra ID and Okta need a tenant, so
-`scripts/oidc-live.sh` checks your own.)
+`scripts/oidc-live.sh` checks your own. v0.0.31 shipped developer
+experience: the five-minute quickstart, `examples/`, deb, rpm, AUR,
+Nix and winget packages, and the NuGet and Maven Central packages,
+which wait for the maintainer's registry accounts to be published;
+see `docs/PACKAGING.md`.)
 
-- **v0.0.31**: developer experience: a five-minute quickstart, an
-  examples repository, packages for common package managers; the .NET
-  and Java SDKs on NuGet and Maven Central.
 - **v0.0.32**: the console's accessibility audit, audit search and
   receipt export for disputes, conformance kit 1.0, a bug bounty.
 

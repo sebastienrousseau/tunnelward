@@ -10,9 +10,9 @@ SPDX-PackageName = "tunnelward"
 SPDX-PackageSupplier = "Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>"
 SPDX-PackageDownloadLocation = "https://github.com/sebastienrousseau/tunnelward"
 
-# Written by cargo, cargo-vet and npm, which rewrite them whole.
+# Written by cargo, cargo-vet, npm and nix, which rewrite them whole.
 [[annotations]]
-path = ["Cargo.lock", "fuzz/Cargo.lock", "supply-chain/**", "scripts/stdio-reference/package.json", "scripts/stdio-reference/package-lock.json", "scripts/mcp-conformance/package.json", "scripts/mcp-conformance/package-lock.json"]
+path = ["Cargo.lock", "flake.lock", "fuzz/Cargo.lock", "supply-chain/**", "scripts/stdio-reference/package.json", "scripts/stdio-reference/package-lock.json", "scripts/mcp-conformance/package.json", "scripts/mcp-conformance/package-lock.json"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>"
 SPDX-License-Identifier = "GPL-3.0-only"
@@ -80,3 +80,11 @@ path = ["crates/tw-crypto/tests/xwing_draft11.txt"]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 IETF Trust and the persons identified as the document authors"
 SPDX-License-Identifier = "LicenseRef-IETF-Trust"
+
+# The AUR's .SRCINFO, rendered from this template, must be exactly what
+# `makepkg --printsrcinfo` prints (scripts/packages.sh), so it has no
+# room for a comment.
+[[annotations]]
+path = "pkg/aur/SRCINFO.in"
+SPDX-FileCopyrightText = "2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>"
+SPDX-License-Identifier = "GPL-3.0-only"

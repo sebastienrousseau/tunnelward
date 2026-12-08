@@ -1,0 +1,4 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# make-pki.sh writes the throwaway PKI here.
+pki/

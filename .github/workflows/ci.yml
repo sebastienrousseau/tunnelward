@@ -237,6 +237,30 @@ jobs:
       - run: cargo test --locked -p tunnelward-crypto --test sdk_x25519 -- --ignored
       - run: cargo test --locked -p tunnelward-mcp --test sdk_interop -- --ignored the_dotnet_helper
 
+  packages:
+    name: Packages
+    # deb, rpm and AUR installed in Debian, Fedora and Arch; winget's
+    # manifests against the zip; the SDKs' NuGet and Maven Central
+    # packages (scripts/packages.sh, scripts/sdk-packages.sh).
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: bash scripts/packages.sh
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - run: bash scripts/sdk-packages.sh
+
   msrv:
     name: MSRV (1.89)
     runs-on: ubuntu-latest

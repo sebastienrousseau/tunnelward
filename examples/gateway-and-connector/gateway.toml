@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: MIT OR Apache-2.0
+#
+# A gateway on loopback. Connectors dial 27443 over mutual TLS; agents
+# reach MCP servers on 28000. Paths are relative to this file. Every key
+# is documented in manual chapter 3.
+
+[listen]
+connectors = "127.0.0.1:27443"
+ingress = "127.0.0.1:28000"
+
+[tls]
+cert = "pki/gateway.crt"
+key = "pki/gateway.key"
+client_ca = "pki/ca.crt"   # connectors must present an SVID from this CA
+
+[policy]
+file = "policy.toml"       # read again when it changes
