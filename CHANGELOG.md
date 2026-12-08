@@ -23,8 +23,6 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   policy denials, high-risk requests). A test checks every field and
   class they name against the exported events; they are not tested in
   a running Splunk or Sentinel.
-- The OCSF export carries a request's risk score and signals
-  (`unmapped.risk`, `unmapped.risk_signals`), which it dropped before.
 - The Helm chart renders Kubernetes Gateway API routes
   (`gatewayAPI.connectors`, `gatewayAPI.agents`): a passthrough
   TLSRoute for connectors, so mutual TLS still ends at the gateway, and
@@ -51,6 +49,11 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   against its `SHA256SUMS`, and this build carry a request both ways
   (old connector with the new gateway, new connector with the old
   gateway). Manual chapter 7 states the window: one release apart.
+
+### Fixed
+
+- The OCSF export carries a request's risk score and signals
+  (`unmapped.risk`, `unmapped.risk_signals`), which it dropped before.
 
 ## [0.0.29]
 
