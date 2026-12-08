@@ -50,3 +50,17 @@ fn unknown_argument_fails_with_usage_error() -> TestResult {
     assert!(err.contains("unexpected argument '--bogus'"), "{err}");
     Ok(())
 }
+
+#[test]
+fn a_commands_help_prints_usage() -> TestResult {
+    for args in [
+        &["dev", "--help"][..],
+        &["gateway", "-h"][..],
+        &["audit", "verify", "--help"][..],
+    ] {
+        let out = run(args)?;
+        assert!(out.status.success(), "{args:?} exits 0");
+        assert!(stdout(&out).starts_with("Usage: tunnelward"), "{args:?}");
+    }
+    Ok(())
+}

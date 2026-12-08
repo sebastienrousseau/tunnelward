@@ -467,6 +467,13 @@ fn dispatch(args: &[String]) -> Outcome {
         Some((name, rest)) => (name.as_str(), rest),
         None => ("--help", &[][..]),
     };
+    // `tunnelward dev --help` asks for help, not for a flag named help;
+    // after `--`, the words are a stdio server's, `--help` included.
+    let asks_help = rest
+        .iter()
+        .take_while(|a| *a != "--")
+        .any(|a| a == "-h" || a == "--help");
+    let name = if asks_help { "--help" } else { name };
     let command = COMMANDS
         .iter()
         .find(|(names, _)| names.contains(&name))
