@@ -10,11 +10,25 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageId>Tunnelward</PackageId>
     <Authors>Sebastien Rousseau</Authors>
-    <Description>Tunnelward signed-receipt verification for .NET, with nothing but the runtime.</Description>
+    <Description>Tunnelward for .NET: signed-receipt verification and the agent side of gateway-blind mode, with nothing but the runtime.</Description>
     <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/sebastienrousseau/tunnelward</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/sebastienrousseau/tunnelward/tree/main/sdk/dotnet</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>mcp;receipts;post-quantum;ml-dsa;ml-kem;tunnelward</PackageTags>
+    <Copyright>Copyright 2026 Sebastien Rousseau</Copyright>
+    <!-- Source Link (in the .NET SDK): the package names the commit, and
+         the symbols package maps the code to it. -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
   </PropertyGroup>
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Interop" />
   </ItemGroup>

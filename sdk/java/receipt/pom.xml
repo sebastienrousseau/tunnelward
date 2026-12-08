@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+SPDX-License-Identifier: MIT OR Apache-2.0
+
+What Maven Central publishes for this SDK, beside its jars. There is no
+build section: scripts/sdk-packages.sh compiles the sources with the
+JDK alone (javac, jar, javadoc), since the SDK depends on nothing.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>io.github.sebastienrousseau</groupId>
+  <artifactId>tunnelward-receipt</artifactId>
+  <version>0.0.30</version>
+  <packaging>jar</packaging>
+  <name>Tunnelward receipt verifier</name>
+  <description>Checks Tunnelward call receipts offline: composite Ed25519 and ML-DSA-65 signatures, with the JDK alone</description>
+  <url>https://github.com/sebastienrousseau/tunnelward/tree/main/sdk/java/receipt</url>
+  <licenses>
+    <license>
+      <name>MIT</name>
+      <url>https://opensource.org/license/mit</url>
+    </license>
+    <license>
+      <name>Apache-2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0</url>
+    </license>
+  </licenses>
+  <developers>
+    <developer>
+      <name>Sebastien Rousseau</name>
+      <url>https://github.com/sebastienrousseau</url>
+    </developer>
+  </developers>
+  <scm>
+    <connection>scm:git:https://github.com/sebastienrousseau/tunnelward.git</connection>
+    <developerConnection>scm:git:ssh://git@github.com/sebastienrousseau/tunnelward.git</developerConnection>
+    <url>https://github.com/sebastienrousseau/tunnelward</url>
+  </scm>
+  <properties>
+    <maven.compiler.release>25</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+</project>

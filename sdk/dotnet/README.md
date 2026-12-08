@@ -9,15 +9,15 @@ ML-KEM come from the platform: Windows, or Linux with OpenSSL 3.5 or
 later. Elsewhere, macOS included, `IsSupported` is false and the calls
 throw `PlatformNotSupportedException`. .NET has no Ed25519 or X25519,
 so the SDK computes them itself
-([ADR 0018](../../docs/adr/0018-dotnet-sdk-crypto.md)).
+([ADR 0018](https://github.com/sebastienrousseau/tunnelward/blob/main/docs/adr/0018-dotnet-sdk-crypto.md)).
 
 ## Call receipts
 
 `Receipt.Verify` checks a `tw-receipt` header offline, the way
 `tunnelward receipt verify` does
-([ADR 0008](../../docs/adr/0008-audit-log-and-receipts.md)): the
+([ADR 0008](https://github.com/sebastienrousseau/tunnelward/blob/main/docs/adr/0008-audit-log-and-receipts.md)): the
 composite signature (Ed25519 and ML-DSA-65, both must verify,
-[ADR 0007](../../docs/adr/0007-composite-signatures.md)), the format
+[ADR 0007](https://github.com/sebastienrousseau/tunnelward/blob/main/docs/adr/0007-composite-signatures.md)), the format
 version and the key id. .NET 10, nothing else.
 
 Without ML-DSA, `Verify` refuses rather than check half the signature.
@@ -45,7 +45,7 @@ body.
 ## Gateway-blind mode (experimental)
 
 `Blind.SealCall` seals a `tools/call`'s arguments to the connector's
-X-Wing public key (HPKE, [ADR 0016](../../docs/adr/0016-gateway-blind-mode.md));
+X-Wing public key (HPKE, [ADR 0016](https://github.com/sebastienrousseau/tunnelward/blob/main/docs/adr/0016-gateway-blind-mode.md));
 the gateway still sees the tool name but not the arguments or the
 answer. `Blind.OpenAnswer` opens the answer.
 
