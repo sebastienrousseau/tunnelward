@@ -17,6 +17,7 @@ there instead of copying it, so the two can never disagree.
    upgrades.
 8. [Troubleshooting](08-troubleshooting.md).
 9. [Agents' tokens from Keycloak, Entra ID and Okta](09-identity-providers.md).
+10. [Several regions](10-several-regions.md): a reference architecture.
 
 Elsewhere:
 

@@ -11,6 +11,11 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 
 ### Added
 
+- Manual chapter 10, a multi-region reference architecture: regions
+  apart (a store per region, what that gives up) or one fleet across
+  regions (one store), from how gateways, connectors and `[state]`
+  behave; which parts are tested, and that no layout is tested across
+  real regions.
 - Splunk and Microsoft Sentinel content in `deploy/siem/`: a sourcetype
   and six saved searches for Splunk, a parser function and the same six
   analytics rules in KQL for Sentinel (refused-request bursts, identity
