@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-only
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
+# Rendered by scripts/render-packages.sh; do not edit the rendered copy.
+PackageIdentifier: SebastienRousseau.Tunnelward
+PackageVersion: @VERSION@
+PackageLocale: en-US
+Publisher: Sebastien Rousseau
+PublisherUrl: https://github.com/sebastienrousseau
+PackageName: Tunnelward
+PackageUrl: https://github.com/sebastienrousseau/tunnelward
+License: GPL-3.0-only
+LicenseUrl: https://github.com/sebastienrousseau/tunnelward/blob/v@VERSION@/LICENSE-GPL
+ShortDescription: Serve AI agents from behind a firewall with no inbound port.
+Description: Tunnelward lets an MCP server or internal tool behind a firewall dial out to a gateway, prove what it is, and serve AI agents through that gateway, with hybrid post-quantum TLS on every hop and an audit log anyone can verify offline.
+Moniker: tunnelward
+Tags:
+  - mcp
+  - tunnel
+  - zero-trust
+  - post-quantum
+ReleaseNotesUrl: https://github.com/sebastienrousseau/tunnelward/releases/tag/v@VERSION@
+ManifestType: defaultLocale
+ManifestVersion: 1.9.0

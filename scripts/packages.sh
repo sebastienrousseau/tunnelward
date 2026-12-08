@@ -4,7 +4,7 @@
 #
 # Builds the Linux packages and installs each in its distribution:
 #
-#   scripts/packages.sh            # deb and rpm
+#   scripts/packages.sh            # deb, rpm, AUR and winget
 #
 # The binary is this checkout's build on Linux; elsewhere (macOS, where
 # Docker runs Linux in a VM) the previous release's static binary for
@@ -15,6 +15,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+ARCH='archlinux:latest@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc'
 DEBIAN='debian:stable-slim@sha256:a64d9dbf633e2a2503afac76be521dc25d9b5765150b30d31a3914d4ae969cab'
 FEDORA='fedora:latest@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c'
 
@@ -85,3 +86,52 @@ docker run --rm -v "$work:/pkg:ro" "$FEDORA" sh -euc "
   test ! -e /usr/bin/tunnelward && test ! -e /usr/share/doc/tunnelward
 " || fail "the rpm did not install, run and remove cleanly in Fedora"
 echo "packages: rpm installs, runs, verifies and removes in Fedora"
+
+# --- AUR and winget: rendered from the previous release's archives -----
+# Both download what they describe, so they describe a published release.
+current="$("$gen" --version | cut -d' ' -f2)"
+published="0.0.$((${current##*.} - 1))"
+mkdir -p "$work/dist"
+gh release download "v$published" -R sebastienrousseau/tunnelward -D "$work/dist" \
+  -p '*-unknown-linux-musl.tar.gz' -p '*-pc-windows-msvc.zip' -p SHA256SUMS
+(cd "$work/dist" && sha256sum --check --ignore-missing --quiet SHA256SUMS 2>/dev/null ||
+  shasum -a 256 --check --ignore-missing --quiet SHA256SUMS) || fail "the $published archives do not match SHA256SUMS"
+SOURCE_DATE_EPOCH=1700000000 bash scripts/render-packages.sh "$published" "$work/dist" "$work/rendered" >/dev/null
+
+# Arch is x86_64 only; elsewhere Docker emulates it, where pacman's
+# download sandbox cannot start, hence --disable-sandbox there.
+docker run --rm --platform linux/amd64 -v "$work/rendered/aur:/aur:ro" "$ARCH" bash -euo pipefail -c '
+  sandbox=$(pacman -Sy --noconfirm >/dev/null 2>&1 || echo --disable-sandbox)
+  pacman -Sy $sandbox --noconfirm --needed -q fakeroot binutils >/dev/null 2>&1
+  sed -i "/^NoExtract/d" /etc/pacman.conf   # install every file, docs included
+  useradd -m builder && cp /aur/PKGBUILD /aur/.SRCINFO /home/builder/ && chown -R builder /home/builder
+  cd /home/builder
+  su builder -c "makepkg --printsrcinfo" >generated
+  [ "$(sha256sum <.SRCINFO)" = "$(sha256sum <generated)" ] || { cat generated; exit 1; }
+  su builder -c "makepkg -f --noconfirm" >build.log 2>&1 || { tail -20 build.log; exit 1; }
+  pacman -U $sandbox --noconfirm tunnelward-bin-*.pkg.tar.zst >/dev/null
+  test "$(tunnelward --version)" = "tunnelward '"$published"'"
+  test -s /usr/share/man/man1/tunnelward.1.gz
+  pacman -Qkk tunnelward-bin >/dev/null
+  pacman -R --noconfirm tunnelward-bin >/dev/null
+  test ! -e /usr/bin/tunnelward
+' || fail "the AUR package did not build, install, run and remove cleanly in Arch"
+echo "packages: AUR builds, installs, runs, verifies and removes in Arch"
+
+# winget runs only on Windows: check what it reads, the identity and
+# version in every manifest and the installer's URL and checksum.
+manifests="$work/rendered/winget"
+id=SebastienRousseau.Tunnelward
+for f in "$id.yaml" "$id.installer.yaml" "$id.locale.en-US.yaml"; do
+  grep -qx "PackageIdentifier: $id" "$manifests/$f" || fail "$f: wrong PackageIdentifier"
+  grep -qx "PackageVersion: $published" "$manifests/$f" || fail "$f: wrong PackageVersion"
+  grep -qx 'ManifestVersion: 1.9.0' "$manifests/$f" || fail "$f: wrong ManifestVersion"
+done
+zip="tunnelward-$published-x86_64-pc-windows-msvc.zip"
+want="$(openssl dgst -sha256 -r "$work/dist/$zip" | cut -d' ' -f1 | tr '[:lower:]' '[:upper:]')"
+grep -qx "    InstallerSha256: $want" "$manifests/$id.installer.yaml" || fail "winget: wrong InstallerSha256"
+grep -qx "    InstallerUrl: https://github.com/sebastienrousseau/tunnelward/releases/download/v$published/$zip" \
+  "$manifests/$id.installer.yaml" || fail "winget: wrong InstallerUrl"
+exe="$(grep 'RelativeFilePath:' "$manifests/$id.installer.yaml" | sed 's/.*RelativeFilePath: //; s/\\/\//g')"
+unzip -l "$work/dist/$zip" | grep -q " $exe\$" || fail "winget: $exe is not in $zip"
+echo "packages: winget manifests name $zip, its checksum and the executable in it"

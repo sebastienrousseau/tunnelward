@@ -1,0 +1,18 @@
+pkgbase = tunnelward-bin
+	pkgdesc = Serve AI agents from behind a firewall with no inbound port
+	pkgver = @VERSION@
+	pkgrel = 1
+	url = https://github.com/sebastienrousseau/tunnelward
+	arch = x86_64
+	arch = aarch64
+	license = GPL-3.0-only
+	provides = tunnelward
+	conflicts = tunnelward
+	options = !strip
+	options = !debug
+	source_x86_64 = https://github.com/sebastienrousseau/tunnelward/releases/download/v@VERSION@/tunnelward-@VERSION@-x86_64-unknown-linux-musl.tar.gz
+	sha256sums_x86_64 = @SHA_X86_64_UNKNOWN_LINUX_MUSL@
+	source_aarch64 = https://github.com/sebastienrousseau/tunnelward/releases/download/v@VERSION@/tunnelward-@VERSION@-aarch64-unknown-linux-musl.tar.gz
+	sha256sums_aarch64 = @SHA_AARCH64_UNKNOWN_LINUX_MUSL@
+
+pkgname = tunnelward-bin
