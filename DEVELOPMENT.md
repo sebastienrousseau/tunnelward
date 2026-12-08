@@ -81,14 +81,16 @@ packages of a staged install (`make install DESTDIR=... PREFIX=/usr`),
 with Python's standard library and no packaging tool: the same stage
 and `SOURCE_DATE_EPOCH` make the same bytes. `scripts/packages.sh`
 builds both twice, then installs, runs, verifies and removes each in
-its distribution, in Docker:
+its distribution, does the same with the AUR package, checks the winget
+manifests against the Windows zip, and builds the Nix flake, in Docker:
 
 ```bash
 scripts/packages.sh
 ```
 
 The images, pinned by digest in the script and approved for tests only
-on 2026-12-08: `debian:stable-slim` and `fedora:latest`. The RPM is not
+on 2026-12-08: `debian:stable-slim`, `fedora:latest`, `archlinux:latest`
+(emulated on arm64) and `nixos/nix:latest`, which builds the flake from source. The RPM is not
 OpenPGP-signed, so rpm 6 installs it through `dnf install ./file.rpm`
 (which warns) and refuses a bare `rpm -i`; the release's Sigstore bundle
 and SLSA provenance cover the file.

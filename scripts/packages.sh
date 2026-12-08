@@ -4,7 +4,7 @@
 #
 # Builds the Linux packages and installs each in its distribution:
 #
-#   scripts/packages.sh            # deb, rpm, AUR and winget
+#   scripts/packages.sh            # deb, rpm, AUR, winget and the Nix flake
 #
 # The binary is this checkout's build on Linux; elsewhere (macOS, where
 # Docker runs Linux in a VM) the previous release's static binary for
@@ -17,6 +17,7 @@ cd "$(dirname "$0")/.."
 
 ARCH='archlinux:latest@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc'
 DEBIAN='debian:stable-slim@sha256:a64d9dbf633e2a2503afac76be521dc25d9b5765150b30d31a3914d4ae969cab'
+NIX='nixos/nix:latest@sha256:746280551ddc1c72177d1a597c05eacac86dfaa18d5d649bf86411278bcd5470'
 FEDORA='fedora:latest@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c'
 
 fail() {
@@ -135,3 +136,21 @@ grep -qx "    InstallerUrl: https://github.com/sebastienrousseau/tunnelward/rele
 exe="$(grep 'RelativeFilePath:' "$manifests/$id.installer.yaml" | sed 's/.*RelativeFilePath: //; s/\\/\//g')"
 unzip -l "$work/dist/$zip" | grep -q " $exe\$" || fail "winget: $exe is not in $zip"
 echo "packages: winget manifests name $zip, its checksum and the executable in it"
+
+# --- Nix: the flake builds this source --------------------------------
+# A copy of the tracked files, since a flake in a git worktree sees only
+# what git tracks, and target/ would be copied into the store.
+src="$work/nix-src"
+mkdir -p "$src"
+git ls-files -co --exclude-standard | grep -v '^target/' | tar -cf - -T - | tar -xf - -C "$src"
+docker run --rm -v "$src:/src" "$NIX" sh -euc '
+  cd /src
+  nix --extra-experimental-features "nix-command flakes" build path:/src >build.log 2>&1 ||
+    { tail -30 build.log; exit 1; }
+  test "$(./result/bin/tunnelward --version)" = "tunnelward '"$current"'"
+  test -s result/share/man/man1/tunnelward.1.gz
+  test -s result/share/bash-completion/completions/tunnelward.bash
+  test -s result/share/zsh/site-functions/_tunnelward
+  test -s result/share/fish/vendor_completions.d/tunnelward.fish
+' || fail "the Nix flake did not build a working tunnelward"
+echo "packages: the Nix flake builds tunnelward $current with its manual page and completions"
