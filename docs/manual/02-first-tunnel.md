@@ -14,6 +14,9 @@
   cosign, its crate SBOM attested.
 - Kubernetes: the Helm chart at
   `oci://ghcr.io/sebastienrousseau/charts/tunnelward` (chapter 3).
+- Packages: `.deb` and `.rpm` on each release from 0.0.31, a Nix flake,
+  and the AUR, Homebrew and winget once published
+  ([PACKAGING.md](../PACKAGING.md)).
 
 Check what you downloaded before running it:
 
