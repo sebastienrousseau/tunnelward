@@ -147,7 +147,7 @@ pub(super) fn form(query: &str) -> String {
         input(query, "tool", "Tool", "text", None),
         input(query, "client", "OAuth client", "text", None),
         input(query, "path", "Path prefix", "text", None),
-        input(query, "error", "Error id", "text", Some("Such as TW-P001")),
+        input(query, "error", "Error id", "text", Some("An id from docs/errors.md")),
         input(query, "min_risk", "Lowest risk", "number", Some("0 to 100")),
         input(query, "since", "From", "text", time),
         input(query, "until", "Before", "text", time),
