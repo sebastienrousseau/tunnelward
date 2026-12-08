@@ -40,6 +40,13 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   0.0.0 to 0.0.27. The tunnelward.com website carries the same
   version from this release.
 
+### Fixed
+
+- The control plane's role test waits for its audit log to hold the
+  publish and the rollback instead of reading it once: the sink writes
+  on its own thread, and the MSRV job's read came first. Reproduced with
+  a 50 ms writer delay, which every CLI and gateway test now passes.
+
 ## [0.0.26]
 
 ### Security

@@ -274,8 +274,14 @@ async fn each_role_may_do_what_it_allows_and_each_change_is_audited() -> Res<()>
         "rollback is an admin's"
     );
     assert_eq!(call(api, &back(&s.admin), None).await?.0, 201);
-    let log = std::fs::read_to_string(s.dir.join("control-audit.jsonl"))?;
-    for (entry, actor) in [
+    // The sink writes on its own thread: wait for both entries to land.
+    audited(&s.dir.join("control-audit.jsonl")).await
+}
+
+/// Waits until the control plane's audit log at `path` holds the
+/// publish by ops-o and the rollback by ops-a, for up to ten seconds.
+async fn audited(path: &std::path::Path) -> Res<()> {
+    let entries = [
         (
             r#""action":"publish","target":"bundle=1""#,
             r#""actor":"ops-o""#,
@@ -284,10 +290,24 @@ async fn each_role_may_do_what_it_allows_and_each_change_is_audited() -> Res<()>
             r#""action":"rollback","target":"bundle=2""#,
             r#""actor":"ops-a""#,
         ),
-    ] {
-        assert!(log.contains(entry) && log.contains(actor), "{log}");
+    ];
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        let log = std::fs::read_to_string(path).unwrap_or_default();
+        if entries
+            .iter()
+            .all(|(entry, actor)| log.contains(entry) && log.contains(actor))
+        {
+            return Ok(());
+        }
+        if tokio::time::Instant::now() >= deadline {
+            return Err(format!(
+                "the publish and the rollback never reached the audit log:\n{log}"
+            )
+            .into());
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     }
-    Ok(())
 }
 
 #[tokio::test(flavor = "multi_thread")]
