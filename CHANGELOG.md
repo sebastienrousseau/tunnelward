@@ -11,6 +11,15 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 
 ### Added
 
+- Splunk and Microsoft Sentinel content in `deploy/siem/`: a sourcetype
+  and six saved searches for Splunk, a parser function and the same six
+  analytics rules in KQL for Sentinel (refused-request bursts, identity
+  mismatches, refused connector registrations, admin changes, shadow
+  policy denials, high-risk requests). A test checks every field and
+  class they name against the exported events; they are not tested in
+  a running Splunk or Sentinel.
+- The OCSF export carries a request's risk score and signals
+  (`unmapped.risk`, `unmapped.risk_signals`), which it dropped before.
 - The Helm chart renders Kubernetes Gateway API routes
   (`gatewayAPI.connectors`, `gatewayAPI.agents`): a passthrough
   TLSRoute for connectors, so mutual TLS still ends at the gateway, and

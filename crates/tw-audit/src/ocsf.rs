@@ -120,6 +120,8 @@ fn unmapped(entry: &RequestEntry) -> Value {
         "result_digest": entry.result_digest,
         "receipt": entry.receipt,
         "would_deny": entry.would_deny,
+        "risk": entry.risk,
+        "risk_signals": entry.risk_signals,
     })
 }
 
@@ -217,6 +219,16 @@ mod tests {
         assert_eq!(event["http_request"]["url"]["hostname"], "api.example");
         assert_eq!(event["src_endpoint"]["uid"], "ab");
         assert_eq!(event["duration"], 2);
+    }
+
+    #[test]
+    fn a_requests_risk_reaches_the_siem() {
+        let text = line(
+            r#""kind":"request","request_id":"R2","method":"POST","path":"/mcp","client":"ab","evidence":"declared","decision":"forwarded","status":200,"bytes":10,"elapsed_us":900,"risk":82,"risk_signals":["new_client","burst"]"#,
+        );
+        let event = event(&text).unwrap();
+        assert_eq!(event["unmapped"]["risk"], 82);
+        assert_eq!(event["unmapped"]["risk_signals"][1], "burst");
     }
 
     #[test]

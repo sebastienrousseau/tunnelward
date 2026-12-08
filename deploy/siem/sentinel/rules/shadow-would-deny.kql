@@ -1,0 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// Name: Tunnelward - policy in shadow mode would deny
+// Severity: Low; run every 5 minutes over the last 5
+// A policy in shadow mode would have refused these requests; review
+// before enforcing it.
+TunnelwardOCSF
+| where TimeGenerated > ago(5m) and class_uid == 4002
+| where isnotempty(tostring(e.unmapped.would_deny))
+| summarize Requests = count() by Rule = tostring(e.unmapped.would_deny),
+    Path = tostring(e.http_request.url.path), App = tostring(e.actor.app_uid)

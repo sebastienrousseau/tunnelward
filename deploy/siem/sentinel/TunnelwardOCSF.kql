@@ -1,0 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// Save as a workspace function named TunnelwardOCSF. It reads the
+// Syslog table, which the Azure Monitor Agent fills from
+// [audit.export.syslog] (facility log_audit by default, APP-NAME
+// tunnelward), and gives one row per OCSF event, the event in `e`.
+Syslog
+| where ProcessName == "tunnelward"
+| extend e = parse_json(substring(SyslogMessage, indexof(SyslogMessage, "{")))
+| where isnotnull(e.class_uid)
+| extend class_uid = toint(e.class_uid)
+| project TimeGenerated, Computer, class_uid, e

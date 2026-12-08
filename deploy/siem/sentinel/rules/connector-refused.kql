@@ -1,0 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// Name: Tunnelward - connector registration refused
+// Severity: High; run every 5 minutes over the last 5
+// A connector failed to register: a certificate for another SPIFFE ID, a
+// route it does not own, or a failed attestation.
+TunnelwardOCSF
+| where TimeGenerated > ago(5m) and class_uid == 3002
+| where toint(e.status_id) == 2
+| project TimeGenerated, Certificate = tostring(e.user.uid), Claimed = tostring(e.unmapped.spiffe_id),
+    Routes = e.unmapped.routes, Error = tostring(e.status_detail), Reason = tostring(e.message),
+    Peer = tostring(e.src_endpoint.uid)

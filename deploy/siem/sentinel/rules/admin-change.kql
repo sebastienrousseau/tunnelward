@@ -1,0 +1,12 @@
+// SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// Name: Tunnelward - admin change
+// Severity: Low; run every 5 minutes over the last 5
+// An admin action changed the gateway: a drain, dark mode, a policy
+// reload, a key rotation.
+TunnelwardOCSF
+| where TimeGenerated > ago(5m) and class_uid == 6003
+| where tobool(e.unmapped.changed)
+| project TimeGenerated, Operation = tostring(e.api.operation), Target = tostring(e.unmapped.target),
+    Actor = tostring(e.actor.user.uid), Peer = tostring(e.src_endpoint.uid)

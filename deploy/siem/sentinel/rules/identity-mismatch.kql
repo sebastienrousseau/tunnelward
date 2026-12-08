@@ -1,0 +1,13 @@
+// SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+// SPDX-License-Identifier: GPL-3.0-only
+//
+// Name: Tunnelward - agent identity mismatch
+// Severity: High; run every 5 minutes over the last 5
+// A request claimed an agent the gateway did not see: its declared
+// provider or client differs from what the network or its token proves.
+TunnelwardOCSF
+| where TimeGenerated > ago(5m) and class_uid == 4002
+| where array_length(e.unmapped.mismatches) > 0
+| project TimeGenerated, Client = tostring(e.src_endpoint.uid), App = tostring(e.actor.app_uid),
+    Provider = tostring(e.unmapped.provider), Mismatches = e.unmapped.mismatches,
+    Decision = tostring(e.unmapped.decision), Path = tostring(e.http_request.url.path)
