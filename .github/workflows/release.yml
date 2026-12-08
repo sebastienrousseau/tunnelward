@@ -197,9 +197,46 @@ jobs:
         run: bash tooling/scripts/render-formula.sh "$VERSION" dist > dist/tunnelward.rb
       - name: OpenVEX
         run: bash scripts/openvex.sh "$VERSION" > "dist/tunnelward-$VERSION.openvex.json"
+      - name: Signing key
+        # The maintainer's OpenPGP signing subkey (DEVELOPMENT.md, "Release
+        # settings"): it signs the rpms and the Maven Central bundle, and its
+        # public key is attached for `rpm --import`. Without it both ship
+        # unsigned, unless PACKAGE_SIGNING says they must be signed.
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          REQUIRED: ${{ vars.PACKAGE_SIGNING }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GPG_PRIVATE_KEY" ]; then
+            if [ "$REQUIRED" = true ]; then
+              echo "::error::PACKAGE_SIGNING is true but the GPG_PRIVATE_KEY secret is empty"
+              exit 1
+            fi
+            echo "::warning::no GPG_PRIVATE_KEY: the rpms and the Maven Central bundle are unsigned"
+            exit 0
+          fi
+          GNUPGHOME="$RUNNER_TEMP/gnupg"
+          export GNUPGHOME
+          mkdir -m 700 "$GNUPGHOME"
+          printf '%s' "$GPG_PASSPHRASE" > "$GNUPGHOME/passphrase"
+          chmod 600 "$GNUPGHOME/passphrase"
+          printf 'batch\npinentry-mode loopback\npassphrase-file %s\n' "$GNUPGHOME/passphrase" > "$GNUPGHOME/gpg.conf"
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --quiet --import
+          # The signing subkey: an ssb whose capabilities include s.
+          fpr="$(gpg --list-secret-keys --with-colons | awk -F: '$1 == "ssb" { s = ($12 ~ /s/) } s && $1 == "fpr" { print $10; exit }')"
+          if [ -z "$fpr" ]; then
+            echo "::error::GPG_PRIVATE_KEY holds no signing subkey"
+            exit 1
+          fi
+          echo probe | gpg --local-user "$fpr!" --detach-sign --output /dev/null
+          gpg --armor --export "$fpr" > "dist/tunnelward-$VERSION-signing-key.asc"
+          { echo "GNUPGHOME=$GNUPGHOME"; echo "TW_GPG_KEY=$fpr!"; } >> "$GITHUB_ENV"
+          echo "signing with subkey $fpr"
       - name: deb and rpm packages
         # From the release's own static binaries; the manual page and
         # completions come from the x86_64 one, which this runner runs.
+        # rpm.py signs each rpm when the step above set TW_GPG_KEY.
         run: |
           set -euo pipefail
           SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
@@ -228,8 +265,8 @@ jobs:
           distribution: temurin
           java-version: "25"
       - name: SDK packages for NuGet and Maven Central
-        # Built and checked here; the maintainer signs the Maven bundle
-        # and publishes both (docs/PACKAGING.md).
+        # Built, checked and (with TW_GPG_KEY) signed here; the nuget and
+        # maven-central jobs publish them from the release.
         run: |
           set -euo pipefail
           bash scripts/sdk-packages.sh
@@ -461,3 +498,135 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
           EXCLUDES: ${{ steps.check.outputs.excludes }}
+
+  # The registries below publish from the release's own files, checked
+  # against its SHA256SUMS. Each runs only once its repository variable
+  # is true (DEVELOPMENT.md, "Release settings"), and each skips what the
+  # registry already has, so a rerun finishes what an earlier run started.
+  nuget:
+    name: Publish the .NET SDK to NuGet
+    needs: [validate, publish]
+    if: vars.NUGET_TRUSTED_PUBLISHING == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download the package
+        run: |
+          set -euo pipefail
+          gh release download "v$VERSION" -R "$GITHUB_REPOSITORY" -D dist \
+            -p "Tunnelward.$VERSION.nupkg" -p "Tunnelward.$VERSION.snupkg" -p SHA256SUMS
+          (cd dist && sha256sum --check --ignore-missing SHA256SUMS)
+      - name: NuGet login (trusted publishing)
+        id: login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      - name: Push the package and its symbols
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          dotnet nuget push "dist/Tunnelward.$VERSION.nupkg" --api-key "$NUGET_API_KEY" \
+            --source https://api.nuget.org/v3/index.json --skip-duplicate
+
+  maven-central:
+    name: Publish the Java SDKs to Maven Central
+    needs: [validate, publish]
+    if: vars.MAVEN_CENTRAL_PUBLISHING == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Upload the bundle through the Central Portal
+        # The Portal API (central.sonatype.org/publish/publish-portal-api):
+        # upload with publishingType=AUTOMATIC, then poll the deployment
+        # until PUBLISHED or FAILED.
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          repo="https://repo1.maven.org/maven2/io/github/sebastienrousseau"
+          missing=0
+          for id in tunnelward-receipt tunnelward-blind tunnelward-testcontainers; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "$repo/$id/$VERSION/$id-$VERSION.pom")"
+            [ "$code" = 200 ] || missing=$((missing + 1))
+          done
+          if [ "$missing" = 0 ]; then
+            echo "Maven Central already has $VERSION"
+            exit 0
+          fi
+          bundle="central-bundle-$VERSION.zip"
+          gh release download "v$VERSION" -R "$GITHUB_REPOSITORY" -D dist -p "$bundle" -p SHA256SUMS
+          (cd dist && sha256sum --check --ignore-missing SHA256SUMS)
+          if ! unzip -l "dist/$bundle" | grep -q '\.pom\.asc$'; then
+            echo "::error::$bundle is unsigned: Central refuses it (set GPG_PRIVATE_KEY)"
+            exit 1
+          fi
+          token="$(printf '%s:%s' "$CENTRAL_USERNAME" "$CENTRAL_PASSWORD" | base64 -w0)"
+          api=https://central.sonatype.com/api/v1/publisher
+          deployment="$(curl -fsS -X POST -H "Authorization: Bearer $token" \
+            --form "bundle=@dist/$bundle" "$api/upload?name=tunnelward-$VERSION&publishingType=AUTOMATIC")"
+          echo "deployment $deployment"
+          for _ in $(seq 1 80); do
+            status="$(curl -fsS -X POST -H "Authorization: Bearer $token" "$api/status?id=$deployment")"
+            state="$(jq -r .deploymentState <<< "$status")"
+            echo "state: $state"
+            case "$state" in
+              PUBLISHED) exit 0 ;;
+              FAILED) jq . <<< "$status"; exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "::error::deployment $deployment did not finish in 40 minutes; see central.sonatype.com"
+          exit 1
+
+  aur:
+    name: Push tunnelward-bin to the AUR
+    needs: [validate, publish]
+    if: vars.AUR_PUBLISHING == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Commit and push the PKGBUILD
+        env:
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          gh release download "v$VERSION" -R "$GITHUB_REPOSITORY" -D dist \
+            -p "tunnelward-$VERSION-aur.tar.gz" -p SHA256SUMS
+          (cd dist && sha256sum --check --ignore-missing SHA256SUMS)
+          tar -xzf "dist/tunnelward-$VERSION-aur.tar.gz" -C dist
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$AUR_SSH_KEY" > "$HOME/.ssh/aur"
+          chmod 600 "$HOME/.ssh/aur"
+          # aur.archlinux.org's ed25519 host key; its fingerprint,
+          # SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4, is the one the
+          # AUR's home page publishes.
+          echo 'aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN' \
+            > "$HOME/.ssh/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          git clone -q ssh://aur@aur.archlinux.org/tunnelward-bin.git aur
+          cp dist/aur/PKGBUILD dist/aur/.SRCINFO aur/
+          cd aur
+          git add PKGBUILD .SRCINFO
+          if git diff --cached --quiet; then
+            echo "the AUR already has tunnelward-bin $VERSION"
+            exit 0
+          fi
+          git -c user.name='Sebastien Rousseau' \
+            -c user.email='sebastienrousseau@users.noreply.github.com' \
+            commit -q -m "tunnelward-bin $VERSION"
+          git push -q origin HEAD:master
