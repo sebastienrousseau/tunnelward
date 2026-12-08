@@ -89,6 +89,20 @@ serviceMonitor:
   interval: 30s
   labels: {}
 
+# A Prometheus Operator PrometheusRule: the alerts in docs/runbooks/, each
+# linking its runbook. The objectives are the SLOs the alerts defend.
+prometheusRule:
+  enabled: false
+  labels: {}
+  runbookBase: https://github.com/sebastienrousseau/tunnelward/blob/main/docs/runbooks
+  # Share of requests per route answered without a 5xx, over 30 days.
+  availabilityObjective: 0.995
+  # Share of requests per route answered within latencyBucket seconds,
+  # which must be a bucket bound: 0.001 0.005 0.01 0.025 0.05 0.1 0.25
+  # 0.5 1 2.5 5 10.
+  latencyObjective: 0.99
+  latencyBucket: "1"
+
 podDisruptionBudget:
   enabled: false
   minAvailable: 1

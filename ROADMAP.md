@@ -18,7 +18,7 @@ to the version.
   tested OAuth guides for Entra ID, Okta and Keycloak.
 - **v0.0.30**: operations: the Kubernetes Gateway API, Splunk and
   Sentinel content, a multi-region reference architecture, version-skew
-  tests, SLOs and runbooks.
+  tests. (SLOs and runbooks shipped early, in v0.0.26.)
 - **v0.0.31**: developer experience: a five-minute quickstart, an
   examples repository, packages for common package managers.
 - **v0.0.32**: the console's accessibility audit, audit search and

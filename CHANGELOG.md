@@ -60,8 +60,26 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   link to private vulnerability reporting) and a pull request template.
 - `scripts/docs-check.sh`, in the gate and the release preflight: the
   files above exist, `CITATION.cff` names the workspace version, and
-  every relative link in a tracked Markdown file resolves (156 today).
+  every relative link in a tracked Markdown file resolves (173 today).
   It reads no network, so links to other sites are not checked.
+- Alerts and runbooks: the Helm chart's `prometheusRule.enabled=true`
+  renders a `PrometheusRule` with seven alerts (gateway down, no
+  connectors, error budget burn over two windows, slow requests,
+  requests waiting, a stuck drain, dropped spans). They defend a
+  per-route availability objective (99.5% without a 5xx) and latency
+  objective (99% within 1 s), both chart values. Each alert links its
+  page in `docs/runbooks/`. `docs-check.sh` fails on an alert without a
+  runbook or a runbook without an alert; `helm-check.sh` fails when an
+  alert names a metric the running gateway does not export.
+- `scripts/reproduce.sh [--remap] [<commit>]`: builds the release binary
+  twice, from two checkout paths with two empty `CARGO_HOME`s, and
+  compares the digests. Today's release recipe does not reproduce: the
+  binary embeds the builder's checkout, `CARGO_HOME` and toolchain paths
+  (303 of them, home directory included), and on macOS the linker's
+  `LC_UUID` follows the target directory's path. `--remap` adds
+  `--remap-path-prefix` for all three and one fixed target directory,
+  and with it the two digests match (aarch64-apple-darwin, rustc
+  1.100.0). The release workflow does not use it yet.
 
 ### Changed
 

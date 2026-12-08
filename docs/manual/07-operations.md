@@ -24,6 +24,11 @@ on loopback:
 is a dashboard for the metrics. `[telemetry]` exports OTLP spans
 ([`observe.rs`](../../crates/tw-cli/src/observe.rs)).
 
+The Helm chart's `prometheusRule.enabled=true` adds alerts on the same
+metrics. They defend two objectives per route, 99.5% of requests
+without a 5xx and 99% within 1 s by default, and each links its
+[runbook](../runbooks/README.md).
+
 `tunnelward crypto report --admin <addr>` lists each connector
 connection's TLS version, key exchange, cipher suite and key, for a
 cryptographic inventory.

@@ -1,0 +1,106 @@
+{{/*
+SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+SPDX-License-Identifier: GPL-3.0-only
+*/}}
+{{- /*
+Alerts on the gateway's /metrics, each naming its runbook in
+docs/runbooks/. scripts/docs-check.sh fails when an alert has no runbook
+or a runbook no alert; scripts/helm-check.sh fails when an expression
+names a metric the gateway does not export.
+*/}}
+{{- if .Values.prometheusRule.enabled }}
+{{- if not .Values.admin.enabled }}
+{{- fail "prometheusRule.enabled needs admin.enabled: /metrics is on the admin API" }}
+{{- end }}
+{{- $r := .Values.prometheusRule }}
+{{- $sel := printf "namespace=%q,service=\"%s-admin\"" .Release.Namespace (include "tunnelward.fullname" .) }}
+{{- $budget := printf "(1 - %v)" $r.availabilityObjective }}
+{{- $slow := printf "(1 - %v)" $r.latencyObjective }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "tunnelward.fullname" . }}
+  labels:
+    {{- include "tunnelward.labels" . | nindent 4 }}
+    {{- with $r.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: tunnelward
+      rules:
+        - alert: TunnelwardDown
+          expr: up{ {{- $sel -}} } == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: Prometheus cannot scrape the gateway's admin API.
+            runbook_url: {{ $r.runbookBase }}/down.md
+        - alert: TunnelwardNoConnectors
+          expr: sum(tunnelward_connectors{ {{- $sel -}} }) == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: No connector is registered, so every route answers 404 or 503.
+            runbook_url: {{ $r.runbookBase }}/no-connectors.md
+        # Multi-window burn rates on the share of 5xx answers per route:
+        # 14.4 spends 2% of a 30-day budget in an hour, 6 spends 5% in six.
+        {{- range $rate := list (dict "factor" "14.4" "long" "1h" "short" "5m" "severity" "critical") (dict "factor" "6" "long" "6h" "short" "30m" "severity" "warning") }}
+        - alert: TunnelwardErrorBudgetBurn
+          expr: |
+            (
+              sum by (route) (rate(tunnelward_requests_total{ {{- $sel -}} ,code="5xx"}[{{ $rate.long }}]))
+                / sum by (route) (rate(tunnelward_requests_total{ {{- $sel -}} }[{{ $rate.long }}]))
+            ) > {{ $rate.factor }} * {{ $budget }}
+            and
+            (
+              sum by (route) (rate(tunnelward_requests_total{ {{- $sel -}} ,code="5xx"}[{{ $rate.short }}]))
+                / sum by (route) (rate(tunnelward_requests_total{ {{- $sel -}} }[{{ $rate.short }}]))
+            ) > {{ $rate.factor }} * {{ $budget }}
+          labels:
+            severity: {{ $rate.severity }}
+          annotations:
+            summary: Route {{`{{ $labels.route }}`}} is spending its error budget {{ $rate.factor }} times too fast.
+            runbook_url: {{ $r.runbookBase }}/error-budget-burn.md
+        {{- end }}
+        - alert: TunnelwardSlowRequests
+          expr: |
+            1 - (
+              sum by (route) (rate(tunnelward_request_duration_seconds_bucket{ {{- $sel -}} ,le={{ $r.latencyBucket | quote }}}[30m]))
+                / sum by (route) (rate(tunnelward_request_duration_seconds_count{ {{- $sel -}} }[30m]))
+            ) > {{ $slow }}
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Fewer than {{ $r.latencyObjective }} of route {{`{{ $labels.route }}`}}'s requests finish within {{ $r.latencyBucket }} s.
+            runbook_url: {{ $r.runbookBase }}/slow-requests.md
+        - alert: TunnelwardRequestsWaiting
+          expr: sum(tunnelward_waiting{ {{- $sel -}} }) > 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Requests have waited for a free connector slot for 10 minutes.
+            runbook_url: {{ $r.runbookBase }}/requests-waiting.md
+        - alert: TunnelwardDrainStuck
+          expr: sum(tunnelward_draining{ {{- $sel -}} }) > 0
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: A connector connection has been draining for 30 minutes.
+            runbook_url: {{ $r.runbookBase }}/drain-stuck.md
+        - alert: TunnelwardSpansDropped
+          expr: |
+            sum(increase(tunnelward_spans_dropped_total{ {{- $sel -}} }[15m]))
+              + sum(increase(tunnelward_span_batches_failed_total{ {{- $sel -}} }[15m])) > 0
+          for: 15m
+          labels:
+            severity: info
+          annotations:
+            summary: Trace spans are being dropped or refused by the collector.
+            runbook_url: {{ $r.runbookBase }}/spans-dropped.md
+{{- end }}
