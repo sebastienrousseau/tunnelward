@@ -11,14 +11,12 @@
 #
 #   scripts/reproduce.sh [--remap] [<commit>]       (default HEAD)
 #
-# Each build uses the release recipe (`cargo build --release --locked
-# -p tunnelward`) and nothing else, so a match says the release itself
-# reproduces. With --remap, each build also maps its checkout and its
-# CARGO_HOME and the toolchain's sysroot to fixed names
-# (`--remap-path-prefix`), the recipe a release needs: without it the
-# binary carries the builder's paths, home directory included. It also
-# builds in one fixed target directory: Apple's linker derives the
-# binary's LC_UUID from its object files' paths.
+# Without --remap each build is plain `cargo build --release --locked
+# -p tunnelward`, which carries the builder's paths. With --remap each
+# build runs scripts/release-build.sh from the commit under test, the
+# recipe release.yml uses (paths mapped to fixed names), in one fixed
+# target directory: Apple's linker derives the binary's LC_UUID from its
+# object files' paths.
 # Needs the network, to fetch crates into each CARGO_HOME.
 # Takes two release builds' time; not part of the gate. KEEP=<dir>
 # keeps both binaries there, to compare.
@@ -39,23 +37,24 @@ trap 'rm -rf "$work"' EXIT
 build() {
   mkdir -p "$1" "$2"
   git archive "$commit" | tar -x -C "$1"
-  local flags="" target="$1/target"
+  local target="$1/target"
   if [[ -n $remap ]]; then
-    flags="--remap-path-prefix=$1=/build --remap-path-prefix=$2=/cargo --remap-path-prefix=$sysroot=/rustc"
+    # The release recipe itself, from the commit under test.
     target="$work/target"
+    CARGO_HOME="$2" CARGO_TARGET_DIR="$target" bash "$1/scripts/release-build.sh" >/dev/null
+  else
+    (
+      cd "$1"
+      env -u RUSTC_WRAPPER -u CARGO_BUILD_RUSTC_WRAPPER CARGO_INCREMENTAL=0 \
+        CARGO_HOME="$2" CARGO_TARGET_DIR="$target" \
+        cargo build -q --release --locked -p tunnelward
+    ) >&2
   fi
-  (
-    cd "$1"
-    env -u RUSTC_WRAPPER -u CARGO_BUILD_RUSTC_WRAPPER CARGO_INCREMENTAL=0 \
-      CARGO_HOME="$2" CARGO_TARGET_DIR="$target" RUSTFLAGS="$flags" \
-      cargo build -q --release --locked -p tunnelward
-  ) >&2
   mv "$target/release/tunnelward" "$1/tunnelward"
   rm -rf "$target"
   shasum -a 256 "$1/tunnelward" | cut -d' ' -f1
 }
 
-sysroot="$(rustc --print sysroot)"
 echo "reproduce: ${commit:0:12} on $(rustc -V)${remap:+, paths remapped}" >&2
 a="$(build "$work/a" "$work/a-cargo")"
 b="$(build "$work/second-builder/checkout" "$work/second-builder/cargo")"

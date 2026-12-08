@@ -19,6 +19,35 @@ vulnerability is fixed and released within **90 days** of the report, or
 sooner when a fix is straightforward; if the window cannot be met you will
 be told why and given a revised date.
 
+## Coordinated Disclosure
+
+- A report stays private until a fixed release is published, or for 90
+  days, whichever comes first; the reporter and the maintainer may agree
+  a different date in the advisory.
+- The fix ships with a GitHub security advisory and a CVE requested
+  through GitHub, and the reporter is credited unless they ask not to be.
+- Good-faith research that respects this policy and the privacy of
+  others' data is welcome: the maintainer will not pursue or support
+  legal action over it.
+- The same contacts are published as
+  [security.txt](https://tunnelward.com/.well-known/security.txt)
+  (RFC 9116).
+
+## Verifying a Release
+
+Release tags are signed with the SSH keys in
+[docs/security/allowed_signers](docs/security/allowed_signers), the
+maintainer's signing keys as registered on GitHub:
+
+```sh
+git -c gpg.ssh.allowedSignersFile=docs/security/allowed_signers verify-tag v0.0.N
+```
+
+`scripts/signers-check.sh` checks every release tag against that file,
+and the release preflight checks the new tag. Binaries are checked with
+`SHA256SUMS`, its Sigstore bundle and the SLSA provenance, as the
+[manual](docs/manual/02-first-tunnel.md) shows.
+
 ## Supported Versions
 
 Only the latest release is supported. A security fix ships as the next

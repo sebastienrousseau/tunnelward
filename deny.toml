@@ -8,7 +8,9 @@ all-features = true
 
 [advisories]
 # Every advisory fails the gate; an ignore needs a written reason and the
-# maintainer's sign-off, never a quiet entry here.
+# maintainer's sign-off, never a quiet entry here. The reason is a
+# not_affected statement in docs/security/vex/statements.json, which
+# scripts/vex-check.sh requires and the release's OpenVEX document carries.
 yanked = "deny"
 ignore = []
 

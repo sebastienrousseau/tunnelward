@@ -103,6 +103,18 @@ const STEPS: &[Step] = &[
         env: &[],
     },
     Step {
+        name: "vex",
+        program: "bash",
+        args: &["scripts/vex-check.sh"],
+        env: &[],
+    },
+    Step {
+        name: "signers",
+        program: "bash",
+        args: &["scripts/signers-check.sh"],
+        env: &[],
+    },
+    Step {
         name: "docs-files",
         program: "bash",
         args: &["scripts/docs-check.sh"],
