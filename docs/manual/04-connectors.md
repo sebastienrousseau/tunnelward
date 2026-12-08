@@ -23,16 +23,74 @@ and `[target]`'s in [`backend.rs`](../../crates/tw-cli/src/backend.rs):
   `stdio = ["command", "arg"]` to run a stdio MCP server, one process
   per MCP session (`max_sessions`, `idle_secs`, `env`).
 
-## Identity: three ways to get an SVID
+## Identity: four ways to get an SVID
+
+Every key below is documented at the top of
+[`connector.rs`](../../crates/tw-cli/src/connector.rs). Whichever way,
+the SVID must be for the configured `spiffe_id`, proven by its
+certificate, and the gateway's `[tls] client_ca` must hold the roots
+that issued it.
 
 1. **SPIRE.** `[identity] workload_api = "unix:///run/spire/sockets/agent.sock"`:
    the connector reads its SVIDs from the Workload API and rotates as
-   SPIRE sends new ones. The gateway's `[tls] client_ca` must hold your
-   trust domain's roots.
-2. **Files.** `cert` and `key`, PEM, read again when they change. For
-   certificates issued by cert-manager or your own CA; the certificate
-   must have exactly one URI SAN, the SPIFFE ID.
-3. **The gateway's enrolment CA**, for connectors with neither. Once, on
+   SPIRE sends new ones. At start it waits up to 10 s for its first
+   SVID, since an agent refuses a workload until it has synced the
+   workload's registration entry. The gateway's `[tls] client_ca` takes
+   your trust domain's bundle (`spire-server bundle show`). Tested
+   against SPIRE 1.16 in CI (`scripts/identity-e2e.sh spire`).
+2. **Vault or OpenBao.** `[identity.vault]`: the connector makes its key
+   and sends a signing request to the PKI engine's `sign/<role>`, so the
+   key never leaves it, and renews two thirds into each certificate's
+   life. The token comes from `token_file` (a Vault Agent sink, which
+   keeps it renewed) or `VAULT_TOKEN`. The role must take the SPIFFE ID
+   from the request, not from the signing request, and allow only your
+   trust domain:
+
+   ```bash
+   vault write pki/roles/connector \
+     allowed_uri_sans='spiffe://example.org/*' use_csr_sans=false \
+     use_csr_common_name=false require_cn=false allow_any_name=false \
+     key_type=ec key_bits=256 max_ttl=1h
+   ```
+
+   The gateway's `[tls] client_ca` takes the engine's CA
+   (`vault read -field=certificate pki/cert/ca`). Tested against Vault
+   2.2 and OpenBao 2.7 in CI (`scripts/identity-e2e.sh vault`,
+   `openbao`).
+3. **Files.** `cert` and `key`, PEM, read again when they change
+   (`reload_secs`). For certificates from your own CA or from
+   cert-manager; the certificate must have exactly one URI SAN, the
+   SPIFFE ID. With cert-manager, a `Certificate` whose Secret the
+   connector's pod mounts:
+
+   ```yaml
+   apiVersion: cert-manager.io/v1
+   kind: Certificate
+   metadata:
+     name: payments-connector
+   spec:
+     secretName: payments-connector-svid
+     duration: 24h
+     renewBefore: 8h
+     uris:
+       - spiffe://example.org/ns/prod/sa/payments
+     privateKey:
+       algorithm: ECDSA
+       size: 256
+       rotationPolicy: Always
+     usages: [digital signature, client auth]
+     issuerRef:
+       name: spiffe-ca
+       kind: ClusterIssuer
+   ```
+
+   with `cert = "/svid/tls.crt"` and `key = "/svid/tls.key"`. When
+   cert-manager renews the Secret, the kubelet swaps the mounted files
+   in one step, and the connector loads the new pair at its next look
+   (a test reproduces that swap). The gateway's `[tls] client_ca` takes
+   the issuer's CA (`ca.crt` in the Secret). The manifest itself is not
+   tested against a live cert-manager.
+4. **The gateway's enrolment CA**, for connectors with none of these. Once, on
    the gateway:
 
    ```bash

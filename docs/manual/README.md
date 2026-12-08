@@ -16,6 +16,7 @@ there instead of copying it, so the two can never disagree.
 7. [Operations](07-operations.md): drain, dark mode, reloads, metrics,
    upgrades.
 8. [Troubleshooting](08-troubleshooting.md).
+9. [Agents' tokens from Keycloak, Entra ID and Okta](09-identity-providers.md).
 
 Elsewhere:
 

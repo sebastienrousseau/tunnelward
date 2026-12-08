@@ -46,7 +46,15 @@ git -c gpg.ssh.allowedSignersFile=docs/security/allowed_signers verify-tag v0.0.
 `scripts/signers-check.sh` checks every release tag against that file,
 and the release preflight checks the new tag. Binaries are checked with
 `SHA256SUMS`, its Sigstore bundle and the SLSA provenance, as the
-[manual](docs/manual/02-first-tunnel.md) shows.
+[manual](docs/manual/02-first-tunnel.md) shows. From 0.0.29 the
+binaries are built and attested in the reusable workflow
+`.github/workflows/build.yml` (SLSA Build Level 3), so their provenance
+can be required to come from it:
+
+```sh
+gh attestation verify tunnelward-<version>-<target>.tar.gz --owner sebastienrousseau \
+  --signer-workflow sebastienrousseau/tunnelward/.github/workflows/build.yml
+```
 
 ## Supported Versions
 

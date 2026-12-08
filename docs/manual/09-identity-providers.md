@@ -1,0 +1,110 @@
+<!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
+# 9. Agents' tokens from Keycloak, Entra ID and Okta
+
+The gateway accepts an agent's request when its bearer token is signed
+by a listed issuer, is in date, names the gateway's `resource` as its
+audience and grants the required `scopes` (chapter 5; every key is at
+the top of [`agents.rs`](../../crates/tw-cli/src/agents.rs)). Each
+provider below needs the same three things from its side: the issuer
+string exactly as its tokens carry it, its key set URL, and an access
+token whose `aud` is the gateway's `resource`.
+
+How the gateway reads the claims each provider uses:
+
+| | Keycloak | Entra ID | Okta |
+| :--- | :--- | :--- | :--- |
+| Scopes | `scope` | `scp`, space-separated | `scp`, an array |
+| Agent (client) | `azp` | `appid` (v1 tokens) | `cid` |
+| Signature | RS256 | RS256 | RS256 |
+
+`scope` is read first when a token has it; `scp` only when it does not.
+The client claim is what tool policy matches as `agent`.
+
+**Tested:** the claim handling, with tokens shaped as each provider
+documents them (`auth::jwt` tests). **Not tested:** these walkthroughs
+against a live Keycloak, Entra ID tenant or Okta org; check each step
+against your provider's current documentation.
+
+## Keycloak
+
+In the realm that issues agents' tokens:
+
+1. Create a client scope `mcp` and, in it, an **Audience** mapper with
+   **Included Custom Audience** set to the gateway's `resource`, added
+   to the access token. Without it, Keycloak's access tokens name
+   `account` as their audience and the gateway refuses them.
+2. Give each agent's client the `mcp` scope (default or optional; an
+   optional scope must be requested).
+
+```toml
+[agents]
+resource = "https://mcp.example.org"
+scopes = ["mcp"]
+
+[[agents.issuers]]
+issuer = "https://keycloak.example.org/realms/agents"
+jwks_uri = "https://keycloak.example.org/realms/agents/protocol/openid-connect/certs"
+```
+
+## Entra ID
+
+The gateway requires `aud` to equal its `resource`, a URL. Entra ID's
+v2.0 access tokens name the API's application (client) ID, a GUID, as
+their audience; its v1.0 tokens name the Application ID URI the client
+asked for. So the API registration issues v1.0 tokens, and its
+Application ID URI is the gateway's `resource`:
+
+1. Register an application for the gateway. Under **Expose an API**, set
+   the Application ID URI to the gateway's `resource` (an `https://` URI
+   on a domain verified in the tenant) and add a scope, `mcp`.
+2. In its manifest, leave `requestedAccessTokenVersion` (formerly
+   `accessTokenAcceptedVersion`) at `null` or `1`.
+3. Give each agent's application permission to that scope, and have it
+   ask for `<resource>/mcp`.
+
+```toml
+[agents]
+resource = "https://mcp.example.org"
+scopes = ["mcp"]
+
+[[agents.issuers]]
+issuer = "https://sts.windows.net/<tenant-id>/"
+jwks_uri = "https://login.microsoftonline.com/<tenant-id>/discovery/keys"
+```
+
+A v1.0 token's `scp` holds the scope's own name (`mcp`). Tokens for
+an application, rather than a user, carry `roles` instead of `scp`;
+the gateway does not read `roles` as scopes, so leave `scopes` empty
+for those and decide what they may call in tool policy, by `agent`.
+
+## Okta
+
+Use a custom authorization server: tokens from the org authorization
+server are meant for Okta's own APIs and cannot be checked by a third
+party.
+
+1. Create an authorization server whose **Audience** is the gateway's
+   `resource`, and add a scope `mcp` to it.
+2. Add an access policy and a rule that grant `mcp` to each agent's
+   client.
+
+```toml
+[agents]
+resource = "https://mcp.example.org"
+scopes = ["mcp"]
+
+[[agents.issuers]]
+issuer = "https://example.okta.com/oauth2/<authorization-server-id>"
+jwks_uri = "https://example.okta.com/oauth2/<authorization-server-id>/v1/keys"
+```
+
+## When a token is refused
+
+The gateway answers 401 with `WWW-Authenticate` naming the reason, and
+the audit log records it ([errors.md](../errors.md)). The usual causes:
+an `issuer` that differs from the token's `iss` by a trailing slash,
+an audience that is not exactly the `resource`, and a scope requested
+under another name. Decode a token's claims, without checking it, to
+compare: `cut -d. -f2 <<<"$TOKEN" | tr '_-' '/+' | base64 -d`.
