@@ -17,6 +17,8 @@ on loopback:
 | `POST /drain?connector=<hex>` (or `route=`, `peer=`) | drains the matching connections; `&deadline_ms=` cuts what is still running after it |
 | `POST /dark?peer=<ip>&on=true` (or `connector=`, `route=`) | the matching connections stay connected but get no new requests |
 | `GET /dark` | what is dark |
+| `POST /policy/reload` | checks the file again and swaps in what reloads (below) at once, rather than at the next `reload_secs`; 200, or 409 with every problem and the running configuration kept |
+| `POST /keys/rotate` | signs the audit log and receipts with the key `[audit] key` now names; 200 with its id, or 409 (no `[audit]`, a file that fails its checks, or the key already in use) |
 
 [`deploy/grafana/tunnelward.json`](../../deploy/grafana/tunnelward.json)
 is a dashboard for the metrics. `[telemetry]` exports OTLP spans
@@ -50,6 +52,11 @@ one. The Helm chart gives each pod 45 s before SIGKILL.
   changes; it drains connections it revokes.
 - A connector's SVID files (`[identity] cert`, `key`), and SPIRE's
   rotations; each new connection presents the current one.
+- The audit signing key, on `POST /keys/rotate` only
+  ([chapter 6](06-audit.md#rotating-the-signing-key)).
+
+Both admin actions are recorded in the audit log, as `reload` and
+`rotate-keys`, with what was done or why not.
 
 Everything else is read at start.
 

@@ -31,6 +31,20 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   key, a cut signature, a forged ML-DSA half, a forged Ed25519 half, a
   lying key id, version 2, a payload that is not JSON and two kinds of
   garbage. `scripts/sdk-interop.sh` runs it.
+- Admin API `POST /policy/reload`: checks the gateway's file again and
+  swaps in its certificates, policy and attestation rules at once,
+  rather than at the next `reload_secs`; 409 with the problems and the
+  running configuration kept when the file fails its checks.
+- Admin API `POST /keys/rotate`: the running gateway signs its audit
+  log and receipts with the key `[audit] key` now names. Lines already
+  queued are checkpointed with the old key first, so each key signs an
+  unbroken run and `audit verify` takes both public keys; refused when
+  the file still names the key in use. Embedders receive both actions
+  on `AdminConfig::actions` and answer them.
+- `[[providers.routes]]`: a route's own `on_invalid` for failing Web Bot
+  Auth signatures, so one route can refuse (`TW-I010`) while the
+  gateway downgrades, or the other way round. Without it, nothing
+  changes.
 - `tunnelward man` prints the manual page (roff) and `tunnelward
   completions bash|zsh|fish|powershell` a completion script, both
   generated from the help text, so a command added there appears in

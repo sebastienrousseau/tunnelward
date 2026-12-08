@@ -9,7 +9,7 @@ use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TrySendError};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -80,7 +80,27 @@ impl Settings {
 
 enum Message {
     Entry(Box<Entry>, u64, Option<Raw>),
+    /// Sign what is written with the old key, then use this one; answer
+    /// when done.
+    Rotate(Signer, SyncSender<()>),
     Stop,
+}
+
+/// A signing key with its id.
+#[derive(Clone)]
+struct Signer {
+    key: Arc<SigningKey>,
+    id: String,
+}
+
+impl Signer {
+    fn new(key: SigningKey) -> Self {
+        let id = chain::key_id(&key.public_key());
+        Self {
+            key: Arc::new(key),
+            id,
+        }
+    }
 }
 
 /// An open audit log.
@@ -88,8 +108,7 @@ pub struct Sink {
     tx: SyncSender<Message>,
     dropped: Arc<AtomicU64>,
     pseudonyms: Pseudonyms,
-    key: Arc<SigningKey>,
-    key_id: String,
+    signer: RwLock<Signer>,
     raw: bool,
     receipts: bool,
     writer: Mutex<Option<JoinHandle<()>>>,
@@ -98,7 +117,7 @@ pub struct Sink {
 impl core::fmt::Debug for Sink {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("Sink")
-            .field("key_id", &self.key_id)
+            .field("key_id", &self.signer().id)
             .finish_non_exhaustive()
     }
 }
@@ -117,8 +136,7 @@ impl Sink {
         let shown = settings.path.display().to_string();
         let (next, prev) = tail(&settings.path).map_err(|e| format!("{shown}: {e}"))?;
         let file = append(&settings.path).map_err(|e| format!("{shown}: {e}"))?;
-        let key = Arc::new(settings.key);
-        let key_id = chain::key_id(&key.public_key());
+        let signer = Signer::new(settings.key);
         let (tx, rx) = std::sync::mpsc::sync_channel(settings.queue.max(1));
         let dropped = Arc::new(AtomicU64::new(0));
         let writer = Writer {
@@ -127,8 +145,7 @@ impl Sink {
             raw_days: settings.raw_days,
             next,
             prev,
-            key: key.clone(),
-            key_id: key_id.clone(),
+            signer: signer.clone(),
             unsigned: 0,
             every: settings.checkpoint_every.max(1),
             interval: settings.checkpoint_interval,
@@ -145,8 +162,7 @@ impl Sink {
             tx,
             dropped,
             pseudonyms: Pseudonyms::new(&settings.pseudonym_key),
-            key,
-            key_id,
+            signer: RwLock::new(signer),
             raw: settings.raw_days > 0,
             receipts: settings.receipts,
             writer: Mutex::new(Some(handle)),
@@ -184,13 +200,42 @@ impl Sink {
         if !self.receipts {
             return None;
         }
-        receipt::issue(&self.key, &self.key_id, body).ok()
+        let signer = self.signer();
+        receipt::issue(&signer.key, &signer.id, body).ok()
     }
 
-    /// The public key that verifies checkpoints and receipts.
+    /// The public key that verifies checkpoints and receipts from now on.
     #[must_use]
     pub fn public_key(&self) -> Vec<u8> {
-        self.key.public_key()
+        self.signer().key.public_key()
+    }
+
+    fn signer(&self) -> Signer {
+        self.signer
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Signs with `key` from now on and returns its id. The lines queued
+    /// before are checkpointed with the old key first, so each key signs
+    /// an unbroken run and `audit verify` takes both public keys. Waits
+    /// for the writer, so it blocks while the queue is full.
+    ///
+    /// # Errors
+    ///
+    /// The log is closed.
+    pub fn rotate(&self, key: SigningKey) -> Result<String, String> {
+        let signer = Signer::new(key);
+        let (done, wait) = std::sync::mpsc::sync_channel(1);
+        let closed = || "the audit log is closed".to_owned();
+        self.tx
+            .send(Message::Rotate(signer.clone(), done))
+            .map_err(|_| closed())?;
+        wait.recv().map_err(|_| closed())?;
+        let id = signer.id.clone();
+        *self.signer.write().unwrap_or_else(PoisonError::into_inner) = signer;
+        Ok(id)
     }
 
     /// Writes a last checkpoint and stops the writer. Entries recorded
@@ -298,8 +343,7 @@ struct Writer {
     raw_days: u32,
     next: u64,
     prev: String,
-    key: Arc<SigningKey>,
-    key_id: String,
+    signer: Signer,
     unsigned: u64,
     every: u64,
     interval: Duration,
@@ -342,6 +386,7 @@ impl Writer {
             match m {
                 Message::Stop => return true,
                 Message::Entry(entry, time, raw) => self.entry(&entry, time, raw.as_ref()),
+                Message::Rotate(signer, done) => self.rotate(signer, &done),
             }
             if self.unsigned >= self.every {
                 self.checkpoint();
@@ -371,10 +416,20 @@ impl Writer {
         }
     }
 
+    /// Checkpoints what the old key has not signed, then takes `signer`.
+    fn rotate(&mut self, signer: Signer, done: &SyncSender<()>) {
+        self.gap();
+        if self.unsigned > 0 {
+            self.checkpoint();
+        }
+        self.signer = signer;
+        let _answered = done.send(());
+    }
+
     fn checkpoint(&mut self) {
         let time = crate::now_ms();
-        if let Ok(sig) = chain::sign(&self.key, self.next, &self.prev, time) {
-            let key_id = self.key_id.clone();
+        if let Ok(sig) = chain::sign(&self.signer.key, self.next, &self.prev, time) {
+            let key_id = self.signer.id.clone();
             let mark = Mark::Checkpoint {
                 key: &key_id,
                 sig: crate::b64::encode(&sig),

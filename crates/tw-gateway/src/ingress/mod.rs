@@ -361,7 +361,7 @@ impl Ingress {
         let bound = self.authorise(request, info).await?;
         let config = &self.gateway.inner.config;
         if let Some(bot_auth) = &config.ingress.bot_auth {
-            crate::botauth::identify(bot_auth, config.state.as_ref(), request, info).await?;
+            crate::botauth::identify(&self.gateway, bot_auth, request, info).await?;
         }
         info.evidence = crate::policy::evidence(info, bound);
         crate::mismatch::from_user_agent(info);
