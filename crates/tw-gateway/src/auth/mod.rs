@@ -89,7 +89,8 @@ impl AgentAuth {
 pub struct Caller {
     /// `sub`.
     pub subject: Option<String>,
-    /// `client_id` (RFC 9068), else `azp`.
+    /// `client_id` (RFC 9068), else `azp`, `cid` (Okta) or `appid`
+    /// (Entra ID v1).
     pub client_id: Option<String>,
     /// The claims beyond the registered ones checked here, such as
     /// `groups`.
@@ -118,8 +119,8 @@ impl AgentAuth {
     pub(crate) fn token(&self, raw: &str, now: SystemTime) -> Result<Caller, String> {
         let claims = self.verified(raw, now)?;
         Ok(Caller {
+            client_id: claims.client(),
             subject: claims.sub,
-            client_id: claims.client_id.or(claims.azp),
             claims: claims.other,
         })
     }
@@ -153,7 +154,7 @@ fn reason(denial: Denial) -> String {
 pub(crate) struct Principal {
     /// `sub`.
     pub(crate) subject: Option<String>,
-    /// `client_id` (RFC 9068), else `azp`.
+    /// As [`Caller::client_id`].
     pub(crate) client_id: Option<String>,
     /// Keys to record once in the shared store: the `DPoP` proof's `jti`,
     /// the token's own on single-use paths. A key already there is a
@@ -274,7 +275,7 @@ pub(crate) fn check(
     let once = bind::check(auth, (scheme, raw), claims, request, secs)?;
     Ok(Principal {
         subject: claims.sub.clone(),
-        client_id: claims.client_id.clone().or_else(|| claims.azp.clone()),
+        client_id: claims.client(),
         once,
         bound: bind::is_bound(claims),
     })
