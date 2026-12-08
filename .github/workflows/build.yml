@@ -1,0 +1,100 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# SLSA Build Level 3: the release binaries are built, packaged and
+# attested here, in a reusable workflow that release.yml calls. Each
+# job builds one target on a fresh runner and signs the SLSA provenance
+# for its archive in the same job, so nothing outside the job can
+# change an archive before it is attested, and the signing certificate
+# names this workflow, not the caller. Verify an archive with:
+#
+#   gh attestation verify <archive> --owner sebastienrousseau \
+#     --signer-workflow sebastienrousseau/tunnelward/.github/workflows/build.yml
+name: Build release binaries
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "The tag to build, e.g. v0.0.29"
+        required: true
+        type: string
+      version:
+        description: "Its version, e.g. 0.0.29"
+        required: true
+        type: string
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: always
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
+          - { target: x86_64-apple-darwin, os: macos-latest }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-pc-windows-msvc, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
+        with:
+          # Pinned: a release reproduces only with the same compiler.
+          toolchain: 1.100.0
+          targets: ${{ matrix.target }}
+      - if: contains(matrix.target, 'musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build (paths remapped, scripts/release-build.sh)
+        shell: bash
+        run: bash scripts/release-build.sh ${{ matrix.target }}
+      - name: Package
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          name="tunnelward-$VERSION-$TARGET"
+          mkdir -p "dist/$name"
+          exe=tunnelward
+          [[ "$TARGET" == *windows* ]] && exe=tunnelward.exe
+          cp -R "target/$TARGET/release/$exe" README.md CHANGELOG.md LICENSE* "dist/$name/"
+          cd dist
+          if [[ "$TARGET" == *windows* ]]; then
+            7z a -tzip "$name.zip" "$name" > /dev/null
+          else
+            tar czf "$name.tar.gz" "$name"
+          fi
+          rm -rf "$name"
+      - id: provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: Keep the provenance bundle
+        shell: bash
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+          TARGET: ${{ matrix.target }}
+        run: mkdir -p provenance && jq -c . "$BUNDLE" > "provenance/$TARGET.intoto.jsonl"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: provenance-${{ matrix.target }}
+          path: provenance/*
+          if-no-files-found: error
