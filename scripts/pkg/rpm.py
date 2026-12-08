@@ -20,6 +20,7 @@ import os
 import struct
 import sys
 
+sys.dont_write_bytecode = True  # no __pycache__ beside meta.py in the tree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from meta import DESCRIPTION, HOMEPAGE, LICENSE, SUMMARY, epoch, staged  # noqa: E402
 
