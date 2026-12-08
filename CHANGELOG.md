@@ -11,6 +11,18 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 
 ### Added
 
+- The Helm chart renders Kubernetes Gateway API routes
+  (`gatewayAPI.connectors`, `gatewayAPI.agents`): a passthrough
+  TLSRoute for connectors, so mutual TLS still ends at the gateway, and
+  an HTTPRoute for agents (or a passthrough TLSRoute with
+  `tls.ingressSecret`). Off by default.
+- `scripts/k8s-e2e.sh` runs the chart on k3s 1.37 (pinned by digest,
+  approved for tests only) behind Traefik's Gateway API, with
+  cert-manager 1.21 issuing the gateway's certificate and the
+  connector's SVID from manual chapter 4's Certificate as written. The
+  connector registers through the TLSRoute, an agent's request comes
+  back through the HTTPRoute, and a new SVID from cert-manager is
+  loaded without a restart.
 - Manual chapter 9's Keycloak walkthrough is tested against Keycloak
   26.8.2 (`scripts/identity-e2e.sh keycloak`, image pinned by digest,
   for tests only): a realm set up as the chapter says issues

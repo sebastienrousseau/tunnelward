@@ -11,9 +11,9 @@ to the version.
 
 (Identity integrations, the Keycloak, Entra ID and Okta guides and SLSA
 Build Level 3 shipped in v0.0.29; OpenVEX, the signing keys and the
-reproducible release build in v0.0.28. Testing the guides against live
-Keycloak, Entra ID and Okta, and cert-manager in the Helm job, waits
-for those to be approved as test dependencies.)
+reproducible release build in v0.0.28. v0.0.30 tests the Keycloak guide
+and cert-manager live; Entra ID and Okta need a tenant, so
+`scripts/oidc-live.sh` checks your own.)
 
 - **v0.0.30**: operations: the Kubernetes Gateway API, Splunk and
   Sentinel content, a multi-region reference architecture, version-skew

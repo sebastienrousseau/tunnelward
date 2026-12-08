@@ -65,6 +65,30 @@ helm install tunnelward oci://ghcr.io/sebastienrousseau/charts/tunnelward \
   --set tls.connectorsSecret=gateway-tls --set admin.tokenSecret.name=gateway-admin
 ```
 
+Behind the Kubernetes Gateway API, `gatewayAPI` renders the routes to
+the gateway's two listeners, attached to a Gateway you run:
+
+```yaml
+gatewayAPI:
+  connectors:            # a TLSRoute, passthrough
+    enabled: true
+    parentRefs: [{name: edge, namespace: infra, sectionName: connectors}]
+    hostnames: [gateway.example.org]   # connectors' [gateway] server_name
+  agents:                # an HTTPRoute, or a passthrough TLSRoute when
+    enabled: true        # tls.ingressSecret is set
+    parentRefs: [{name: edge, namespace: infra, sectionName: agents}]
+    hostnames: [mcp.example.org]
+```
+
+The connectors' listener must be `protocol: TLS` with `tls.mode:
+Passthrough`: mutual TLS ends at the gateway, which reads each
+connector's SVID. Through a Gateway, the gateway sees the Gateway's
+address as each client's; set `[ingress] trusted_proxies` to it (or
+`proxy_protocol`, if your Gateway sends it) to keep agents' addresses.
+Tested in CI on k3s with Traefik 3.7 and Gateway API 1.7
+(`scripts/k8s-e2e.sh`); Traefik needs its Gateway API provider on, and
+in 3.7 not its experimental channel.
+
 The pod gets 45 s between SIGTERM and SIGKILL, more than the default
 30 s drain. `tunnelward operator` (alpha) renders the gateway file from
 `TunnelwardGateway` resources instead
