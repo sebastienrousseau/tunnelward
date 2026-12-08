@@ -80,8 +80,25 @@ fn from_files(
     Ok(id)
 }
 
-fn stamps(files: [&PathBuf; 2]) -> [Option<SystemTime>; 2] {
-    files.map(|f| std::fs::metadata(f).and_then(|m| m.modified()).ok())
+/// What a file is and when it last changed: its modification time and,
+/// on Unix, its device and inode, so a file replaced within one tick of
+/// the filesystem's clock (a Kubernetes Secret's atomic update, a
+/// rename) is still seen as changed.
+type Stamp = Option<(SystemTime, u64, u64)>;
+
+fn stamps(files: [&PathBuf; 2]) -> [Stamp; 2] {
+    files.map(|f| std::fs::metadata(f).ok().and_then(|m| stamp(&m)))
+}
+
+fn stamp(meta: &std::fs::Metadata) -> Stamp {
+    #[cfg(unix)]
+    let (dev, ino) = {
+        use std::os::unix::fs::MetadataExt;
+        (meta.dev(), meta.ino())
+    };
+    #[cfg(not(unix))]
+    let (dev, ino) = (0, 0);
+    meta.modified().ok().map(|at| (at, dev, ino))
 }
 
 /// Reloads the files when either changes; a bad pair keeps the current.
@@ -307,8 +324,21 @@ mod tests {
         Ok(std::fs::remove_dir_all(dir)?)
     }
 
+    /// Gives the pair in `to` the timestamps of the pair in `from`, as when
+    /// both are written within one tick of a coarse filesystem clock (ext4).
+    #[cfg(unix)]
+    fn same_times(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+        for file in ["svid.crt", "svid.key"] {
+            let at = std::fs::metadata(from.join(file))?.modified()?;
+            let target = std::fs::File::options().write(true).open(to.join(file))?;
+            target.set_modified(at)?;
+        }
+        Ok(())
+    }
+
     /// A Secret as the kubelet mounts it in `dir`: `..v1` live through
-    /// `..data`, `..v2` (the next pair) written beside it.
+    /// `..data`, `..v2` (the next pair) written beside it with the same
+    /// timestamps ([`same_times`]).
     #[cfg(unix)]
     fn mounted_secret(dir: &std::path::Path) -> std::io::Result<()> {
         use std::os::unix::fs::symlink;
@@ -317,6 +347,7 @@ mod tests {
             std::fs::create_dir_all(dir.join(version))?;
             write_pair(&dir.join(version), pair)?;
         }
+        same_times(&dir.join("..v1"), &dir.join("..v2"))?;
         symlink("..v1", dir.join("..data"))?;
         for file in ["svid.crt", "svid.key"] {
             symlink(format!("..data/{file}"), dir.join(file))?;

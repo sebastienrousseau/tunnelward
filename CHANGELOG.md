@@ -46,6 +46,11 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   synced the workload's registration entry. It now tries again within
   its 10 s, backing off from 250 ms to 2 s, and reports the last error
   if no SVID comes.
+- A connector reading its SVID from files missed a replacement written
+  within one tick of the filesystem's clock (ext4's is coarse), since
+  it compared modification times only; a Kubernetes Secret's atomic
+  update can do that. It now compares each file's device and inode
+  too, on Unix.
 
 ## [0.0.28]
 
