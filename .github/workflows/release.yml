@@ -197,6 +197,43 @@ jobs:
         run: bash tooling/scripts/render-formula.sh "$VERSION" dist > dist/tunnelward.rb
       - name: OpenVEX
         run: bash scripts/openvex.sh "$VERSION" > "dist/tunnelward-$VERSION.openvex.json"
+      - name: deb and rpm packages
+        # From the release's own static binaries; the manual page and
+        # completions come from the x86_64 one, which this runner runs.
+        run: |
+          set -euo pipefail
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          export SOURCE_DATE_EPOCH
+          unpacked="$(mktemp -d)"
+          for arch in x86_64 aarch64; do
+            tar -xzf "dist/tunnelward-$VERSION-$arch-unknown-linux-musl.tar.gz" -C "$unpacked"
+          done
+          gen="$unpacked/tunnelward-$VERSION-x86_64-unknown-linux-musl/tunnelward"
+          for pair in x86_64:amd64 aarch64:arm64; do
+            arch="${pair%%:*}" deb="${pair##*:}"
+            stage="$(mktemp -d)"
+            make -s install DESTDIR="$stage" PREFIX=/usr GEN="$gen" \
+              BIN="$unpacked/tunnelward-$VERSION-$arch-unknown-linux-musl/tunnelward"
+            python3 -I scripts/pkg/deb.py "$stage" "$VERSION" "$deb" "dist/tunnelward_${VERSION}_${deb}.deb"
+            python3 -I scripts/pkg/rpm.py "$stage" "$VERSION" "$arch" "dist/tunnelward-${VERSION}-1.${arch}.rpm"
+          done
+      - name: AUR package and winget manifests
+        run: |
+          set -euo pipefail
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" bash scripts/render-packages.sh "$VERSION" dist rendered
+          tar -czf "dist/tunnelward-$VERSION-aur.tar.gz" -C rendered aur
+          (cd rendered/winget && zip -qX "../../dist/tunnelward-$VERSION-winget.zip" ./*.yaml)
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: SDK packages for NuGet and Maven Central
+        # Built and checked here; the maintainer signs the Maven bundle
+        # and publishes both (docs/PACKAGING.md).
+        run: |
+          set -euo pipefail
+          bash scripts/sdk-packages.sh
+          cp target/sdk-packages/*.nupkg target/sdk-packages/*.snupkg target/sdk-packages/central-bundle-*.zip dist/
       - name: Checksums
         run: cd dist && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .
       - id: provenance
@@ -208,6 +245,13 @@ jobs:
             dist/tunnelward-${{ env.VERSION }}.cdx.json
             dist/tunnelward-${{ env.VERSION }}.openvex.json
             dist/tunnelward.rb
+            dist/*.deb
+            dist/*.rpm
+            dist/tunnelward-${{ env.VERSION }}-aur.tar.gz
+            dist/tunnelward-${{ env.VERSION }}-winget.zip
+            dist/*.nupkg
+            dist/*.snupkg
+            dist/central-bundle-*.zip
             dist/SHA256SUMS
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
