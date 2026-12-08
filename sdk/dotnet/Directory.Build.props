@@ -1,0 +1,8 @@
+<!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau -->
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<!-- Build output goes to the repository's target/, not beside the sources. -->
+<Project>
+  <PropertyGroup>
+    <ArtifactsPath>$(MSBuildThisFileDirectory)../../target/dotnet</ArtifactsPath>
+  </PropertyGroup>
+</Project>

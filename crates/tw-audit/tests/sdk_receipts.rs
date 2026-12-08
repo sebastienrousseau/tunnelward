@@ -5,8 +5,8 @@
 //! 0008): each SDK must accept a receipt the gateway signed and refuse
 //! one changed byte, another key, a lying key id, an unknown version and
 //! garbage, with the same verdict as [`receipt::verify`]. They need their
-//! runtimes (Node 24.7 or later, JDK 25 or later), so they are ignored by
-//! default; `scripts/sdk-interop.sh` runs them.
+//! runtimes (Node 24.7 or later, JDK 25 or later, .NET 10 with ML-DSA),
+//! so they are ignored by default; `scripts/sdk-interop.sh` runs them.
 //!
 //! Each verifier runs as `<program> <public key, base64url>`, reads one
 //! receipt per line and prints `ok <payload JSON>` or `error <kind>`,
@@ -202,4 +202,15 @@ fn the_java_verifier() -> Res<()> {
     let mut java = Command::new(std::env::var("JAVA").unwrap_or_else(|_| "java".into()));
     java.arg(dir.join("Interop.java"));
     check(java)
+}
+
+#[test]
+#[ignore = "needs .NET 10 with ML-DSA (Windows, or Linux with OpenSSL 3.5): scripts/sdk-interop.sh"]
+fn the_dotnet_verifier() -> Res<()> {
+    let mut dotnet = Command::new(std::env::var("DOTNET").unwrap_or_else(|_| "dotnet".into()));
+    dotnet
+        .args(["run", "-c", "Release", "--project"])
+        .arg(repo().join("sdk/dotnet/Interop"))
+        .args(["--", "receipt"]);
+    check(dotnet)
 }

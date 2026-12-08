@@ -7,6 +7,24 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.27]
+
+### Added
+
+- The .NET SDK (`sdk/dotnet`, package `Tunnelward`, .NET 10, no NuGet
+  dependency): `Receipt.Verify` checks a `tw-receipt` offline with the
+  same four verdicts as the other verifiers. ML-DSA-65 comes from the
+  platform (Windows, or Linux with OpenSSL 3.5); where it is missing,
+  macOS included, `Receipt.IsSupported` is false and `Verify` refuses
+  rather than check half the signature. .NET has no Ed25519, so the SDK
+  verifies it itself, a port of RFC 8032's reference code (ADR 0018).
+- `crates/tw-audit/tests/sdk_ed25519.rs`: the SDK's Ed25519 against
+  aws-lc's on 64 keys, seven tamperings of each and five small-order
+  and malformed-key edge cases; aws-lc decides every verdict.
+  `sdk_receipts.rs` runs the .NET verifier on the same 11 receipts as
+  the TypeScript and Java ones. `scripts/sdk-interop.sh` runs both, the
+  receipt check in a Linux container on macOS (`scripts/dotnet-linux.sh`).
+
 ## [0.0.26]
 
 ### Security
