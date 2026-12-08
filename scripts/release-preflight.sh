@@ -60,6 +60,8 @@ if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
   echo "== tag $tag"
   check "annotated" test "$(git cat-file -t "refs/tags/$tag")" = tag
   check "signature verifies" git tag -v "$tag"
+  check "signed by a key in docs/security/allowed_signers" \
+    git -c gpg.ssh.allowedSignersFile=docs/security/allowed_signers verify-tag "$tag"
   check "message is 'tunnelward $tag'" test "$(git for-each-ref --format='%(contents:subject)' "refs/tags/$tag")" = "tunnelward $tag"
   check "points at the release commit" test "$(git rev-parse "$tag^{commit}")" = "$target"
   check "not on origin yet" bash -c "! git ls-remote --exit-code --tags origin refs/tags/$tag"
@@ -68,6 +70,8 @@ fi
 echo "== README and demo"
 check "README in step with $version (scripts/readme-check.sh)" bash scripts/readme-check.sh
 check "CITATION.cff and links in step (scripts/docs-check.sh)" bash scripts/docs-check.sh
+check "one version for the ecosystem (scripts/version-check.sh)" bash scripts/version-check.sh
+check "every release tag signed by a published key (scripts/signers-check.sh)" bash scripts/signers-check.sh
 # The demo shows `tunnelward --version`, so it is rendered again after
 # every version bump: its last commit must descend from the bump.
 bump="$(git log --format=%H --reverse -S"version = \"$version\"" -- Cargo.toml | head -1)"

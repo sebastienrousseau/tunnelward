@@ -156,6 +156,31 @@ jobs:
       # (ADR 0016). The TypeScript one needs Node 24.7 or later, which CI
       # does not have: scripts/sdk-interop.sh runs both before a release.
       - run: cargo test --locked -p tunnelward-mcp --test sdk_interop -- --ignored the_java_helper
+      # The Java receipt verifier against receipts the Rust gateway issues.
+      - run: cargo test --locked -p tunnelward-audit --test sdk_receipts -- --ignored the_java_verifier
+
+  dotnet:
+    name: .NET SDK
+    # The .NET SDK against the Rust side: receipts, the blind helper, and
+    # its own Ed25519 and X25519 against aws-lc (ADR 0018). ML-DSA and
+    # ML-KEM need OpenSSL 3.5, so .NET runs in the SDK image on Alpine
+    # 3.23, pinned by digest (scripts/dotnet-linux.sh).
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOTNET: ${{ github.workspace }}/scripts/dotnet-linux.sh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test --locked -p tunnelward-audit --test sdk_receipts -- --ignored the_dotnet_verifier
+      - run: cargo test --locked -p tunnelward-audit --test sdk_ed25519 -- --ignored
+      - run: cargo test --locked -p tunnelward-crypto --test sdk_x25519 -- --ignored
+      - run: cargo test --locked -p tunnelward-mcp --test sdk_interop -- --ignored the_dotnet_helper
 
   msrv:
     name: MSRV (1.89)

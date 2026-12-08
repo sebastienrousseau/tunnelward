@@ -29,7 +29,10 @@ warnings denied, `cargo deny check`, `scripts/licence-boundary.sh`,
 `scripts/unsafe-boundary.sh`, `cargo vet` (`scripts/vet.sh`),
 `reuse lint`, `scripts/readme-check.sh`, `scripts/version-check.sh`
 (one version for every crate, the Helm chart, the operator's image,
-the citation and every SDK), `scripts/docs-check.sh` (the
+the citation and every SDK), `scripts/vex-check.sh` (the OpenVEX
+statements valid, covering every advisory the CHANGELOG names and every
+`deny.toml` ignore), `scripts/signers-check.sh` (every release tag
+signed by a key in `docs/security/allowed_signers`), `scripts/docs-check.sh` (the
 community files, `docs/ARCHITECTURE.md`, `CITATION.cff`'s version and
 every relative Markdown link), `scripts/install-smoke.sh` (`make
 install` staged under `DESTDIR`, then `make uninstall`), `scripts/semver.sh` (`cargo

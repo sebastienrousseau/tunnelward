@@ -7,7 +7,46 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
-## [0.0.27]
+## [0.0.28]
+
+### Added
+
+- OpenVEX statements: `docs/security/vex/statements.json` says, for each
+  advisory Tunnelward has dealt with, whether a release is affected,
+  and `scripts/openvex.sh <version>` turns them into the release's
+  OpenVEX 0.2.0 document, `tunnelward-<version>.openvex.json`, for the
+  crate and the container image. `scripts/vex-check.sh`, in the gate,
+  fails on an invalid statement, on an advisory the CHANGELOG names
+  without one, and on a `deny.toml` ignore without a `not_affected`
+  reason.
+- The release signing keys are published in
+  `docs/security/allowed_signers`, so anyone can check a tag with
+  `git verify-tag`; `scripts/signers-check.sh`, in the gate and the
+  release preflight, checks every release tag against the file.
+- `scripts/release-build.sh`: the release build with the checkout,
+  `CARGO_HOME` and the toolchain mapped to fixed paths, so the binary
+  carries no builder path. `scripts/reproduce.sh --remap` now builds
+  with it, and two builders give identical binaries on
+  aarch64-apple-darwin.
+- `SECURITY.md` states the coordinated disclosure policy (90 days or a
+  fixed release, an advisory and CVE, credit, safe harbour for good-faith
+  research) and how to verify a release; tunnelward.com publishes the
+  same contacts as `security.txt` (RFC 9116).
+
+- Releases are checked by a second builder: release.yml's `reproduce`
+  job rebuilds the Linux musl binary on a fresh runner and stops the
+  release unless its digest matches the build job's. The build jobs use
+  `scripts/release-build.sh` on a pinned toolchain (1.100.0), and the
+  release attaches the OpenVEX document.
+- CI runs the .NET SDK's checks (a `dotnet` job: receipts, the blind
+  helper, Ed25519 and X25519 against aws-lc) and the Java receipt
+  verifier.
+
+### Changed
+
+- The release preflight also runs the version and signers checks.
+- `scripts/dotnet-linux.sh` pins the .NET SDK image by digest.
+
 
 ### Added
 
