@@ -8,16 +8,22 @@
 STAGE is `make install DESTDIR=STAGE PREFIX=/usr`; ARCH is RPM's
 (x86_64, aarch64). The file is a lead, a signature header holding the
 size and digests of what follows, the main header describing the
-package and its files, and a gzipped cpio (newc) payload. Unsigned:
-the digests are what `rpm -K` checks; the release's Sigstore bundle
-and provenance cover the file itself. Timestamps are SOURCE_DATE_EPOCH,
-so the same stage makes the same bytes.
+package and its files, and a gzipped cpio (newc) payload. Timestamps
+are SOURCE_DATE_EPOCH, so the same stage makes the same bytes.
+
+With TW_GPG_KEY set to a key gpg can sign with, the signature header
+also carries an OpenPGP signature of the main header, as `rpmsign`
+writes it: tag 268 for an RSA key, 267 for EdDSA and ECDSA. That
+header holds the payload's SHA-256, so the signature covers every file,
+and `rpm -i` accepts the package once the public key is imported.
+Without it the package is unsigned, and `rpm -K` checks only digests.
 """
 
 import gzip
 import hashlib
 import os
 import struct
+import subprocess
 import sys
 
 sys.dont_write_bytecode = True  # no __pycache__ beside meta.py in the tree
@@ -130,6 +136,25 @@ def package_tags(version, arch, files, mtime, payload):
     ] + file_tags(files, mtime)
 
 
+def openpgp_signature(key, data):
+    """A binary OpenPGP signature of DATA by KEY, and the signature-header
+    tag rpm reads it from: 268 (RSA) or 267 (DSA, ECDSA, EdDSA)."""
+    packet = subprocess.run(
+        ["gpg", "--batch", "--yes", "--no-armor", "--digest-algo", "SHA256",
+         "--local-user", key, "--detach-sign", "--output", "-"],
+        input=data, capture_output=True, check=True).stdout
+    tag = packet[0]
+    if tag & 0x40:  # new-format packet: one- to five-octet length
+        first = packet[1]
+        start = 2 if first < 192 else 3 if first < 224 else 6
+    else:  # old format: the low two bits give the length's size
+        start = 1 + {0: 1, 1: 2, 2: 4}[tag & 3]
+    version, algorithm = packet[start], packet[start + 3]
+    if version != 4:
+        raise SystemExit(f"rpm: gpg made a v{version} signature; rpm 4 headers take v4")
+    return (268 if algorithm in (1, 3) else 267), packet
+
+
 def lead(version, arch):
     name = f"tunnelward-{version}-1".encode()[:65]
     return struct.pack(">4sBBhh66shh16s", b"\xed\xab\xee\xdb", 3, 0, 0,
@@ -143,13 +168,18 @@ def main():
     raw = cpio(files, mtime)
     payload = gzip.compress(raw, compresslevel=9, mtime=mtime)
     main_header = header(package_tags(version, arch, files, mtime, payload), 63)
-    signature = header([
+    entries = [
         (269, STRING, hashlib.sha1(main_header).hexdigest()),
         (273, STRING, hashlib.sha256(main_header).hexdigest()),
         (1000, INT32, [len(main_header) + len(payload)]),
         (1004, BIN, hashlib.md5(main_header + payload).digest()),
         (1007, INT32, [len(raw)]),
-    ], 62)
+    ]
+    key = os.environ.get("TW_GPG_KEY")
+    if key:
+        tag, packet = openpgp_signature(key, main_header)
+        entries.append((tag, BIN, packet))
+    signature = header(entries, 62)
     with open(out, "wb") as rpm:
         rpm.write(lead(version, arch) + signature + b"\0" * (-len(signature) % 8))
         rpm.write(main_header + payload)
