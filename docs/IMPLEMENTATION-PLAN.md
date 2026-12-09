@@ -11,7 +11,7 @@
 | Scope | The tunnelward workspace (gateway, connector, CLI, SDKs, operator, Helm chart, packages) and the tunnelward.com website (`sebastienrousseau/tunnelward.github.io`), which ships at the same version |
 | Owner | Sebastien Rousseau |
 | Next review | 2027-01-08, or at the v0.0.35 release if sooner |
-| Plan version | 3.1 (history in section 15) |
+| Plan version | 3.2 (history in section 15) |
 | View | https://claude.ai/artifact/WWVaqCWXWztSwSCxqQk5Zw |
 
 ## 1. Status
@@ -26,9 +26,16 @@ same phrases; the lost 0.0.27 CHANGELOG section is back and the gate
 checks every version has one. WP-TT32 is done and WP-H2 is done in
 code. Two things differ from what this plan said: the checks run in
 the connector, not the gateway, and they withhold by default where
-the plan said report (D26, kept by the owner). The repository has no open alert,
-issue or pull request. Next is v0.0.35, delegated identity and
-per-identity limits (WP-TT33), on `feat/v0.0.35`.
+the plan said report (D26, kept by the owner). The repository has no
+open alert, issue or pull request.
+
+v0.0.35 is prepared on `feat/v0.0.35`, not yet merged: delegated
+identity and a rate per OAuth client (WP-TT33, ADR 0021), and a
+`[limits]` section that makes every ingress limit settable, which
+none were. The gate passes all 20 checks and the skew test passes
+against 0.0.34 both ways. It leaves two findings: clients of an issuer
+that marks them no known way read as users (F35), and the protocol
+limits are still fixed (F36). Scores move only once it is on `main`.
 
 | Measure | Value | How it was measured |
 | --- | --- | --- |
@@ -72,19 +79,19 @@ and NFR row is DONE; full register in plan version 2.1):
 | FR-16 impossible travel, first-seen ASN | PARTIAL | risk score and canaries since v0.0.16 | Need a licensed IP source (section 13) |
 | NFR-1 p99 under 2 ms | PARTIAL | p50 125 to 160 us (v0.0.13, `docs/BENCHMARKS.md`) | WP-B1 |
 | NFR-3 scaling, NFR-4 restart | OPEN | harness only | WP-B1 |
-| G13 per-identity limits | PARTIAL | per-address buckets since v0.0.7 | WP-TT33 (v0.0.35) |
+| G13 per-identity limits | PARTIAL | per-address buckets since v0.0.7; per OAuth client on `feat/v0.0.35` (`per_client.rs`) | Merge v0.0.35 |
 | G16 ACME for public ingress | OPEN | certificate reload since v0.0.9; no ACME (`grep -i acme CHANGELOG.md` empty) | WP-OP28 |
 | G18 Java connector, Terraform provider | OPEN | Java receipt, blind and Testcontainers modules only (`sdk/java/`) | WP-SDK25 |
 | G19 Cranker V3 listener | OPEN | not built | WP-M5-INTEROP |
 | G20 benchmark against mu-cranker-router | OPEN | not built | WP-B1 |
 
-**Next:** v0.0.35 on `feat/v0.0.35` (worktree `tunnelward-0.0.35`,
-from `fc328cc`; this plan update is its first commit): delegated
-identity and per-identity limits (WP-TT33), with result findings
-written to the audit log (WP-TT32A) if it fits.
+**Next:** push `feat/v0.0.35` and release it; then WP-TT32A (result
+findings in the audit log, an untuned measure), which did not fit in
+v0.0.35, and WP-TT34 for v0.0.36.
 
 ### Earlier status
 
+- 2026-12-09: v0.0.35 started on `feat/v0.0.35` from `fc328cc`; D26 made (result checks keep withholding).
 - 2026-12-09: v0.0.34 released (PR #53 as `fc328cc`, 25 checks passed; 21 assets; every registry and tunnelward.com at 0.0.34; 0 alerts, issues, PRs). Result checks withhold 17 of 24 poisoned results and 1 of 40 ordinary ones; the 0.0.27 CHANGELOG section restored and checked.
 - 2026-12-09: v0.0.33 status (plan 3): v0.0.33 released, v0.0.34 next on `feat/v0.0.34`.
 - 2026-12-09: v0.0.33 released (PR #52 as `9d83fa3`, 35 checks passed; 21 assets; crates.io, NuGet, Maven Central, AUR and tunnelward.com at 0.0.33; 0 alerts, issues, PRs).
@@ -239,7 +246,7 @@ Findings F1 to F24 keep their IDs from plan 2; their state is updated.
 | F12 | MEDIUM | W | Website notes overclaimed ("tamper-proof", "mathematically"). Those words are gone; no claims register enforces it | `grep` of `_posts/` empty | READ | WP-W2 |
 | F13 | MEDIUM | P13 | NFR-1 p99, NFR-3, NFR-4, FR-8 burst, G20 and the 72-hour soak unmeasured | `docs/BENCHMARKS.md` | READ | WP-B1 |
 | F14 | MEDIUM | P4 | Audit checkpoints not anchored to an RFC 3161 authority | THREAT-MODEL "Known gaps" | READ | WP-TT36 |
-| F15 | MEDIUM | P2 | No per-identity rate limits; no delegation (RFC 8693) | THREAT-MODEL rows planned v0.0.35 | READ | WP-TT33 |
+| F15 | MEDIUM | P2 | No per-identity rate limits; no delegation (RFC 8693). DONE on `feat/v0.0.35`, not yet merged | `tw-gateway/tests/delegation.rs`, `per_client.rs`; ADR 0021 | VERIFIED | WP-TT33 |
 | F16 | LOW | P10 | Policy reload and key rotation not in the admin API. DONE in v0.0.26 | `tw-cli/tests/admin_actions.rs` | READ | WP-OP28 |
 | F17 | MEDIUM | P8 | No Java connector, no Python or Go SDK, no Terraform provider; .NET, Java and TypeScript have receipt and blind helpers | `sdk/` | VERIFIED | WP-SDK25 |
 | F18 | MEDIUM | C7 | Scorecard 7.6: Code-Review 0, Contributors 0, Maintained 0, CII-Best-Practices 0, Branch-Protection 3 | Scorecard API, 2026-12-09 | VERIFIED | WP-SC26 |
@@ -259,6 +266,8 @@ Findings F1 to F24 keep their IDs from plan 2; their state is updated.
 | F32 | LOW | P2 | Entra ID and Okta guides never run against a live tenant; Splunk and Sentinel alerts never run in a live SIEM | CHANGELOG 0.0.29, 0.0.30 | READ | WP-ID27 |
 | F33 | MEDIUM | P4 | A withheld or reported result is printed by the connector, not written to the hash-chained audit log; the gateway sees only error TW-C011, so the finding's kind and pointer are not in the evidence an auditor reads | `crates/tw-connector/src/results.rs` broadcasts findings; no audit write (`grep audit` empty) | READ | WP-TT32A |
 | F34 | MEDIUM | P14 | Result-check rates exist only on corpora the rules were tuned on (14 of 24 caught before tuning, 17 after); 6 of the 7 misses are plain English, which phrase rules cannot read | `docs/tool-checks.md`; `results_corpus.rs` | VERIFIED | WP-TT32A |
+| F35 | MEDIUM | P2 | A client-credentials token reads as a client only by issuer convention (no `sub`, `sub` equal to the client id, Entra ID `idtyp`, Auth0 `gty`, Keycloak `service-account-`); an issuer outside them, or Entra ID without the `idtyp` optional claim, has its clients read as users, and `user_tools` does not stop them | ADR 0021 Consequences; Keycloak checked live 2026-12-09, Okta and Entra ID by unit tests | READ | WP-TT33A |
+| F36 | LOW | C3 | The protocol limits (`tw-proto` `Limits`: frame length, routes and domains per identity, waiting per route, stream limits) cannot be set from the gateway file, against AGENTS.md rule 2; the ingress limits can since `feat/v0.0.35` | `grep max_frame_len crates/tw-cli/src` empty | VERIFIED | WP-L1 |
 
 ## 7. Scorecard and the 10/10 bar
 
@@ -619,9 +628,37 @@ exception, withholding under `[register.describe]` by default (D26).
 - **Rollback:** stop sending findings.
 - **Effort:** S to M · **Depends on:** WP-TT32 · **Owner:** Sebastien Rousseau
 
+#### WP-TT33A. A setting for an issuer's client marker (new)
+
+- **State:** OPEN
+- **Problem:** F35.
+- **Change:** `[[agents.issuers]] client_claim = { name = "...", value = "..." }`, read before the built-in conventions; Entra ID's guide keeps the `idtyp` step.
+- **Files:** `crates/tw-gateway/src/auth/`, `crates/tw-cli/src/agents.rs`, manual chapter 9.
+- **Interface:** `client_claim` per issuer.
+- **Test first:** a token marked a client only by an issuer-specific claim calls a tool in `user_tools` and is allowed today.
+- **Done when:** that call is refused with the setting, and `scripts/oidc-live.sh entra` passes on a tenant with `idtyp`.
+- **Gate:** `tw-gateway/tests/delegation.rs`.
+- **Breaking:** none.
+- **Rollback:** remove the setting.
+- **Effort:** S · **Depends on:** WP-TT33 · **Owner:** Sebastien Rousseau
+
+#### WP-L1. The protocol limits in the gateway file (new)
+
+- **State:** OPEN
+- **Problem:** F36.
+- **Change:** a `[limits.protocol]` table for the `tw-proto` `Limits` a gateway grants, each bounded so a connector of the previous release still registers (skew test).
+- **Files:** `crates/tw-cli/src/limits.rs`, `crates/tw-proto/src/limits.rs`.
+- **Interface:** `[limits.protocol]`.
+- **Test first:** a gateway file setting `max_frame_len` is refused today.
+- **Done when:** each limit is set from the file and the skew test passes.
+- **Gate:** `cargo xtask ci`, `scripts/skew.sh`.
+- **Breaking:** none.
+- **Rollback:** remove the table.
+- **Effort:** S · **Depends on:** none · **Owner:** Sebastien Rousseau
+
 #### WP-TT33. Delegated identity and per-identity limits
 
-- **State:** NEXT (v0.0.35, `feat/v0.0.35`)
+- **State:** DONE on `feat/v0.0.35`, not yet merged: ADR 0021; `act` chains with `max_delegation`, user or client subjects (Keycloak live), `user_tools`, rule `actors`, audit pseudonyms, `[limits.per_client]` (TW-I014). Not built: per-session limits (a client opens sessions at will, ADR 0021); the subject token's audience is the authorisation server's check
 - **Problem:** F15; G13; delegation confusion [S6]; denial of wallet [S8].
 - **Change:** read RFC 8693 `act` chains, check the subject token's audience, bound delegation depth; mark tokens user or non-user and refuse user-scoped tools to non-user tokens; both identities in provenance and audit; token buckets per OAuth client and session.
 - **Files:** `crates/tw-gateway/src/auth/`, `crates/tw-gateway/src/ratelimit.rs`, `crates/tw-audit/`.
@@ -945,8 +982,9 @@ have partial evidence in the site repository (pages, `quality-gate.yml`,
 | --- | --- | --- | --- | --- | --- |
 | 0.0.33 | M4c | WP-TT31 | No (opt-in names) | P14 | released 2026-12-09 |
 | 0.0.34 | M4c | WP-TT32, WP-H2 | Withholds poisoned results under `[register.describe]` by default (D26) | P14, C4 | released 2026-12-09 |
-| 0.0.35 | M4c | WP-TT33, WP-TT32A | No (limits off by default) | P2, P4, P14 | next |
-| 0.0.36 | M4c | WP-TT34 | Opt-in per route | P14 | after 0.0.35 |
+| 0.0.35 | M4c | WP-TT33 | A delegated token with more than four actors is refused | P2, P14 | prepared on `feat/v0.0.35` |
+| 0.0.36 | M4c | WP-TT32A, WP-TT33A, WP-L1 | No | P4, P2, C3 | after 0.0.35 |
+| 0.0.36 or 0.0.37 | M4c | WP-TT34 | Opt-in per route | P14 | after 0.0.35 |
 | 0.0.37 | M4c | WP-TT35 | Warning for unscoped keys | P14, P1 | needs passmcp |
 | 0.0.38 | M4c | WP-TT36 | Receipt format version | P4 | needs D16 |
 | any | M4b | WP-D1, WP-G1, WP-FZ1, WP-Q1, WP-PK29, WP-OP28, WP-SDK25 | No | C2, C5, C6, C8, P8, P10 | ride with the next release that has room |
@@ -957,10 +995,7 @@ have partial evidence in the site repository (pages, `quality-gate.yml`,
 
 **This week:**
 
-1. v0.0.35 (WP-TT33): write the failing tests (a client-credentials
-   token calls a user-scoped tool and is allowed; a client over a
-   budget is not refused), then read RFC 8693 `act` chains and add
-   per-client buckets.
+1. Push and release v0.0.35 (owner merges and tags).
 2. WP-TT32A: carry result findings into the audit log, and measure on
    servers the rules were not tuned on.
 3. Owner: start the D2 trademark search and book counsel for D17; the
@@ -1020,6 +1055,7 @@ The plan is complete when:
 
 | Plan version | Date | Change |
 | --- | --- | --- |
+| 3.2 | 2026-12-09 | v0.0.35 prepared on `feat/v0.0.35`: WP-TT33 done there (ADR 0021); F15 done; F35 and F36 added with WP-TT33A and WP-L1; WP-TT32A moved to 0.0.36; scores unchanged until it merges |
 | 3.1 | 2026-12-09 | v0.0.34 recorded at `fc328cc`: WP-TT32 done (in the connector, withholding by default), WP-H2 done in code; D26 opened and made (keep as shipped); F23 and F25 closed, F33 and F34 added with WP-TT32A; C4 to 10, P14 to 6 (7.9 and 5.9); WP-TT33 next |
 | 3 | 2026-12-09 | First repository copy (`docs/IMPLEMENTATION-PLAN.md`, closing AGENTS.md 13.1); rewritten from evidence at `9d83fa3`: v0.0.26 to v0.0.33 recorded, decisions D13 and D23 to D25 made, findings F25 to F32 added, re-scored (7.6 and 5.8, P14 added), MW unblocked, open decisions reordered, earlier status compressed |
 | 2.1 | 2026-12-07 | Status re-verified at `9a0f82e`; v0.0.25 and PR #42 recorded; dated status paragraphs appended through 2026-12-09 |
