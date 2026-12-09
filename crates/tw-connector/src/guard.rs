@@ -5,16 +5,23 @@
 //! server, POST bodies are buffered within [`tunnelward_mcp::MAX_BODY`]
 //! so the guard can see which requests are `initialize` or `tools/list`,
 //! and the answers to those are read in full and checked before they go
-//! back. Every other answer streams as before.
+//! back. With the result checks on (ADR 0020), answers to `tools/call`
+//! are read too, up to their own limit, and the withheld ones replaced.
+//! Every other answer streams as before.
 
-use bytes::Bytes;
-use http::header::CONTENT_TYPE;
+use std::pin::Pin;
+use std::task::{Context, Poll};
+
+use bytes::{Bytes, BytesMut};
+use http::header::{CONTENT_LENGTH, CONTENT_TYPE};
 use http::{HeaderValue, Response, StatusCode};
 use http_body_util::{BodyExt, Limited};
+use hyper::body::{Body, Frame};
 use serde_json::Value;
 
 use crate::blind::{full, rebuilt};
 use crate::forward::{Forward, ForwardBody, Outgoing, error_response};
+use crate::results::{self, Call};
 use crate::tools::{self, Asked, Pinned};
 
 /// Sends `request` through `forward`, checking guarded answers.
@@ -32,12 +39,30 @@ pub(crate) async fn send(
     };
     let messages = tools::answers(false, &body);
     let asked = tools::asked(&messages);
+    let calls = pinned.screen().map(|_| results::calls(&messages));
+    let calls = calls.unwrap_or_default();
     let batch = body.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'[');
     let answer = forward.send_unguarded(rebuilt(parts, body)).await;
-    if asked.is_empty() {
+    if asked.is_empty() && calls.is_empty() {
         return answer;
     }
-    checked(pinned, &asked, batch, answer).await
+    checked(
+        pinned,
+        &Guarded {
+            asked,
+            calls,
+            batch,
+        },
+        answer,
+    )
+    .await
+}
+
+/// The requests in one body whose answers the guard reads.
+struct Guarded {
+    asked: Vec<(Value, Asked)>,
+    calls: Vec<Call>,
+    batch: bool,
 }
 
 async fn collect(body: ForwardBody) -> Result<Bytes, ()> {
@@ -49,26 +74,126 @@ async fn collect(body: ForwardBody) -> Result<Bytes, ()> {
 }
 
 /// `answer`, read in full; replaced with the guard's errors when it
-/// shows a changed server.
+/// shows a changed server, and with the withheld results replaced.
 async fn checked(
     pinned: &Pinned,
-    asked: &[(Value, Asked)],
-    batch: bool,
+    guarded: &Guarded,
     answer: Response<ForwardBody>,
 ) -> Response<ForwardBody> {
     let event_stream = (answer.headers().get(CONTENT_TYPE))
         .and_then(|v| v.to_str().ok())
         .is_some_and(|t| t.starts_with(tunnelward_mcp::EVENT_STREAM));
     let (parts, body) = answer.into_parts();
-    let Ok(body) = collect(body).await else {
-        return error_response(
+    let (parts, body) = match whole(pinned, guarded, parts, body).await {
+        Ok(read) => read,
+        Err(response) => return response,
+    };
+    let answers = tools::answers(event_stream, &body);
+    if let Err(stop) = pinned.check(&guarded.asked, &answers) {
+        return json(&tools::refusal(&guarded.asked, &stop, guarded.batch));
+    }
+    let errors = (pinned.screen()).map_or_else(Vec::new, |s| s.verdicts(&guarded.calls, &answers));
+    if errors.is_empty() {
+        return Response::from_parts(parts, full(body));
+    }
+    let mut parts = parts;
+    parts.headers.remove(CONTENT_LENGTH);
+    Response::from_parts(parts, full(results::rewrite(event_stream, &body, &errors)))
+}
+
+/// The answer's body read whole, within the guard's limit; or the
+/// response to send instead.
+async fn whole(
+    pinned: &Pinned,
+    guarded: &Guarded,
+    parts: http::response::Parts,
+    body: ForwardBody,
+) -> Result<(http::response::Parts, Bytes), Response<ForwardBody>> {
+    let limit = match pinned.screen() {
+        Some(screen) if guarded.asked.is_empty() => screen.max_bytes(),
+        _ => tunnelward_mcp::MAX_BODY,
+    };
+    match read(body, limit).await {
+        Read::Whole(body) => Ok((parts, body)),
+        Read::Over(prefix, rest) if guarded.asked.is_empty() => {
+            Err(too_large(pinned, guarded, parts, prefix, rest))
+        }
+        Read::Over(..) | Read::Failed => Err(error_response(
             StatusCode::BAD_GATEWAY,
             "the server's answer is over the guard's limit",
-        );
-    };
-    match pinned.check(asked, &tools::answers(event_stream, &body)) {
-        Ok(()) => Response::from_parts(parts, full(body)),
-        Err(stop) => json(&tools::refusal(asked, &stop, batch)),
+        )),
+    }
+}
+
+/// An answer to `tools/call` over the result checks' limit: withheld
+/// as [`Kind::Unreadable`](tunnelward_mcp::inspect::Kind) says, or
+/// passed on unread.
+fn too_large(
+    pinned: &Pinned,
+    guarded: &Guarded,
+    parts: http::response::Parts,
+    prefix: Bytes,
+    rest: ForwardBody,
+) -> Response<ForwardBody> {
+    let errors = pinned.screen().and_then(|s| s.too_large(&guarded.calls));
+    match errors {
+        Some(mut errors) if errors.len() == 1 && !guarded.batch => json(&errors.remove(0)),
+        Some(errors) => json(&Value::Array(errors)),
+        None => Response::from_parts(parts, Prefixed::new(prefix, rest).boxed()),
+    }
+}
+
+/// A body read up to a limit.
+enum Read {
+    Whole(Bytes),
+    /// Over the limit: what was read, and the rest unread.
+    Over(Bytes, ForwardBody),
+    Failed,
+}
+
+async fn read(mut body: ForwardBody, limit: usize) -> Read {
+    let mut read = BytesMut::new();
+    while let Some(frame) = body.frame().await {
+        let Ok(frame) = frame else {
+            return Read::Failed;
+        };
+        if let Ok(data) = frame.into_data() {
+            read.extend_from_slice(&data);
+            if read.len() > limit {
+                return Read::Over(read.freeze(), body);
+            }
+        }
+    }
+    Read::Whole(read.freeze())
+}
+
+/// Bytes already read, then the rest of a body.
+struct Prefixed {
+    prefix: Option<Bytes>,
+    rest: ForwardBody,
+}
+
+impl Prefixed {
+    const fn new(prefix: Bytes, rest: ForwardBody) -> Self {
+        Self {
+            prefix: Some(prefix),
+            rest,
+        }
+    }
+}
+
+impl Body for Prefixed {
+    type Data = Bytes;
+    type Error = hyper::Error;
+
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, hyper::Error>>> {
+        if let Some(prefix) = self.prefix.take() {
+            return Poll::Ready(Some(Ok(Frame::data(prefix))));
+        }
+        Pin::new(&mut self.rest).poll_frame(cx)
     }
 }
 

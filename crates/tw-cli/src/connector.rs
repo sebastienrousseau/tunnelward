@@ -334,11 +334,7 @@ pub(crate) async fn run(path: &Path) -> Result<(), String> {
     let mut config = config(checked, identity)?;
     println!("tunnelward connector: {}", backend.describe());
     let pinned = match describe {
-        Some(d) => Some(Pinned::with_checks(
-            crate::describe::described(&backend, &d).await?,
-            d.on_change,
-            d.checks,
-        )),
+        Some(d) => Some(pinned(&backend, d).await?),
         None => None,
     };
     config.session.pinned.clone_from(&pinned);
@@ -350,6 +346,39 @@ pub(crate) async fn run(path: &Path) -> Result<(), String> {
     }
     keeper.abort();
     Ok(())
+}
+
+/// The server `backend` serves, described and checked, held to it with
+/// the result checks on unless they are off; their findings printed.
+async fn pinned(
+    backend: &crate::backend::Backend,
+    d: crate::describe::Describe,
+) -> Result<Pinned, String> {
+    let described = crate::describe::described(backend, &d).await?;
+    let pinned = Pinned::with_checks(described, d.on_change, d.checks);
+    let Some(results) = d.results else {
+        return Ok(pinned);
+    };
+    let pinned = pinned.with_results(results);
+    if let Some(findings) = pinned.result_findings() {
+        tokio::spawn(print_findings(findings));
+    }
+    Ok(pinned)
+}
+
+/// Prints every result finding until the connector stops; a lagging
+/// reader skips what it missed.
+async fn print_findings(
+    mut findings: tokio::sync::broadcast::Receiver<tunnelward_connector::ResultFinding>,
+) {
+    use tokio::sync::broadcast::error::RecvError;
+    loop {
+        match findings.recv().await {
+            Ok(found) => eprintln!("tunnelward connector: warning: {found} (ADR 0020)"),
+            Err(RecvError::Lagged(_)) => {}
+            Err(RecvError::Closed) => return,
+        }
+    }
 }
 
 /// Starts serving `backend`, held to `pinned` when there is one.

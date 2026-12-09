@@ -34,11 +34,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use aws_lc_rs::digest::{SHA256, digest};
 use serde_json::{Value, json};
-use tokio::sync::watch;
+use tokio::sync::{broadcast, watch};
 use tunnelward_mcp::inspect::{Finding, inspect_tool, name_key, quoted_name};
 use tunnelward_proto::{McpDescriptor, ToolDigest, tools_digest_input};
 
 use crate::Checks;
+use crate::results::{self, ResultChecks, ResultFinding, Screen};
 
 /// The JSON-RPC error code of an answer the guard refuses (in the range
 /// JSON-RPC leaves to servers).
@@ -279,6 +280,8 @@ pub(crate) fn asked(messages: &[Value]) -> Vec<(Value, Asked)> {
 #[derive(Debug, Clone)]
 pub struct Pinned {
     inner: Arc<Inner>,
+    /// The result checks (ADR 0020), when they are on.
+    screen: Option<Arc<Screen>>,
 }
 
 #[derive(Debug)]
@@ -313,7 +316,40 @@ impl Pinned {
                 checks,
                 generation: watch::Sender::new(0),
             }),
+            screen: None,
         }
+    }
+
+    /// Runs `checks` on every `tools/call` result too (ADR 0020).
+    #[must_use]
+    pub fn with_results(mut self, checks: ResultChecks) -> Self {
+        self.screen = Some(Arc::new(Screen::new(checks)));
+        self
+    }
+
+    /// Every finding the result checks report or withhold a result for,
+    /// with its detail; `None` when they are off. A subscriber that
+    /// falls more than 256 findings behind misses the oldest.
+    #[must_use]
+    pub fn result_findings(&self) -> Option<broadcast::Receiver<ResultFinding>> {
+        self.screen.as_ref().map(|s| s.subscribe())
+    }
+
+    /// The result checks, when they are on.
+    pub(crate) fn screen(&self) -> Option<&Screen> {
+        self.screen.as_deref()
+    }
+
+    /// `answers` to `requests` with every `tools/call` result the result
+    /// checks withhold replaced by its error (ADR 0020); unchanged when
+    /// they are off.
+    #[must_use]
+    pub fn screen_answers(&self, requests: &[Value], answers: Vec<Value>) -> Vec<Value> {
+        let Some(screen) = self.screen() else {
+            return answers;
+        };
+        let errors = screen.verdicts(&results::calls(requests), &answers);
+        results::replace_all(answers, &errors)
     }
 
     /// The descriptor to register with now.

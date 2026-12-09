@@ -16,10 +16,20 @@
 //! urls = "report"
 //! names = "refuse"
 //! unreadable = "refuse"
+//!
+//! [register.describe.results]   # optional: the same checks on every
+//! enabled = true                # tools/call result (ADR 0020); these
+//! max_bytes = 1048576           # are the defaults, and the kinds left
+//! hidden_unicode = "refuse"     # out are "allow"
+//! instructions = "refuse"
+//! encoded = "report"
+//! unreadable = "report"
 //! ```
 
 use serde::Deserialize;
-use tunnelward_connector::{Action, Checks, Described, OnChange, StdioBridge};
+use tunnelward_connector::{
+    Action, Checks, DEFAULT_MAX_RESULT, Described, OnChange, ResultChecks, StdioBridge,
+};
 use tunnelward_mcp::inspect::Kind;
 
 /// `[register.describe]`.
@@ -32,6 +42,8 @@ pub(crate) struct DescribePart {
     on_change: OnChangePart,
     #[serde(default)]
     checks: ChecksPart,
+    #[serde(default)]
+    results: ResultsPart,
 }
 
 fn mcp_path() -> String {
@@ -67,23 +79,70 @@ enum ActionPart {
     Allow,
 }
 
+/// `[register.describe.results]`: whether the result checks run, the
+/// most bytes of an answer they read, and an action per kind.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ResultsPart {
+    enabled: Option<bool>,
+    max_bytes: Option<usize>,
+    hidden_unicode: Option<ActionPart>,
+    instructions: Option<ActionPart>,
+    encoded: Option<ActionPart>,
+    urls: Option<ActionPart>,
+    names: Option<ActionPart>,
+    unreadable: Option<ActionPart>,
+}
+
+type KindParts = [(Kind, Option<ActionPart>); 6];
+
+/// `base` with every kind set in `parts`.
+fn apply(mut base: Checks, parts: KindParts) -> Checks {
+    for (kind, part) in parts {
+        if let Some(part) = part {
+            base.set(kind, part.action());
+        }
+    }
+    base
+}
+
 impl ChecksPart {
     fn checks(&self) -> Checks {
-        let mut checks = Checks::default();
-        let set = [
-            (Kind::HiddenUnicode, self.hidden_unicode),
-            (Kind::Instruction, self.instructions),
-            (Kind::Encoded, self.encoded),
-            (Kind::Url, self.urls),
-            (Kind::Name, self.names),
-            (Kind::Unreadable, self.unreadable),
-        ];
-        for (kind, part) in set {
-            if let Some(part) = part {
-                checks.set(kind, part.action());
-            }
+        apply(
+            Checks::default(),
+            [
+                (Kind::HiddenUnicode, self.hidden_unicode),
+                (Kind::Instruction, self.instructions),
+                (Kind::Encoded, self.encoded),
+                (Kind::Url, self.urls),
+                (Kind::Name, self.names),
+                (Kind::Unreadable, self.unreadable),
+            ],
+        )
+    }
+}
+
+impl ResultsPart {
+    /// The result checks, or `None` when they are off.
+    fn results(&self, problems: &mut Vec<String>) -> Option<ResultChecks> {
+        if self.max_bytes == Some(0) {
+            problems.push("[register.describe.results] max_bytes: give at least 1".into());
         }
-        checks
+        let checks = apply(
+            Checks::for_results(),
+            [
+                (Kind::HiddenUnicode, self.hidden_unicode),
+                (Kind::Instruction, self.instructions),
+                (Kind::Encoded, self.encoded),
+                (Kind::Url, self.urls),
+                (Kind::Name, self.names),
+                (Kind::Unreadable, self.unreadable),
+            ],
+        );
+        let max = self.max_bytes.unwrap_or(DEFAULT_MAX_RESULT);
+        self.enabled
+            .unwrap_or(true)
+            .then(|| ResultChecks::new(checks, max))
     }
 }
 
@@ -104,6 +163,8 @@ pub(crate) struct Describe {
     pub(crate) path: String,
     pub(crate) on_change: OnChange,
     pub(crate) checks: Checks,
+    /// The result checks (ADR 0020), `None` when they are off.
+    pub(crate) results: Option<ResultChecks>,
 }
 
 /// `part` checked, its problems added to `problems`.
@@ -122,6 +183,7 @@ pub(crate) fn describe(part: &DescribePart, problems: &mut Vec<String>) -> Descr
         path: part.path.clone(),
         on_change,
         checks: part.checks.checks(),
+        results: part.results.results(problems),
     }
 }
 
@@ -182,6 +244,29 @@ mod tests {
         assert_eq!(d.checks.action(Kind::Url), Action::Allow);
         assert_eq!(d.checks.action(Kind::Instruction), Action::Report);
         assert_eq!(d.checks.action(Kind::Encoded), Action::Refuse);
+    }
+
+    #[test]
+    fn the_result_checks_are_on_with_their_own_defaults() {
+        let d = parsed("");
+        assert_eq!(d.results, Some(ResultChecks::default()));
+        let r = parsed("[results]\nmax_bytes = 4096\nurls = \"report\"\nencoded = \"refuse\"");
+        let r = r.results.expect("on");
+        assert_eq!(r.max_bytes(), 4096);
+        assert_eq!(r.checks().action(Kind::Url), Action::Report);
+        assert_eq!(r.checks().action(Kind::Encoded), Action::Refuse);
+        assert_eq!(r.checks().action(Kind::Instruction), Action::Refuse);
+        assert_eq!(r.checks().action(Kind::Name), Action::Allow);
+        assert_eq!(parsed("[results]\nenabled = false").results, None);
+    }
+
+    #[test]
+    fn a_zero_result_limit_or_unknown_key_is_refused() {
+        let part: DescribePart = toml::from_str("[results]\nmax_bytes = 0").expect("parses");
+        let mut problems = Vec::new();
+        let _ = describe(&part, &mut problems);
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(toml::from_str::<DescribePart>("[results]\nlimit = 1").is_err());
     }
 
     #[test]
