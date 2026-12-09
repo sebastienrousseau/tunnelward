@@ -27,7 +27,7 @@ use crate::refusal::Refusal;
 const ID: &str = "TW-P001";
 
 /// The JSON-RPC error code of a call the policy denies.
-const DENIED: i32 = -32001;
+pub(crate) const DENIED: i32 = -32001;
 
 /// What the policy says about a request: forward it. `high_impact` when
 /// a call in it is to a high-impact tool, which needs an idempotency key;
@@ -50,7 +50,8 @@ pub(crate) fn evidence(info: &RequestInfo, bound_token: bool) -> Evidence {
     }
 }
 
-fn call<'a>(info: &'a RequestInfo, method: &'a str, tool: Option<&'a str>) -> Call<'a> {
+/// `method` (and `tool`) as called by the request `info` describes.
+pub(crate) fn call<'a>(info: &'a RequestInfo, method: &'a str, tool: Option<&'a str>) -> Call<'a> {
     Call {
         agent: info.client_id.as_deref(),
         actor: info.actors.first().map(String::as_str),
@@ -154,15 +155,19 @@ fn json_rpc_refusal(envelope: &Envelope, why: String) -> Refusal {
     }
 }
 
-fn error(id: Option<&Id>, why: &str) -> serde_json::Value {
-    let id = match id {
+/// A JSON-RPC id as the JSON it was sent as; `null` for none.
+pub(crate) fn id_value(id: Option<&Id>) -> serde_json::Value {
+    match id {
         Some(Id::Number(n)) => serde_json::from_str(n).unwrap_or(serde_json::Value::Null),
         Some(Id::String(s)) => serde_json::Value::String(s.clone()),
         None => serde_json::Value::Null,
-    };
+    }
+}
+
+fn error(id: Option<&Id>, why: &str) -> serde_json::Value {
     serde_json::json!({
         "jsonrpc": "2.0",
-        "id": id,
+        "id": id_value(id),
         "error": {
             "code": DENIED,
             "message": format!("denied by the gateway's policy: {why}"),

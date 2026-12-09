@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Judging a buffered request: its risk score (FR-16), then the tool
+//! Judging a buffered request: what its body says (a claim the
+//! evidence does not back, its digest for the audit log, its MCP
+//! envelope for observers), its risk score (FR-16), then the tool
 //! policy (FR-4), then, for a high-impact call, its approval (FR-17).
 
 use bytes::Bytes;
@@ -21,6 +23,11 @@ impl Ingress {
         body: &Bytes,
         info: &mut RequestInfo,
     ) -> Result<bool, Refusal> {
+        crate::mismatch::from_body(info, body);
+        if self.gateway.inner.config.audit.is_some() {
+            crate::audit::body(info, body);
+        }
+        self.envelope(request, body, info);
         self.assess(request, body, info).await?;
         let high_impact = self.decide(request, body, info)?;
         let config = &self.gateway.inner.config;

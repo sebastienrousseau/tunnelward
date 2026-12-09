@@ -288,34 +288,53 @@ impl Ingress {
     }
 
     /// Admits, buffers and decides `request`, then sends it on: once
-    /// only, for a high-impact tool (FR-13).
+    /// only, for a high-impact tool (FR-13). A tool list on a path the
+    /// policy filters is read and filtered (ADR 0022).
     async fn forward(
         &self,
         request: Request<Incoming>,
         info: &mut RequestInfo,
     ) -> Result<Forwarded, Refusal> {
-        let ingress = &self.gateway.inner.config.ingress;
-        self.admit(&request, info).await?;
-        let (request, body) = self.buffer(request).await?;
-        crate::mismatch::from_body(info, &body);
-        if self.gateway.inner.config.audit.is_some() {
-            crate::audit::body(info, &body);
-        }
-        self.envelope(&request, &body, info);
-        let high_impact = self.judge(&request, &body, info).await?;
-        let request = self.restate(request, info);
+        let limit = self.gateway.inner.config.ingress.request_timeout;
+        let (request, body, high_impact) = self.decided(request, info).await?;
+        let listing = crate::listed::Listing::of(self.gateway.policy(), &body, info);
         if high_impact {
             let key = idempotent::key(&request, info)?;
-            let once = idempotent::send(
-                &self.gateway,
-                &key,
-                (request, &body),
-                ingress.request_timeout,
-            );
-            return once.await.map(Forwarded::Ready);
+            let response = idempotent::send(&self.gateway, &key, (request, &body), limit).await?;
+            return Ok(Forwarded::Ready(match listing {
+                Some(listing) => listing.filter(response, info, limit).await,
+                None => response,
+            }));
         }
-        match tokio::time::timeout(ingress.request_timeout, self.gateway.send(request)).await {
-            Ok(Ok(response)) => Ok(Forwarded::Stream(response)),
+        let response = self.send_within(request).await?;
+        Ok(match listing {
+            Some(listing) => Forwarded::Ready(listing.filter(response, info, limit).await),
+            None => Forwarded::Stream(response),
+        })
+    }
+
+    /// Admits and buffers `request` and has it judged: the request as it
+    /// goes on, its body, and whether a call in it is high impact.
+    async fn decided(
+        &self,
+        request: Request<Incoming>,
+        info: &mut RequestInfo,
+    ) -> Result<(Request<Full<Bytes>>, Bytes, bool), Refusal> {
+        self.admit(&request, info).await?;
+        let (request, body) = self.buffer(request).await?;
+        let high_impact = self.judge(&request, &body, info).await?;
+        Ok((self.restate(request, info), body, high_impact))
+    }
+
+    /// Sends `request` to its connector, waiting for the answer's head
+    /// no longer than the request timeout.
+    async fn send_within(
+        &self,
+        request: Request<Full<Bytes>>,
+    ) -> Result<Response<ResponseBody>, Refusal> {
+        let limit = self.gateway.inner.config.ingress.request_timeout;
+        match tokio::time::timeout(limit, self.gateway.send(request)).await {
+            Ok(Ok(response)) => Ok(response),
             Ok(Err(error)) => Err(refusal_for(&error)),
             Err(_) => Err(Refusal::new(
                 "TW-I006",

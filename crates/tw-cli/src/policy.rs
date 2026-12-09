@@ -17,6 +17,9 @@
 //! shadow = ["/mcp/payments"]        # optional: on these paths a call the
 //!                                   # policy would deny goes on, and the
 //!                                   # audit log says why (would_deny)
+//! filter_lists = ["/mcp"]           # optional: on these paths tools/list
+//!                                   # holds only the tools the caller may
+//!                                   # call (ADR 0022)
 //!
 //! [[rules]]                         # forbid wins over permit
 //! effect = "permit"                 # or "forbid"
@@ -74,6 +77,8 @@ struct File {
     user_tools: Vec<String>,
     #[serde(default)]
     shadow: Vec<String>,
+    #[serde(default)]
+    filter_lists: Vec<String>,
     #[serde(default)]
     rules: Vec<RulePart>,
 }
@@ -170,8 +175,13 @@ pub(crate) fn parse(text: &str, at: &str) -> Result<Policy, Problems> {
         .enumerate()
         .map(|(i, r)| rule(r, &format!("{at} rule {}", i + 1), &mut problems))
         .collect();
-    let bad_shadow = file.shadow.iter().filter(|p| !p.starts_with('/'));
-    problems.extend(bad_shadow.map(|p| format!("{at} shadow: {p:?}: start it with /")));
+    for (name, paths) in [
+        ("shadow", &file.shadow),
+        ("filter_lists", &file.filter_lists),
+    ] {
+        let bad = paths.iter().filter(|p| !p.starts_with('/'));
+        problems.extend(bad.map(|p| format!("{at} {name}: {p:?}: start it with /")));
+    }
     let policy = Policy {
         rules,
         default,
@@ -179,6 +189,7 @@ pub(crate) fn parse(text: &str, at: &str) -> Result<Policy, Problems> {
         user_tools: file.user_tools,
         baseline: file.baseline.unwrap_or(true),
         shadow: file.shadow,
+        filter_lists: file.filter_lists,
     };
     problems.is_empty().then_some(policy).ok_or(problems)
 }
