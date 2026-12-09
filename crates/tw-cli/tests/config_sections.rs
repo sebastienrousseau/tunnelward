@@ -43,6 +43,34 @@ fn agent_auth_checks_ok_or_lists_its_problems() -> Res<()> {
 }
 
 #[test]
+fn an_issuers_client_marker_checks_ok_or_is_a_problem() -> Res<()> {
+    let dir = pki_dir("agents-marker")?;
+    std::fs::write(dir.join("keys.json"), r#"{"keys":[]}"#)?;
+    let section = |marker: &str| {
+        format!(
+            "[agents]\nresource = \"https://mcp.example.org\"\n\
+             [[agents.issuers]]\nissuer = \"https://as.example.org\"\njwks = \"keys.json\"\n\
+             client_claim = {marker}\n"
+        )
+    };
+    let good = write_config(
+        &dir,
+        &section(r#"{ name = "token_use", value = "client" }"#),
+    )?;
+    let out = tunnelward(&["config", "check", &good.to_string_lossy()])?;
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    let bad = write_config(&dir, &section(r#"{ name = "", value = "client" }"#))?;
+    let out = tunnelward(&["config", "check", &bad.to_string_lossy()])?;
+    let errors = text(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{errors}");
+    assert!(
+        errors.contains("issuer \"https://as.example.org\": client_claim: give a name and a value"),
+        "{errors}"
+    );
+    Ok(std::fs::remove_dir_all(dir)?)
+}
+
+#[test]
 fn a_signed_provider_snapshot_checks_ok_and_a_tampered_one_does_not() -> Res<()> {
     let dir = pki_dir("providers")?;
     let key = dir.join("signing.key");

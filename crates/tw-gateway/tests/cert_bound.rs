@@ -32,6 +32,7 @@ async fn gateway(issuer: &Signer) -> Res<String> {
         vec![Issuer {
             issuer: ISSUER.into(),
             keys: Arc::new(keys),
+            client_claim: None,
         }],
     );
     auth.certificate_bound = true;

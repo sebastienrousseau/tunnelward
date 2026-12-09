@@ -3,7 +3,7 @@
 
 # ADR 0021: Delegated identity and a rate per OAuth client
 
-- Status: Accepted, implemented in 0.0.35
+- Status: Accepted, implemented in 0.0.35; amended in 0.0.36 (an issuer's own client claim, the protocol limits)
 - Date: 2026-12-09
 
 ## Context
@@ -93,3 +93,19 @@ rule 2).
 - The frame, stream and queue limits of `tw-proto` (`Limits`) are still
   not settable from the gateway file; they bound the protocol both
   sides speak, and changing one needs its own decision.
+
+## Amendment (0.0.36)
+
+Both gaps above are closed.
+
+- **An issuer's own client claim.** `[[agents.issuers]] client_claim =
+  { name, value }` names the claim that marks that issuer's
+  client-credentials tokens (`tunnelward_gateway::ClientClaim` on
+  `Issuer`). A token whose claim is that value, or an array holding it,
+  reads as a client, beside the conventions above. An issuer that marks
+  clients no way at all still has them read as users.
+- **The protocol limits.** `[limits.protocol]` sets each of
+  `tw-proto`'s `Limits` and the stream limits a gateway grants, with
+  the defaults unchanged; a zero, or a window over HTTP/2's 2^31 - 1, is
+  refused. The `Accept` frame now refuses such a window too: h2 panics
+  on one.

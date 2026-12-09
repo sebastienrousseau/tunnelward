@@ -24,8 +24,10 @@ How the gateway reads the claims each provider uses:
 The client claim is what tool policy matches as `agent`. The next row
 is how the gateway tells a client-credentials token from a user's, for
 `user_tools` (chapter 5); Keycloak's is checked live, the others by unit
-tests. A provider that marks clients none of these ways has them read
-as users.
+tests. For a provider that marks clients another way, name its claim
+on the issuer: `client_claim = { name = "token_use", value = "client" }`
+under `[[agents.issuers]]`, for a claim that is that value or an array
+holding it. Without one, its clients read as users.
 
 **Tested:**
 

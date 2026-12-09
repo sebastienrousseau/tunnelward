@@ -24,6 +24,7 @@ use http::header::AUTHORIZATION;
 pub(crate) use bind::Request;
 pub use bind::TokenRule;
 pub(crate) use jwk::Alg;
+pub use jwt::ClientClaim;
 pub use keys::{KeyError, KeySet};
 
 /// Standard base64 with padding, as Structured Fields byte sequences use.
@@ -67,9 +68,19 @@ pub struct Issuer {
     pub issuer: String,
     /// Its signing keys.
     pub keys: Arc<KeySet>,
+    /// The claim that marks a client acting for itself in its tokens,
+    /// for an issuer outside the conventions [`Caller::subject_kind`]
+    /// knows (ADR 0021).
+    pub client_claim: Option<ClientClaim>,
 }
 
 impl AgentAuth {
+    /// The client marker of the issuer named `iss`, if it has one.
+    fn client_claim(&self, iss: &str) -> Option<&ClientClaim> {
+        let issuer = self.issuers.iter().find(|i| i.issuer == iss)?;
+        issuer.client_claim.as_ref()
+    }
+
     /// `resource` accepting tokens from `issuers`, no scopes required,
     /// 60 s of leeway, no token rules, a 60 s `DPoP` window, delegation
     /// chains of up to [`MAX_DELEGATION`] actors.
@@ -131,7 +142,7 @@ impl AgentAuth {
     pub(crate) fn token(&self, raw: &str, now: SystemTime) -> Result<Caller, String> {
         let claims = self.verified(raw, now)?;
         Ok(Caller {
-            subject_kind: claims.subject_kind(),
+            subject_kind: claims.subject_kind(self.client_claim(&claims.iss)),
             client_id: claims.client(),
             subject: claims.sub,
             claims: claims.other,
@@ -300,7 +311,7 @@ pub(crate) fn check(
         once,
         bound: bind::is_bound(claims),
         actors,
-        subject_kind: claims.subject_kind(),
+        subject_kind: claims.subject_kind(auth.client_claim(&claims.iss)),
     })
 }
 

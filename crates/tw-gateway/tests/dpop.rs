@@ -37,6 +37,7 @@ async fn gateway(issuer: &Signer, state: Arc<dyn SharedState>) -> Res<String> {
         vec![Issuer {
             issuer: ISSUER.into(),
             keys: Arc::new(keys),
+            client_claim: None,
         }],
     );
     auth.token_rules = vec![TokenRule {
