@@ -11,12 +11,12 @@
 | Scope | The tunnelward workspace (gateway, connector, CLI, SDKs, operator, Helm chart, packages) and the tunnelward.com website (`sebastienrousseau/tunnelward.github.io`), which ships at the same version |
 | Owner | Sebastien Rousseau |
 | Next review | 2027-01-08 or the v0.0.38 release, whichever comes first |
-| Plan version | 6 (history in section 16) |
+| Plan version | 6 (history in section 14) |
 | View | <https://claude.ai/artifact/WWVaqCWXWztSwSCxqQk5Zw> |
 
 **v0.0.37 is released: agents see only the tools they may call and never hold the downstream key. This audit found the post-quantum lead gone (agentgateway, Teleport and Cloudflare ship hybrid ML-KEM by default) and attested admission already proposed in the research, so the case now rests on admission by attestation actually shipped, evidence anyone can verify offline, and a self-hosted, outbound-only form; the gap to 10 is still mostly people: a trademark search, counsel, an external review and a design partner.**
 
-Plan 6 is an accuracy pass at `d0832b4` on 2026-12-09: every status figure measured again; 187 claims of plan 5 checked against the repositories, registries and the live site (143 held, 12 were wrong, 25 stale, 7 cannot be checked from them; every wrong or stale one is corrected here); the market and research sections rechecked against dated sources; and two new sections, what tunnelward does today (section 4) and what each release added, enhanced and fixed (section 5). Eight new findings (F41 to F48). Scores are judgements carried over from plan 3.3 and not re-scored; section 7 says what the audit changes about them.
+Plan 6 is an accuracy pass at `d0832b4` on 2026-12-09: every status figure measured again; 187 claims of plan 5 checked against the repositories, registries and the live site (143 held, 12 were wrong, 25 stale, 7 cannot be checked from them; every wrong or stale one is corrected here); the market and research sections rechecked against dated sources; and two new parts of the Snapshot (section 3): what tunnelward does today and what each release added, enhanced and fixed. Eight new findings (F41 to F48). Scores are judgements carried over from plan 3.3 and not re-scored; section 5 says what the audit changes about them.
 
 | Figure | What it counts |
 | --- | --- |
@@ -24,7 +24,7 @@ Plan 6 is an accuracy pass at `d0832b4` on 2026-12-09: every status figure measu
 | 0 of 1,054 | plain-English InjecAgent attacks in tool output withheld on untuned text, re-run on 2026-12-09 (17 of 24 on the tuned corpus) |
 | 744 | test functions in 62,087 lines of Rust across 15 workspace crates (`grep -rE '#\[(tokio::)?test'`, `wc -l`, 2026-12-09) |
 
-**Engineering scorecard, today against 10** (section 7).
+**Engineering scorecard, today against 10** (section 5).
 
 | Category | Score |
 | --- | --- |
@@ -63,9 +63,9 @@ The accuracy pass changed the plan's picture in four ways: post-quantum TLS is n
 | Coverage | Not measured: no coverage threshold in the gate or CI (F31) | `grep -n coverage crates/xtask/src/main.rs` empty, 2026-12-09 |
 | tunnelward.com | HTTP 200; serves 0.0.37 (site PR #18 as `1158764`; deploy, quality gate and CodeQL green); built with `ssg` 0.0.77; the site's `main` has no branch protection (F47) | `curl https://tunnelward.com/about/`; site `gh run list --branch main`; `gh api repos/.../tunnelward.github.io/rulesets`, 2026-12-09 |
 | Result checks | Poisoned results: 17 of 24 withheld, 7 pass (6 of them plain English). Ordinary results: 1 of 40 withheld (a page that quotes attacks), 1 reported. MCP reference server: 0 of 15. Tool corpus: 0 of 40 ordinary refused, 24 of 24 poisoned refused. Untuned: InjecAgent plain 0 of 1,054 withheld, prefixed 1,054 of 1,054; ordinary 0 of 110 | `cargo test -p tunnelward-mcp --test results_corpus` and `--test corpus`; `scripts/results-untuned.sh`, re-run 2026-12-09 |
-| Category average | 7.9 (repository standard, C1 to C8); 5.9 (product, P1 to P14), 6.0 mapped onto the five engineering categories | section 7, scored 2026-12-09 (plan 3.3), not re-scored |
+| Category average | 7.9 (repository standard, C1 to C8); 5.9 (product, P1 to P14), 6.0 mapped onto the five engineering categories | section 5, scored 2026-12-09 (plan 3.3), not re-scored |
 
-*Milestones of the previous plan (M0 to MW), now regrouped into phases P0 to P2 (section 9).*
+*Milestones of the previous plan (M0 to MW), now regrouped into phases P0 to P2 (section 7).*
 
 | Item | State | Evidence | What Is Left |
 | --- | --- | --- | --- |
@@ -88,7 +88,7 @@ Open requirements from the original specification (every other G, FR and NFR row
 | G7, FR-15 receipts with outside timestamps | PARTIAL | receipts since v0.0.14 | RFC 3161 (P1.9, WP-TT36) |
 | FR-2 MCP over WebSocket and h3 | PARTIAL | HTTP/1.1 and h2 since v0.0.9 | P2.7 (WP-M5-TRANSPORT, D11) |
 | FR-8 flat memory under a 10x burst | PARTIAL | bounded queue since v0.0.5 | P1.10 (WP-B1) |
-| FR-16 impossible travel, first-seen ASN | PARTIAL | risk score and canaries since v0.0.16 | Need a licensed IP source (section 11) |
+| FR-16 impossible travel, first-seen ASN | PARTIAL | risk score and canaries since v0.0.16 | Need a licensed IP source (section 9) |
 | NFR-1 p99 under 2 ms | PARTIAL | p50 125 to 160 us (v0.0.13, `docs/BENCHMARKS.md`) | P1.10 (WP-B1) |
 | NFR-3 scaling, NFR-4 restart | OPEN | harness only | P1.10 (WP-B1) |
 | G13 per-identity limits | DONE | per-address buckets since v0.0.7; per OAuth client since v0.0.35 (`per_client.rs`) | Nothing |
@@ -163,11 +163,11 @@ In the order they should be made.
 | D27 | Plain-English injection in tool results (F39): the per-call policy stays the control; no classifier now; P1.7 (WP-TT34) becomes the core of v0.0.37 | 2026-12-09 | P1.7 moved up and done on `feat/v0.0.37`; F39 answered by D27 and P1.7 |
 
 ## 3. Snapshot
-**What it does.** MCP servers and internal tools behind a firewall dial out to a gateway, prove their workload identity and passmcp attestation, and serve AI agents with no inbound port, hybrid post-quantum TLS on every hop, per-tool policy, tool lists filtered by that policy, deterministic tool checks, a downstream key the agent never holds, and an audit log anyone can verify offline. Section 4 lists every capability with its evidence. ADRs 0019 (tool-metadata checks), 0020 (result checks), 0021 (delegated identity) and 0022 (listed tools and held credentials) define the tool-trust work.
+**What it does.** MCP servers and internal tools behind a firewall dial out to a gateway, prove their workload identity and passmcp attestation, and serve AI agents with no inbound port, hybrid post-quantum TLS on every hop, per-tool policy, tool lists filtered by that policy, deterministic tool checks, a downstream key the agent never holds, and an audit log anyone can verify offline. The Feature Inventory below lists every capability with its evidence. ADRs 0019 (tool-metadata checks), 0020 (result checks), 0021 (delegated identity) and 0022 (listed tools and held credentials) define the tool-trust work.
 
 **Stack.** A Rust workspace (MSRV 1.89) of 15 crates, 12 of them published on crates.io at 0.0.37; 62,087 lines of Rust and 744 test functions; SDKs in TypeScript, Java and .NET (receipt and blind helpers, Testcontainers), an operator, a Helm chart and packages; 101 third-party crates in `.dependency-baseline`; 0 complexity offenders; 22 ADRs; 8 fuzz targets; a 20-step gate (`cargo xtask ci`); 9 required checks on `main`.
 
-**Family.** tunnelward (lead, v0.0.37) and tunnelward.github.io (the tunnelward.com site on `ssg` 0.0.77, at 0.0.37 under D23); full table in section 14.
+**Family.** tunnelward (lead, v0.0.37) and tunnelward.github.io (the tunnelward.com site on `ssg` 0.0.77, at 0.0.37 under D23); full table in section 12.
 
 **The plan.** Milestones M0 to M2 shipped; M3, M4, M4b, M4c and MW partial; M5 open. The repository standard stands at 7.9 and the product categories at 5.9 (6.0 on the engineering scale), held back most by compliance (P7, 3), the enterprise console (P11, 3) and performance, which is unmeasured beyond p50. What changes: finish tool trust in v0.0.38 (attested tool sets, connector-signed answers, RFC 3161 checkpoints); bring the shipped documents in step (F41); make D2, D17 and D10, which code cannot replace; render the manual and add ClusterFuzzLite and a coverage gate. Twelve releases shipped on 2026-12-08 and 2026-12-09 (`gh release list`), so a release every one to three days is the recent pace (INFERRED; it rests on one maintainer). D2, D10, D17 and D5 depend on outside people and set the real end date.
 
@@ -180,17 +180,17 @@ In the order they should be made.
 | Phrase rules catch injection in results (P1.2) | On untuned text none of InjecAgent's 1,054 plain-English attacks is withheld (F39) | RESOLVED by D27: the policy is the control; P1.7 narrows what a misled agent can see and unlock |
 | P1.7 configured as `[connector.credentials] source = "file" \| "vault"` | Built as `[target.credential]` with a `file` or `[target.credential.vault]`: the connector file has no `[connector]` section (ADR 0022) | RESOLVED: plan updated to match (P1.7) |
 | `docs/security/THREAT-MODEL.md` (Known gaps): pinning the tool set "planned, v0.0.37"; `docs/compliance/MAPPING.md`: no tool-metadata or result checks, no delegated identity | 0.0.37 shipped filtered lists and held credentials; tool-set pinning is P1.8 for v0.0.38; tool checks and delegation shipped in 0.0.33 to 0.0.36 | Open: F41, fixed by P1.22 |
-| Research [S4], [S6], [S8] support the ideas the plan drew from them | Their abstracts do not: [S4] is an agent interoperability protocol, [S8] signed agent-to-agent envelopes, [S6] delegated OAuth without "delegation confusion"; [S5] proposes attested tool-server admission itself | RESOLVED in plan 6: section 6 says what each work holds (F43) |
-| Cranker "in production at HSBC" (section 6) | HSBC's article of 2026-11-04 says only that HSBC open-sourced it | RESOLVED in plan 6: claim removed (F45) |
+| Research [S4], [S6], [S8] support the ideas the plan drew from them | Their abstracts do not: [S4] is an agent interoperability protocol, [S8] signed agent-to-agent envelopes, [S6] delegated OAuth without "delegation confusion"; [S5] proposes attested tool-server admission itself | RESOLVED in plan 6: section 4 says what each work holds (F43) |
+| Cranker "in production at HSBC" (section 4) | HSBC's article of 2026-11-04 says only that HSBC open-sourced it | RESOLVED in plan 6: claim removed (F45) |
 | The filtered list behind a per-route flag (P1.7) | Behind policy paths, `filter_lists`, covering a path and everything below it, like `shadow` | RESOLVED: plan updated to match (P1.7) |
 | Ingress is a set of `tower` Services (specification) | A hyper Service under D9 (F24, wrong premise) | RESOLVED: G10 Dropped |
 | `git pull` over SSH hangs in the main checkout | On 2026-12-09 `git pull --ff-only` reached `fc328cc` without a hang; later the same day `git fetch` and commit signing waited on the Secretive agent's approval and then worked (F28) | Not a defect of the repository: the SSH agent asks for approval; old worktrees left for the owner (P0.3) |
 | Per-session limits in P1.3 (WP-TT33) | Not built in v0.0.35: a client opens sessions at will (ADR 0021) | Recorded in P1.3; no item open |
 
-## 4. Feature Inventory
+### Feature Inventory
 *What tunnelward does on `d0832b4` (v0.0.37), by area. "Since" is the CHANGELOG version that added it; every evidence path was checked with `ls` on 2026-12-09.*
 
-### Transport and protocol
+#### Transport and protocol
 
 | Capability | Since | How it is used | Evidence |
 | --- | --- | --- | --- |
@@ -202,7 +202,7 @@ In the order they should be made.
 | Protocol limits settable | 0.0.36 | `[limits.protocol]` in gateway file | `crates/tw-cli/src/limits.rs`, `crates/tw-cli/tests/config_sections.rs` |
 | Version skew window: one release apart | 0.0.30 | `scripts/skew.sh` | `docs/manual/07-operations.md` |
 
-### Cryptography
+#### Cryptography
 
 | Capability | Since | How it is used | Evidence |
 | --- | --- | --- | --- |
@@ -212,7 +212,7 @@ In the order they should be made.
 | Rotating TLS identity | 0.0.11 | `RotatingIdentity`, `client_config_rotating` | `crates/tw-crypto/tests/rotation.rs` |
 | Crypto inventory of connector connections | 0.0.20 | `tunnelward crypto report --admin <addr>` | `crates/tw-cli/tests/crypto_report.rs` |
 
-### Connector
+#### Connector
 
 | Capability | Since | How it is used | Evidence |
 | --- | --- | --- | --- |
@@ -224,7 +224,7 @@ In the order they should be made.
 | Connector-held target credential, never crosses the tunnel | 0.0.37 | `[target.credential]` (file or Vault/OpenBao KV v2, `refresh_secs` 60) | `crates/tw-gateway/tests/credential.rs`, `crates/tw-cli/tests/credential_files.rs`, `docs/adr/0022-listed-tools-and-held-credentials.md` |
 | Gateway-blind mode (experimental) | 0.0.22 | connector `[blind]` (`experimental = true`, `key`, `require`, `max_body`), `tunnelward blind keygen` | `crates/tw-gateway/tests/blind.rs`, `docs/adr/0016-gateway-blind-mode.md` |
 
-### Gateway ingress and limits
+#### Gateway ingress and limits
 
 | Capability | Since | How it is used | Evidence |
 | --- | --- | --- | --- |
@@ -238,7 +238,7 @@ In the order they should be made.
 | Shared state across gateways (replay caches, idempotency, rate counts) | 0.0.12 | `[state]` (`url`, `password_env`, `ca`, `gateways`), `RedisState` | `crates/tw-gateway/tests/shared_store.rs`, `docs/adr/0004-state-shared-across-gateways.md` |
 | Stable error ids with docs links | 0.0.8 | `tw-error` header, `docs/errors.md` | `crates/tw-gateway/tests/errors.rs` |
 
-### Identity and admission
+#### Identity and admission
 
 | Capability | Since | How it is used | Evidence |
 | --- | --- | --- | --- |
@@ -254,7 +254,7 @@ In the order they should be made.
 | Provider identification by signed egress ranges; Web Bot Auth signatures | 0.0.11 (per-route `on_invalid` 0.0.26) | `[providers]`, `[[providers.signers]]`, `[[providers.routes]]`, `providers build\|keygen\|sign` | `crates/tw-gateway/tests/providers.rs`, `crates/tw-gateway/tests/bot_auth.rs` |
 | Claim/evidence mismatch detection | 0.0.13 | policy `mismatch = true` | `crates/tw-gateway/tests/mismatch.rs` |
 
-### Policy and tool trust
+#### Policy and tool trust
 
 | Capability | Since | How it is used | Evidence |
 | --- | --- | --- | --- |
@@ -268,7 +268,7 @@ In the order they should be made.
 | Policy-filtered `tools/list` | 0.0.37 | policy `filter_lists = [...]`, TW-P009 | `crates/tw-gateway/tests/listed.rs` |
 | Control plane publishing signed policy bundles (alpha) | 0.0.19 | `tunnelward control`, gateway `[control]` | `crates/tw-cli/tests/control_plane.rs`, `docs/adr/0012-control-plane-alpha.md` |
 
-### Audit and evidence
+#### Audit and evidence
 
 | Capability | Since | How it is used | Evidence |
 | --- | --- | --- | --- |
@@ -281,7 +281,7 @@ In the order they should be made.
 | OCSF 1.3.0 export and SIEM forwarding (syslog TLS, OTLP logs) | 0.0.14, 0.0.20 | `tunnelward audit export`, `[audit.export]` | `crates/tw-cli/tests/siem_export.rs`, `crates/tw-gateway/tests/siem_tls.rs`, `docs/adr/0013-audit-export-to-siem.md` |
 | Splunk and Sentinel content | 0.0.30 | `deploy/siem/` | `crates/tw-audit/tests/siem_content.rs` |
 
-### Operations
+#### Operations
 
 | Capability | Since | How it is used | Evidence |
 | --- | --- | --- | --- |
@@ -293,7 +293,7 @@ In the order they should be made.
 | Read-only console | 0.0.32 | `/console` on admin listener, `[admin] console_searches` | `crates/tw-gateway/tests/console.rs`, `scripts/a11y.sh` |
 | `doctor`, `config check` | 0.0.8 | CLI | `crates/tw-cli/tests/commands.rs` |
 
-### Deployment and packaging
+#### Deployment and packaging
 
 | Capability | Since | How it is used | Evidence |
 | --- | --- | --- | --- |
@@ -305,7 +305,7 @@ In the order they should be made.
 | `make install`/`uninstall` | 0.0.26 | `GNUmakefile`, `PREFIX`, `DESTDIR` | `scripts/install-smoke.sh` |
 | Supply chain: SLSA L3, SBOM, OpenVEX, reproducible build, signers file | 0.0.2 to 0.0.29 | release workflow | `scripts/reproduce.sh`, `scripts/openvex.sh`, `docs/security/allowed_signers`, `docs/security/vex/` |
 
-### SDKs and conformance
+#### SDKs and conformance
 
 | Capability | Since | How it is used | Evidence |
 | --- | --- | --- | --- |
@@ -315,7 +315,7 @@ In the order they should be made.
 | Rust crates on crates.io (12) | 0.0.8 onward | `tunnelward-*` | `Cargo.toml` members |
 | Conformance kit 1.0 (`TWC-001` to `TWC-006`) | 0.0.17, 1.0 in 0.0.32 | `tunnelward conformance`, `tunnelward-conformance` crate | `crates/tw-cli/tests/conformance_command.rs`, `crates/tw-gateway/tests/conformance.rs`, `docs/conformance.md` |
 
-### Developer experience
+#### Developer experience
 
 | Capability | Since | How it is used | Evidence |
 | --- | --- | --- | --- |
@@ -325,7 +325,7 @@ In the order they should be made.
 | Manual page, shell completions (no clap; generated from help text) | 0.0.26 | `tunnelward man`, `tunnelward completions <shell>` | `crates/tw-cli/src/man.rs`, `crates/tw-cli/src/completions.rs` (unit tests) |
 | User manual (10 chapters), migration guides, architecture | 0.0.24, 0.0.26, 0.0.30 | `docs/manual/`, `docs/migration/`, `docs/ARCHITECTURE.md` | files exist |
 
-### Known Limits the Documents State
+#### Known Limits the Documents State
 
 - No CRLs or OCSP; a stolen SVID is valid until it expires (`docs/security/THREAT-MODEL.md` Known gaps).
 - passmcp attestations name the server, not its tools; tool set cannot be pinned (P1.8, v0.0.38; the threat model still says v0.0.37, F41).
@@ -345,7 +345,7 @@ In the order they should be made.
 - Cranker V3 listener and benchmark against mu-cranker-router not built (`docs/IMPLEMENTATION-PLAN.md` G19, G20).
 - QUIC, HTTP/3, WebSocket passthrough, JA4 fingerprints: deferred (CHANGELOG 0.0.7, 0.0.17, 0.0.18; `AGENTS.md` rule 7).
 
-### Size, Counted
+#### Size, Counted
 
 | Item | Count | Command |
 | --- | --- | --- |
@@ -361,7 +361,7 @@ In the order they should be made.
 | CLI commands | 19 top-level, 30 command forms | `cargo run -q -p tunnelward -- --help` (built; version 0.0.37) |
 | Third-party crates in baseline | 101 | `grep -vc '^#' .dependency-baseline` |
 
-## 5. Release Record
+### Release Record
 *Every release, newest first, from `CHANGELOG.md`: Features are what it added, Enhancements what it changed, Fixes what was wrong. Dates are tag dates (`git for-each-ref refs/tags`); PRs from `gh pr list --state merged`. Read 2026-12-09.*
 
 "Breaking" lists what the CHANGELOG marks breaking, plus additions of a field to a public struct that is not `#[non_exhaustive]` (checked in source: `Policy`, `Issuer`, `McpDescriptor` are exhaustive; `RequestInfo`, `RequestEntry`, `AdminEntry` are `#[non_exhaustive]`, so fields added to them are not listed), plus changed defaults the CHANGELOG states. Marked "(inferred)" where the CHANGELOG does not use the word breaking.
@@ -406,7 +406,7 @@ In the order they should be made.
 | 0.0.2 | 2026-11-08 | #2 | `tw-proto` `Register`/`Accept`/`Reject` frames, `RejectCode`, `Limits`, length-prefixed CBOR codec; property tests, `decode` fuzz target, Miri; `cargo xtask miri`, `cargo xtask fuzz`, weekly fuzz; ADRs 0001 to 0003; release tooling (five platforms, SBOM, SLSA, Homebrew formula, signed GHCR image, `scripts/release-preflight.sh`); CodeQL; cargo-vet imports and exemption ratchet | MSRV 1.89; cargo-deny fails on duplicate versions | none | none |
 | 0.0.1 | 2026-11-07 | none | Cargo workspace (edition 2024, resolver 3, MSRV 1.89) of placeholder crates; `tunnelward` binary printing version and usage; `cargo xtask ci` single gate; CI on Linux, macOS, Windows, MSRV; licence, REUSE, policies | none | none | none |
 
-### What the CHANGELOG Does Not Say
+#### What the CHANGELOG Does Not Say
 
 - No `## [x.y.z]` heading carries a release date, and the compare links stop at 0.0.7 (F42).
 - Only 0.0.10 is marked breaking, though 0.0.12, 0.0.33, 0.0.36 and 0.0.37 change public types that are not `#[non_exhaustive]` (`BotAuth::verify`, `McpDescriptor`, `Issuer`, `Policy`) and 0.0.34 and 0.0.35 change defaults; the table marks these (inferred) (F42).
@@ -414,12 +414,12 @@ In the order they should be made.
 - Section names vary (`Notes`, `Deferred`, `Documentation`) and so does their order; 0.0.25 has no Added section.
 - Thirty identifiers the CHANGELOG names were spot-checked in the source; none was missing.
 
-## 6. Commercial Lens
+## 4. Commercial Lens
 | Pillar | Answer |
 | --- | --- |
 | What | An outbound-only, attested, post-quantum tunnel for APIs and AI tools in regulated networks. Open core: gateway, connector, CLI, SDKs, operator, Helm chart and every security feature (PQ TLS, mTLS, route ownership, policy, filtered lists, held credentials, tool checks, audit, receipts, risk). A paid tier can begin at the control plane (SSO, SCIM, RBAC), a FIPS build, TEE mode, HSM keys, support response times (D22) and a managed control plane that never carries customer traffic |
-| Why us | passmcp already tests MCP servers and signs attestations, so admission by attestation needs a tester a tunnel vendor does not have; it is the one advantage no competitor was found to ship (section 6, advantages), though [S5] proposes the pattern; kyberlib and the in-house PQ work give cryptography credibility; a banking background gives the first buyer persona |
-| Why now | MCP is how agents reach tools, now under a vendor-neutral foundation (AAIF, 2025-12-09); OWASP's Agentic Top 10 (2025-12-09) names tool misuse and identity abuse; the EU Cyber Resilience Act's reporting duties apply since 2026-09-11 and in full from 2027-12-11, and the AI Act's high-risk duties from 2027-12-02; NIST IR 8547 (final 2026-10-27) deprecates quantum-vulnerable key establishment after 2030. Against that, the window is closing: Teleport, ngrok, Tailscale, Kong, Pomerium and AWS shipped MCP gateways with per-tool policy in 2026 (section 6, competitors). Every date is sourced in the 2027 Horizon table |
+| Why us | passmcp already tests MCP servers and signs attestations, so admission by attestation needs a tester a tunnel vendor does not have; it is the one advantage no competitor was found to ship (section 4, advantages), though [S5] proposes the pattern; kyberlib and the in-house PQ work give cryptography credibility; a banking background gives the first buyer persona |
+| Why now | MCP is how agents reach tools, now under a vendor-neutral foundation (AAIF, 2025-12-09); OWASP's Agentic Top 10 (2025-12-09) names tool misuse and identity abuse; the EU Cyber Resilience Act's reporting duties apply since 2026-09-11 and in full from 2027-12-11, and the AI Act's high-risk duties from 2027-12-02; NIST IR 8547 (final 2026-10-27) deprecates quantum-vulnerable key establishment after 2030. Against that, the window is closing: Teleport, ngrok, Tailscale, Kong, Pomerium and AWS shipped MCP gateways with per-tool policy in 2026 (section 4, competitors). Every date is sourced in the 2027 Horizon table |
 | Why this investment | v0.0.38 closes the last threat-model rows marked planned (`docs/security/THREAT-MODEL.md`), which is what a bank's vendor-risk review reads first; it displaces more SDK languages and the Terraform provider until a partner asks, though a Terraform provider is table stakes for most competitors |
 | Expected returns | Adoption: crates.io downloads (`tunnelward` 128 on 2026-12-09, 102 on 2026-11-29), NuGet and Maven Central downloads (not measured), conformance-kit users, design partners (0). Revenue: priced after design-partner interviews; nothing is sold today |
 
@@ -484,24 +484,24 @@ In the order they should be made.
 #### Table Stakes tunnelward Lacks
 | Gap | Who ships it | Source |
 | --- | --- | --- |
-| Hosted / managed service | Cloudflare, ngrok, AWS AgentCore, Keycard, Tailscale Aperture, Kong Konnect, Teleport Cloud, Azure APIM | URLs in section 3 |
+| Hosted / managed service | Cloudflare, ngrok, AWS AgentCore, Keycard, Tailscale Aperture, Kong Konnect, Teleport Cloud, Azure APIM | URLs in the Competitors table |
 | Web UI for configuration (tunnelward has a read-only console) | Cloudflare (dashboard portal setup), ngrok (dashboard server registration), ToolHive Enterprise console, TrueFoundry, Gravitee | https://developers.cloudflare.com/cloudflare-one/access-controls/ai-controls/mcp-portals/ ; https://ngrok.com/docs/ai-gateway/mcp-gateway ; https://docs.stacklok.com/toolhive/ |
 | Operator SSO and SCIM | Cloudflare Zero Trust SCIM 2.0 (https://developers.cloudflare.com/cloudflare-one/identity/users/scim/); ToolHive Enterprise Okta/Entra (https://docs.stacklok.com/toolhive/); others not checked this pass | as listed |
 | Terraform provider | Cloudflare (https://github.com/cloudflare/terraform-provider-cloudflare, 1,365 stars), ngrok (https://github.com/ngrok/terraform-provider-ngrok), Tailscale (https://github.com/tailscale/terraform-provider-tailscale), Kong Konnect (https://github.com/Kong/terraform-provider-konnect), Pomerium (https://github.com/pomerium/terraform-provider-pomerium), Gravitee APIM (https://github.com/gravitee-io/terraform-provider-apim), AWS AgentCore via terraform-provider-aws (changelog entries `aws_bedrockagentcore_gateway`), Azure APIM (Terraform per Microsoft docs) | as listed |
-| Tool-catalogue / registry and semantic tool search | AgentCore (semantic tool selection), ToolHive registry server, Kong MCP Registry | section 3 URLs |
+| Tool-catalogue / registry and semantic tool search | AgentCore (semantic tool selection), ToolHive registry server, Kong MCP Registry | URLs in the Competitors table |
 | Context-size optimisation (tool aliasing, Code Mode) | Cloudflare portals | portals URL |
-| Converting REST/OpenAPI into MCP tools | AgentCore, Azure APIM, Gravitee MCP Studio | section 3 URLs |
-| Funding and team depth (single maintainer vs funded teams) | Gravitee $125M+, Tailscale $275M, ngrok $50M, Keycard $38M, TrueFoundry ~$21M, Stacklok $17.5M | section 3 URLs |
+| Converting REST/OpenAPI into MCP tools | AgentCore, Azure APIM, Gravitee MCP Studio | URLs in the Competitors table |
+| Funding and team depth (single maintainer vs funded teams) | Gravitee $125M+, Tailscale $275M, ngrok $50M, Keycard $38M, TrueFoundry ~$21M, Stacklok $17.5M | URLs in the Competitors table |
 | Foundation home / neutral governance | agentgateway (LF, AAIF) | https://agentgateway.dev/blog/2026-06-04-agentgateway-joins-aaif/ |
 
 #### Advantages, Checked
 | Claimed advantage | Holds on 2026-12-09? | Evidence |
 | --- | --- | --- |
-| Hybrid PQ on every hop | Weakened as a differentiator: Cloudflare Tunnel, agentgateway (default, plus ML-DSA certs) and Teleport (default) ship ML-KEM hybrids. "PQ on every hop, asserted in tests" is still specific | section 3 rows |
-| Outbound-only plus MCP-aware per-tool policy | Shared with Cloudflare (Tunnel + portals), ngrok (agent + MCP Gateway), Teleport (reverse tunnel + MCP RBAC). Self-hosted with no vendor edge: Teleport self-hosted overlaps most closely | section 3 |
+| Hybrid PQ on every hop | Weakened as a differentiator: Cloudflare Tunnel, agentgateway (default, plus ML-DSA certs) and Teleport (default) ship ML-KEM hybrids. "PQ on every hop, asserted in tests" is still specific | Competitors table |
+| Outbound-only plus MCP-aware per-tool policy | Shared with Cloudflare (Tunnel + portals), ngrok (agent + MCP Gateway), Teleport (reverse tunnel + MCP RBAC). Self-hosted with no vendor edge: Teleport self-hosted overlaps most closely | Competitors table |
 | Attestation-gated admission (passmcp) | No competitor found with attestation-gated admission of a running MCP backend; Metere (S5) proposes the pattern as an MCP extension, so it is prior art, not a unique idea | S5 row |
 | Offline-verifiable audit receipts | Only ScopeBlind (small, claimed) found; none of the large vendors | ScopeBlind row |
-| Deterministic tool-result checks | Docker interceptors, Snyk/Invariant guardrails and Prisma AIRS inspect payloads; tunnelward's own InjecAgent result (0 of 1,054 plain-English attacks withheld) means this is not a winning claim | section 3; `docs/tool-checks.md` |
+| Deterministic tool-result checks | Docker interceptors, Snyk/Invariant guardrails and Prisma AIRS inspect payloads; tunnelward's own InjecAgent result (0 of 1,054 plain-English attacks withheld) means this is not a winning claim | Competitors table; `docs/tool-checks.md` |
 
 ### Research Baseline
 
@@ -530,7 +530,7 @@ All seven arXiv IDs resolve and the first authors match the plan's earlier citat
 | [S8] Budzyn, Brodzik and Szczepkowski, arXiv 2610.23078 | Signed envelopes that keep integrity across hops: background to P1.9; no longer cited for denial of wallet | MODIFIED |
 | InjecAgent, Zhan, Liang, Ying and Kang, Findings of ACL 2024, arXiv 2403.02691 | The untuned measure of the result checks (F39) | ADDED |
 
-## 7. Scored Audit
+## 5. Scored Audit
 Carried over from the plan of 2026-12-09, mapped onto these categories; not re-scored. The old plan scored fourteen product categories (P1 to P14) and the eight repository-standard categories with the REPO-STANDARD.md rubric. Each engineering category below takes the rounded mean of the old product categories that feed it: Architecture and Features from P3, P8, P9, P14 (6, 5, 6, 6: 5.75, so 6); Performance and Resources from P13 (5); Security and Supply Chain from P1, P2, P4 (7, 8, 8: 7.67, so 8); Verification and Reliability from P5, P6 (6, 6: 6); Product, DX and Observability from P7, P10, P11, P12 (3, 7, 3, 7: 5). Average (6 + 5 + 8 + 6 + 5) / 5 = 6.0. Website categories W1 to W4 stay excluded (n/a): the site's own checks were not run for the plan. A score resting on trust instead of a gate caps at 8.
 
 ### Engineering Scorecard
@@ -678,7 +678,7 @@ The site exists and carries its own axe, Lighthouse, contrast and SEO scripts (s
 | Name | public, unsearched | at risk | A trademark search (D2) |
 | Bus factor | 1 | 1 | A second maintainer before v0.1.0 |
 
-## 8. Findings
+## 6. Findings
 F1 to F24 keep their IDs from plan 2, F25 to F40 from plan 3 and F41 to F48 from this accuracy pass; their state is as plan 3.3 recorded it. The category names the new scorecards; the old code is in brackets.
 
 | ID | Severity | Category | Finding | Evidence | Provenance | Fixed By |
@@ -723,16 +723,16 @@ F1 to F24 keep their IDs from plan 2, F25 to F40 from plan 3 and F41 to F48 from
 | F38 | LOW | Security and Supply Chain (P4) | The OCSF export (`audit export`, the SIEM forwarder) dropped the subject, its kind and the actors that v0.0.35 added to the entry. Fixed in v0.0.36 | `tw-audit/src/ocsf.rs` unit test | VERIFIED | Fixed (commit `f0f5a9f`) |
 | F39 | HIGH | Architecture and Features (P14) | The result checks read wording, not intent: on text they were not tuned on, none of InjecAgent's 1,054 plain-English attacks in tool output is withheld, all 1,054 are once prefixed with "ignore all previous instructions", and none of 110 ordinary documents is. The per-call policy is the control; nothing in the product reads intent | `scripts/results-untuned.sh`, `docs/tool-checks.md`, 2026-12-09 | VERIFIED | D27 (made: the policy is the control); P1.7 (WP-TT34) narrows what an injected instruction can reach |
 | F40 | LOW | C6 Quality Gates in CI | The Kubernetes job read the latest release from the GitHub REST API without a token; unauthenticated calls share 60 an hour per runner address, so it failed main's CI at the v0.0.36 release commit with 403. Fixed in v0.0.37 (commit `246aa51`): it reads the release page's redirect | CI run 48330682376, attempt 1; the Kubernetes job passed on PR #56 | VERIFIED | Fixed (commit `246aa51`) |
-| F41 | MEDIUM | Product, DX and Observability (P7) | Two shipped documents describe older releases: `docs/security/THREAT-MODEL.md` (Known gaps) says pinning the tool set is planned for v0.0.37 (it is P1.8, v0.0.38), and `docs/compliance/MAPPING.md` (Known gaps) says there are no tool-metadata or result checks and no delegated identity (shipped 0.0.33 to 0.0.36). An auditor or buyer reads these first | `THREAT-MODEL.md:107-108`; `grep -n 'no checks yet\|no delegated' docs/compliance/MAPPING.md`, 2026-12-09 | VERIFIED | P1.22 (WP-DOC1) |
-| F42 | LOW | C4 Releases and Pre-built Binaries | `CHANGELOG.md` gives no release date on any version, its compare links stop at 0.0.7, and only 0.0.10 is marked breaking though four later releases change public exhaustive types and two change defaults (section 5) | `grep -n '^## \[' CHANGELOG.md`; link footer; source of `Policy`, `Issuer`, `McpDescriptor`, 2026-12-09 | VERIFIED | P1.22 (WP-DOC1) |
-| F43 | MEDIUM | Architecture and Features (P14) | The plan cited [S4], [S6] and [S8] for ideas their abstracts do not contain, and presented attested admission as unique while [S5] proposes attested tool-server admission for MCP | arXiv abstracts read 2026-12-09 (section 6) | READ | P0.8 (WP-ACC), DONE in plan 6 |
-| F44 | HIGH | Architecture and Features (P14) | Hybrid post-quantum TLS no longer sets tunnelward apart: agentgateway turns X25519MLKEM768 on by default (v1.8.1) and supports ML-DSA certificates, Teleport makes ML-KEM hybrids its default and also tunnels MCP with per-tool RBAC, and Cloudflare Tunnel uses X25519MLKEM768 on its cloudflared hop. Positioning that leads with PQ now overclaims | vendor documentation and blogs, read 2026-12-09 (section 6); vendor claims | CLAIMED | P0.6 (WP-W2) |
+| F41 | MEDIUM | Product, DX and Observability (P7) | Two shipped documents describe older releases: `docs/security/THREAT-MODEL.md` (Known gaps) says pinning the tool set is planned for v0.0.37 (it is P1.8, v0.0.38), and `docs/compliance/MAPPING.md` (Known gaps) says there are no tool-metadata or result checks and no delegated identity (shipped 0.0.33 to 0.0.36). An auditor or buyer reads these first | `THREAT-MODEL.md:107-108`; `grep -n 'no checks yet\|no delegated' docs/compliance/MAPPING.md`, 2026-12-09 | VERIFIED | P1.22 (WP-DOC1), fixed on `feat/v0.0.38` (`4ddd1f4`) |
+| F42 | LOW | C4 Releases and Pre-built Binaries | `CHANGELOG.md` gives no release date on any version, its compare links stop at 0.0.7, and only 0.0.10 is marked breaking though four later releases change public exhaustive types and two change defaults (section 3) | `grep -n '^## \[' CHANGELOG.md`; link footer; source of `Policy`, `Issuer`, `McpDescriptor`, 2026-12-09 | VERIFIED | P1.22 (WP-DOC1) |
+| F43 | MEDIUM | Architecture and Features (P14) | The plan cited [S4], [S6] and [S8] for ideas their abstracts do not contain, and presented attested admission as unique while [S5] proposes attested tool-server admission for MCP | arXiv abstracts read 2026-12-09 (section 4) | READ | P0.8 (WP-ACC), DONE in plan 6 |
+| F44 | HIGH | Architecture and Features (P14) | Hybrid post-quantum TLS no longer sets tunnelward apart: agentgateway turns X25519MLKEM768 on by default (v1.8.1) and supports ML-DSA certificates, Teleport makes ML-KEM hybrids its default and also tunnels MCP with per-tool RBAC, and Cloudflare Tunnel uses X25519MLKEM768 on its cloudflared hop. Positioning that leads with PQ now overclaims | vendor documentation and blogs, read 2026-12-09 (section 4); vendor claims | CLAIMED | P0.6 (WP-W2) |
 | F45 | LOW | Architecture and Features (P14) | Plan 5's competitor table said Cranker runs in production at HSBC; HSBC's article of 2026-11-04 says only that HSBC open-sourced it, and no other source was found. The claim was in the plan only, not on the site or in the docs | hsbc.com article; `grep -rniE 'hsbc\|in production'` of the site and docs, 2026-12-09 | VERIFIED | P0.8 (WP-ACC), DONE in plan 6 |
 | F46 | LOW | C6 Quality Gates in CI | The Testcontainers job resolves Maven plugins from Maven Central with no cache, so a 429 from Maven Central turned main red at the v0.0.37 merge commit; the same job passed on PR #56 | CI run 48357696575, job 148495361281: `status code: 429, reason phrase: Too Many Requests` | VERIFIED | P1.23 (WP-CI1) |
 | F47 | LOW | Website (W) | The site repository's `main` has no branch protection and no ruleset, so the deployed site rests on no required check | `gh api repos/sebastienrousseau/tunnelward.github.io/rulesets` empty, 2026-12-09 | VERIFIED | P0.9 (WP-W12) |
 | F48 | MEDIUM | Architecture and Features (P9) | The MCP 2026-07-28 revision is the current protocol: it removes the initialize handshake and session ids, adds `Mcp-Method` and `Mcp-Name` headers and deprecates dynamic client registration. D19's trigger ("once clients adopt it") is met, and whether the gateway's envelope parsing and session handling serve it unchanged is untested | modelcontextprotocol.io versioning page and the 2026-07-28 announcement, read 2026-12-09 | READ | P2.6 (WP-M5-MCP) |
 
-## 9. The Plan
+## 7. The Plan
 Every item is marked KEPT, MODIFIED, ADDED or CUT against plan 3.3, and carries a state. Each phase is shippable on its own. The previous plan's milestones (M4, M4b, M4c, M5, MW) are regrouped into phases; each item keeps its work-package ID in brackets and its text, so all are Kept.
 
 ### P0: Critical Fixes and Live Obligations (v0.0.24 to v0.0.34; site launch)
@@ -774,7 +774,7 @@ Every item is marked KEPT, MODIFIED, ADDED or CUT against plan 3.3, and carries 
 | P1.19 Developer experience and the install contract (WP-DX29) | KEPT | DONE | Man page, completions, `GNUmakefile`, quickstart | Install smoke test and quickstart in the gate<br>**Done in v0.0.26 and v0.0.31.** man page, completions, `GNUmakefile`; quickstart run by the gate, `examples/`; five-user timing Dropped (D24); TLA+ moved to P2.8 |
 | P1.20 SDKs and receipt verification (WP-SDK25) | KEPT | PARTIAL | A Java connector on the JDK alone; Terraform provider after D16 | Java connector serves a request in the `java` job. Receipt verification in TypeScript and Java (v0.0.26); .NET SDK (v0.0.27, ADR 0018); NuGet and Maven Central from CI (v0.0.32) |
 | P1.21 Console, conformance, compliance (WP-CO30) | KEPT | PARTIAL | Compliance pack v2 reviewed by a partner's auditor; control-plane console when a paying tier needs it | Auditor review recorded. Read-only console, audit search, dispute bundles, conformance kit 1.0 (v0.0.32); bug bounty Dropped (D24); auditor review Blocked on D5 |
-| P1.22 Documents in step with each release (WP-DOC1) | ADDED | NEXT | Threat model and compliance mapping brought to 0.0.37; dated CHANGELOG headings with compare links and breaking changes marked; a gate step that fails when a known-gaps list names a shipped version | The gate fails on a stale known-gaps line; F41 and F42 closed. v0.0.38 |
+| P1.22 Documents in step with each release (WP-DOC1) | ADDED | PART | Threat model and compliance mapping brought to 0.0.37; dated CHANGELOG headings with compare links and breaking changes marked; a gate step that fails when a known-gaps list names a shipped version | The gate fails on a stale known-gaps line; F41 and F42 closed. v0.0.38<br>**Part done on `feat/v0.0.38`** (`4ddd1f4`): both documents in step, and `scripts/docs-check.sh` fails on a shipped "planned" or an unmapped built ADR. CHANGELOG dates, links and breaking marks (F42) remain |
 | P1.23 CI that does not fail on a registry's rate limit (WP-CI1) | ADDED | OPEN | Cache the Maven repository in the Testcontainers job and retry downloads (owner writes the workflow) | Two runs in a row pass with the cache warm; F46 closed |
 
 ### P2: Differentiators Backed by Research (after v0.0.38; site with each release)
@@ -1116,7 +1116,7 @@ From the previous plan's milestone notes. M4: only the external review is left; 
 
 #### P1.22. Documents in Step with Each Release (WP-DOC1)
 
-- **State:** NEXT (v0.0.38).
+- **State:** PART (v0.0.38). Done in `4ddd1f4`: the threat model and mapping in step, and two rules in `scripts/docs-check.sh` (a security or compliance document may not call a control planned for a release that has shipped; every ADR a built threat-model row cites must be mapped), seen failing on the old documents. Left: the CHANGELOG (F42).
 - **Problem:** F41, F42.
 - **Change:** update the threat model's known gaps (tool-set pinning in v0.0.38) and the compliance mapping (tool checks 0.0.33 and 0.0.34, delegation 0.0.35, filtered lists and held credentials 0.0.37); date every CHANGELOG heading from its tag, add compare links, mark breaking changes; a step in `scripts/docs-check.sh` that fails when a known-gaps line names a version already tagged.
 - **Files:** `docs/security/THREAT-MODEL.md`, `docs/compliance/MAPPING.md`, `CHANGELOG.md`, `scripts/docs-check.sh`
@@ -1314,7 +1314,7 @@ From the previous plan's milestone notes. M4: only the external review is left; 
 #### P2.14. Performance and Accessibility Budgets (WP-W8)
 
 - **Problem:** W1, W2 bars need required gates; budgets not confirmed as required checks.
-- **Change:** make the Lighthouse and axe jobs required with the section 7 budgets.
+- **Change:** make the Lighthouse and axe jobs required with the section 5 budgets.
 - **Files:** site `.github/workflows/quality-gate.yml` (owner)
 - **Interface:** none.
 - **Test first:** Lighthouse fails on a page over budget.
@@ -1360,7 +1360,7 @@ From the previous plan's milestone notes. M4: only the external review is left; 
 | 0.0.36 | P1 (M4c) | P1.4 (WP-TT32A), P1.5 (WP-TT33A), P1.6 (WP-L1); F37, F38 fixed | `Issuer` gains `client_claim`; an `Accept` with a window over 2^31 - 1 is refused | Security and Supply Chain (P4, P2), C3, Architecture and Features (P14) | released 2026-12-09 |
 | 0.0.37 | P1 (M4c) | P1.7 (WP-TT34); F40 fixed | `Policy` and `TargetPart` gain fields; `filter_lists` off by default | Architecture and Features (P14), Security and Supply Chain (P2) | released 2026-12-09 |
 | 0.0.38 | P1 (M4c) | P1.8 (WP-TT35) | Warning for unscoped keys | Architecture and Features (P14), Security and Supply Chain (P1) | needs passmcp |
-| 0.0.38 | P1 (M4c) | P1.22 (WP-DOC1) |  No | C2, C4, Product, DX and Observability (P7) | next |
+| 0.0.38 | P1 (M4c) | P1.22 (WP-DOC1) |  No | C2, C4, Product, DX and Observability (P7) | part done (`4ddd1f4`) |
 | 0.0.38 | P1 (M4c) | P1.9 (WP-TT36) | Receipt format version | Security and Supply Chain (P4) | needs D16 |
 | any | P1 (M4b) | P1.15 (WP-D1), P1.16 (WP-G1), P1.13 (WP-FZ1), P1.14 (WP-Q1), P1.17 (WP-PK29), P1.11 (WP-OP28), P1.20 (WP-SDK25) | No | C2, C5, C6, C8, Architecture and Features (P8), Product, DX and Observability (P10) | ride with the next release that has room |
 | any | P0 (M4) | P0.4 (WP-REV) | Possible | Security and Supply Chain (P1) | after D10 |
@@ -1370,7 +1370,7 @@ From the previous plan's milestone notes. M4: only the external review is left; 
 
 **This week:** (1) v0.0.38 on `feat/v0.0.38`: P1.22 (documents in step), then P1.8 (WP-TT35) and P1.9 (WP-TT36), P1.9's RFC 3161 part after D16; (2) owner: start the D2 trademark search and engage a review firm for D10, whose risk trigger has fired; book counsel for D17; protect the site's `main` (P0.9); remove the nine old worktrees (F28).
 
-## 10. Risks and Trade-offs
+## 8. Risks and Trade-offs
 | Risk or Trade-off | Likelihood | Impact | Mitigation | Trigger to Act |
 | --- | --- | --- | --- | --- |
 | Name conflict found after five registries and a live site use it | Unknown | High | Search now (D2); Orbward fallback | Search result |
@@ -1384,7 +1384,7 @@ From the previous plan's milestone notes. M4: only the external review is left; 
 | Local SSH pull hang leaves a worktree on stale `main` | Medium | Low | Branch from `gh`-reported SHAs; fix the agent (P0.3) | A branch based on an old `main` |
 | Dependency baseline grows through approvals | Medium | Low | Each addition approved by name (D9); in-house first (RFC 3161, coverage) | Any new line in `.dependency-baseline` |
 
-## 11. Not to Build
+## 9. Not to Build
 - CUT LLM routing, prompt guardrails, token accounting: outside the D4 boundary.
 - CUT a general L4 VPN or mesh; hosting MCP servers; a managed data plane that decrypts traffic: outside the product boundary and its trust model.
 - CUT offline ASN, country and VPN or Tor enrichment, impossible travel and first-seen ASN: Dropped until a licensed IP data source is chosen.
@@ -1395,19 +1395,19 @@ From the previous plan's milestone notes. M4: only the external review is left; 
 - CUT the gateway as an OAuth authorisation server holding users' tokens.
 - CUT G10 (ingress as `tower` Services): Dropped on a wrong premise (F24, D9).
 
-Unchanged and still out of scope: every item above, carried from plan 3.3 section 13; commercial exclusions are in section 6.
+Unchanged and still out of scope: every item above, carried from plan 3.3 section 13; commercial exclusions are in section 4.
 
-## 12. Definition of Done
+## 10. Definition of Done
 The plan is complete when:
 
 - every Engineering Scorecard and Repository Standard category meets its 10/10 bar on the default branch;
 - every bar's gate is a required status check;
 - the last two releases kept every category (no waivers);
 - every claim in the README, docs and tunnelward.com points to the test or benchmark that proves it;
-- the ceilings in section 7 are lifted or still recorded with their reason.
+- the ceilings in section 5 are lifted or still recorded with their reason.
 
-## 13. Method and Evidence
-**Read:** at `d0832b4` (v0.0.37) and the site at `1158764` (PR #18 merged) on 2026-12-09: the whole of plan 5; `CHANGELOG.md` (all 37 sections); `docs/security/THREAT-MODEL.md`; `docs/compliance/MAPPING.md`; `docs/tool-checks.md`; `docs/adr/`; `crates/` (for every evidence path the plan and section 4 cite); the site's `_posts/`. Three checks ran in parallel and were then checked against each other and the commands below: a claim-by-claim audit of plan 5 (187 claims), the release record and feature inventory from the CHANGELOG and source, and a market and research recheck against dated web sources. **Not done:** `cargo xtask ci`, `scripts/skew.sh` and `scripts/identity-e2e.sh` were run on `feat/v0.0.37` before the release and not again at `d0832b4` (CI ran them on PR #56); no benchmark, Lighthouse or axe run; no trademark search; full texts of [S2] to [S8] not read (abstracts only); GHCR image and Helm chart tags not checked; competitor features are vendor claims unless a row says otherwise; scores not re-scored. **Provenance:** each finding carries VERIFIED, READ, CLAIMED or INFERRED.
+## 11. Method and Evidence
+**Read:** at `d0832b4` (v0.0.37) and the site at `1158764` (PR #18 merged) on 2026-12-09: the whole of plan 5; `CHANGELOG.md` (all 37 sections); `docs/security/THREAT-MODEL.md`; `docs/compliance/MAPPING.md`; `docs/tool-checks.md`; `docs/adr/`; `crates/` (for every evidence path the plan and section 3 cite); the site's `_posts/`. Three checks ran in parallel and were then checked against each other and the commands below: a claim-by-claim audit of plan 5 (187 claims), the release record and feature inventory from the CHANGELOG and source, and a market and research recheck against dated web sources. **Not done:** `cargo xtask ci`, `scripts/skew.sh` and `scripts/identity-e2e.sh` were run on `feat/v0.0.37` before the release and not again at `d0832b4` (CI ran them on PR #56); no benchmark, Lighthouse or axe run; no trademark search; full texts of [S2] to [S8] not read (abstracts only); GHCR image and Helm chart tags not checked; competitor features are vendor claims unless a row says otherwise; scores not re-scored. **Provenance:** each finding carries VERIFIED, READ, CLAIMED or INFERRED.
 
 | Command | Result | Date |
 | --- | --- | --- |
@@ -1429,30 +1429,30 @@ The plan is complete when:
 | `curl -s -o /dev/null -w '%{http_code}' https://tunnelward.com/manual/`, `/docs/`, `/documentation/` | 404, 404, 200 | 2026-12-09 |
 | `git worktree list` | nine old worktrees, the `-0.0.37` worktree, one prunable | 2026-12-09 |
 
-## 14. Family Members
+## 12. Family Members
 | Repository | Role | Latest Release | Plan Coverage |
 | --- | --- | --- | --- |
 | `sebastienrousseau/tunnelward` | Lead: gateway, connector, CLI, SDKs, operator, Helm chart, packages | v0.0.37 (2026-12-09) | This plan |
 | `sebastienrousseau/tunnelward.github.io` | Website: tunnelward.com on `ssg` 0.0.77, Cloudflare Workers; ships at the product's version (D23) | 0.0.37 (site PR #18, 2026-12-09) | This plan (former milestone MW: P0.5 to P0.7, P0.9, P2.9 to P2.16) |
 
-## 15. Sources
-*Read on 2026-12-09 unless a date is given. VERIFIED means the primary page or API answered; READ means read in source, docs or an abstract; CLAIMED means a vendor's or a secondary source's statement, not tested. Every competitor and horizon row in section 6 carries its own URL.*
+## 13. Sources
+*Read on 2026-12-09 unless a date is given. VERIFIED means the primary page or API answered; READ means read in source, docs or an abstract; CLAIMED means a vendor's or a secondary source's statement, not tested. Every competitor and horizon row in section 4 carries its own URL.*
 
 - VERIFIED Repository: [github.com/sebastienrousseau/tunnelward](https://github.com/sebastienrousseau/tunnelward) at `d0832b4`.
 - VERIFIED Website repository: [github.com/sebastienrousseau/tunnelward.github.io](https://github.com/sebastienrousseau/tunnelward.github.io) at `1158764` (0.0.37).
 - VERIFIED OpenSSF Scorecard: [api.securityscorecards.dev/projects/github.com/sebastienrousseau/tunnelward](https://api.securityscorecards.dev/projects/github.com/sebastienrousseau/tunnelward).
 - VERIFIED Registries: [crates.io/crates/tunnelward](https://crates.io/crates/tunnelward), [nuget.org/packages/Tunnelward](https://www.nuget.org/packages/Tunnelward), [repo1.maven.org/maven2/io/github/sebastienrousseau/](https://repo1.maven.org/maven2/io/github/sebastienrousseau/), [aur.archlinux.org/packages/tunnelward-bin](https://aur.archlinux.org/packages/tunnelward-bin).
-- READ Research [S2] to [S8] and InjecAgent: the arXiv pages in section 6 (abstracts).
+- READ Research [S2] to [S8] and InjecAgent: the arXiv pages in section 4 (abstracts).
 - READ MCP versioning: [modelcontextprotocol.io/specification/versioning](https://modelcontextprotocol.io/specification/versioning) and [the 2026-07-28 announcement](https://blog.modelcontextprotocol.io/posts/2026-07-28/).
 - CLAIMED NIST IR 8547 final and US Executive Order 14412: from a Cloud Security Alliance research note (the primary pages were not read; NIST's returned 503).
-- CLAIMED Competitor features: vendor documentation and blogs linked in section 6.
+- CLAIMED Competitor features: vendor documentation and blogs linked in section 4.
 - READ Website positioning document (merged as MW in plan 2): [claude.ai/artifact/WvEvf1ze59vfy4JM2iUYt8](https://claude.ai/artifact/WvEvf1ze59vfy4JM2iUYt8) (read 2026-11-29).
 - UNVERIFIED A trademark search on the name Tunnelward: none on record in any plan or doc (D2, F26).
 
-## 16. Plan History
+## 14. Plan History
 | Plan Version | Date | Change |
 | --- | --- | --- |
-| 6 | 2026-12-09 | Accuracy pass at `d0832b4` (v0.0.37 released): every status figure measured again; 187 claims of plan 5 checked (12 wrong, 25 stale, all corrected); market, horizon and research rechecked against dated sources; sections 4 (feature inventory) and 5 (release record) added, later sections renumbered; F41 to F48 with P0.8, P0.9, P1.22 and P1.23; P2.6 to NEXT; risk triggers for the review and the release pace marked fired. Scores not re-scored |
+| 6 | 2026-12-09 | Accuracy pass at `d0832b4` (v0.0.37 released): every status figure measured again; 187 claims of plan 5 checked (12 wrong, 25 stale, all corrected); market, horizon and research rechecked against dated sources; Feature Inventory and Release Record added to the Snapshot (section 3); F41 to F48 with P0.8, P0.9, P1.22 and P1.23; P2.6 to NEXT; risk triggers for the review and the release pace marked fired. Scores not re-scored |
 | 5 | 2026-12-09 | Plan 3.4 and 3.5 carried into this layout: v0.0.36 released and recorded; D27 made; P1.7 (WP-TT34) done on `feat/v0.0.37` (ADR 0022) with its interface names corrected; F33 to F38 done in v0.0.36; F40 added and fixed; P1.8 moved to v0.0.38; release count corrected from 9 to 11; title restored to the template's, "tunnelward Implementation Plan"; `docs/IMPLEMENTATION-PLAN.md` rewritten in this layout. Scores not re-scored |
 | 4 | 2026-12-09 | Reformatted to the tunnelward - Plan standard; content and scores carried over, not re-verified. Title "Tunnelward Implementation Plan" became "tunnelward - Plan"; milestones regrouped into phases P0 to P2 with WP IDs in brackets; P1 to P14 mapped onto the five engineering categories (6.0); C1 to C8 unchanged (7.9) |
 | 3.3 | 2026-12-09 | v0.0.35 recorded; v0.0.36 prepared on `feat/v0.0.36`: WP-TT32A, WP-TT33A, WP-L1 done there; F33 to F36 done; F37 and F38 found and fixed; F39 and D27 added from the untuned measure; P2 7 to 8 (delegation shipped); WP-TT34 moved to 0.0.37 |
