@@ -7,6 +7,39 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.35]
+
+### Added
+
+- Delegated identity (ADR 0021): the gateway reads a token's RFC 8693
+  `act` chain, current actor first, and tells a user from a client
+  acting for itself (no `sub`, `sub` equal to the client id, Entra ID
+  `idtyp` `app`, Auth0 `gty` `client-credentials`, Keycloak
+  `service-account-` users). The policy's `user_tools` lists tools
+  that act for a user, denied to any other subject whatever the rules
+  say; a rule's `actors` matches the current actor; policy test cases
+  take `actor` and `subject_kind`.
+- The audit request entry records `subject` and `actors` as pseudonyms
+  and `subject_kind` as written.
+- `[agents] max_delegation` (4 by default): a longer `act` chain, or an
+  actor that names no one, is refused with TW-I008.
+- A rate limit per OAuth client, `[limits.per_client]`: the token's
+  `client_id`, else its `sub`; 429 TW-I014 over it. Off unless set.
+- `[limits]`: every ingress limit is now set from the gateway file (URL
+  and body sizes, request and idle timeouts, registrations a minute,
+  the per-address bucket), each with its old default.
+- `tunnelward_policy::SubjectKind`, `Call::{actor, subject_kind}`,
+  `Rule::actors`, `Policy::user_tools`;
+  `tunnelward_gateway::{MAX_DELEGATION, AgentAuth::max_delegation,
+  IngressConfig::client_rate_limit, RequestInfo::{subject_kind,
+  actors}, Caller::subject_kind}`; `RequestEntry::{subject,
+  subject_kind, actors}`.
+
+### Changed
+
+- A delegated token whose `act` chain names more than four actors is
+  refused; set `[agents] max_delegation` to allow more.
+
 ## [0.0.34]
 
 ### Added

@@ -88,8 +88,8 @@ bash|zsh|fish|powershell`.
 
 ```toml
 [dependencies]
-tunnelward-connector = "0.0.34"   # embed a connector in your service
-tunnelward-gateway = "0.0.34"     # embed a gateway in your server
+tunnelward-connector = "0.0.35"   # embed a connector in your service
+tunnelward-gateway = "0.0.35"     # embed a gateway in your server
 ```
 
 `tunnelward-proto` and `tunnelward-crypto` are the wire protocol and
@@ -215,6 +215,7 @@ its own.
 | Readiness | `tunnelward audit search` and offline-checkable dispute bundles; a read-only console on the admin listener, checked against WCAG 2.2 AA on every change; conformance kit 1.0 with permanent check ids; signed rpms, and NuGet, Maven Central and AUR publishing from the release workflow | Shipped in 0.0.32 |
 | Tool checks | The connector refuses a server whose tools carry hidden Unicode, instructions aimed at the model, prompt markup, key file names or encoded text; on protocol `tw/2` the gateway refuses a tool name another route serves with another definition; `tunnelward tools check` vets a saved tool list; measured rates in [`docs/tool-checks.md`](docs/tool-checks.md) (ADR 0019) | Shipped in 0.0.33 |
 | Result checks | The connector withholds a tool result carrying hidden Unicode or instructions aimed at the model, from whatever the tool read, before the agent sees it (TW-C011); `tunnelward tools check-results` runs the checks on saved answers; measured rates, misses included, in [`docs/tool-checks.md`](docs/tool-checks.md#results) (ADR 0020) | Shipped in 0.0.34 |
+| Delegated identity and client limits | Tools that act for a user (`user_tools`) refuse a client-credentials token; RFC 8693 `act` chains read, bounded by `max_delegation`, named in policy rules and audited as pseudonyms; a rate per OAuth client (`[limits.per_client]`, TW-I014); every ingress limit set in `[limits]` (ADR 0021) | Shipped in 0.0.35 |
 
 ---
 
