@@ -68,6 +68,31 @@ pub async fn https_get_as(
         .map_err(|_| "timed out".to_owned())?
 }
 
+/// [`https_get`] with extra request headers, such as a Vault token.
+///
+/// # Errors
+///
+/// As [`https_get`]; a header that is not a valid HTTP header.
+pub async fn https_get_with(
+    url: &str,
+    headers: &[(&'static str, String)],
+    roots: Arc<RootCertStore>,
+    limit: usize,
+) -> Result<Vec<u8>, String> {
+    let uri = https_uri(url)?;
+    let mut builder = Request::get(uri.path_and_query().map_or("/", |p| p.as_str()))
+        .header(http::header::ACCEPT, "application/json");
+    for (name, value) in headers {
+        builder = builder.header(*name, value.as_str());
+    }
+    let request = builder
+        .body(Full::new(Bytes::new()))
+        .map_err(|e| fail("request", &e))?;
+    tokio::time::timeout(TIMEOUT, fetch(&uri, request, plain(roots)?, limit))
+        .await
+        .map_err(|_| "timed out".to_owned())?
+}
+
 /// POSTs the JSON `body` to the `https://` URL `url`, trusting `roots`,
 /// and returns a body of at most `limit` bytes.
 ///

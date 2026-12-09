@@ -22,6 +22,7 @@ and `[target]`'s in [`backend.rs`](../../crates/tw-cli/src/backend.rs):
 - **`[target]`**: `url = "http://127.0.0.1:8080"` or `unix:/path`, or
   `stdio = ["command", "arg"]` to run a stdio MCP server, one process
   per MCP session (`max_sessions`, `idle_secs`, `env`).
+  `[target.credential]` holds the key an HTTP target wants (below).
 
 ## Identity: four ways to get an SVID
 
@@ -214,6 +215,32 @@ See what a connector would withhold, from saved answers:
 ```bash
 tunnelward tools check-results answers.json
 ```
+
+## A key the agents never hold
+
+A server that wants an API key should get it from the connector, not
+from every agent's configuration (ADR 0022). `[target.credential]`
+names the header and where its value comes from: a file, or a KV
+version 2 secret in Vault or OpenBao, read again every `refresh_secs`
+(60) so it rotates without a restart; the format is at the top of
+[`credential.rs`](../../crates/tw-cli/src/credential.rs).
+
+```toml
+[target.credential]
+prefix = "Bearer "                # header = "authorization" by default
+[target.credential.vault]
+addr = "https://vault.example:8200"
+path = "payments/api"             # mount = "secret" by default
+field = "token"
+token_file = "vault.token"
+```
+
+The connector sets the header on every request to the target, its own
+`initialize` and `tools/list` included, in place of any copy the agent
+sent, and does not start without a value. The key never crosses the
+tunnel, and is never logged or put in an answer. Pair it with
+`filter_lists` in the policy (chapter 5), so agents see only the tools
+they may call. HTTP targets only: give a stdio server its key in `env`.
 
 ## Gateway-blind routes
 

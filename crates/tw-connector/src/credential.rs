@@ -27,7 +27,7 @@ impl Credential {
     }
 
     /// Sets the header in `headers`, replacing every copy there.
-    pub(crate) fn set(&self, headers: &mut HeaderMap) {
+    pub fn set(&self, headers: &mut HeaderMap) {
         let mut value = self.value.borrow().clone();
         value.set_sensitive(true);
         headers.insert(self.header.clone(), value);

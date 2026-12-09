@@ -13,6 +13,10 @@
 //! # env = { API_KEY = "..." }          # added to the server's environment
 //! # max_sessions = 16                  # one process per MCP session
 //! # idle_secs = 600                    # an unused session ends after this
+//!
+//! # [target.credential]                # optional, HTTP only: the key the
+//! #                                    # target wants, held here so agents
+//! #                                    # never hold it (see credential.rs)
 //! ```
 
 use std::collections::BTreeMap;
@@ -30,12 +34,31 @@ pub(crate) struct TargetPart {
     env: BTreeMap<String, String>,
     max_sessions: Option<usize>,
     idle_secs: Option<u64>,
+    credential: Option<crate::credential::CredentialPart>,
 }
 
 impl TargetPart {
     /// Whether the target is a stdio command rather than a URL.
     pub(crate) fn is_stdio(&self) -> bool {
         self.stdio.is_some()
+    }
+
+    /// `[target.credential]`, checked: `None` when there is none.
+    ///
+    /// # Errors
+    ///
+    /// The section's problem, or a credential on a stdio target.
+    pub(crate) fn credential(
+        &self,
+        base: &std::path::Path,
+    ) -> Result<Option<crate::credential::Source>, String> {
+        match (&self.credential, self.is_stdio()) {
+            (None, _) => Ok(None),
+            (Some(_), true) => Err(
+                "[target.credential]: HTTP targets only; give a stdio server its key in env".into(),
+            ),
+            (Some(part), false) => crate::credential::check(base, part).map(Some),
+        }
     }
 }
 

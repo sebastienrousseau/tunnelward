@@ -3,7 +3,7 @@
 
 # ADR 0022: Only the tools an agent may call, and a credential the agent never holds
 
-- Status: Accepted; lists filtered in 0.0.37, the credential in progress
+- Status: Accepted, implemented in 0.0.37
 - Date: 2026-12-09
 
 ## Context

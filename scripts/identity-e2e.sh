@@ -13,7 +13,10 @@
 # an ECDSA P-256 root and a role that signs only spiffe://example.org/*
 # URI SANs, then runs the ignored test that takes an SVID from it,
 # completes an mTLS handshake with a gateway configuration trusting only
-# that root, renews, and is refused an ID in another trust domain.
+# that root, renews, and is refused an ID in another trust domain. Then
+# it writes a KV version 2 secret and runs the ignored test that reads
+# it as [target.credential] (ADR 0022), sees it rotated in place, and
+# names a missing field without showing the value.
 #
 # spire: starts a server and an agent (join-token node attestation, unix
 # workload attestation), registers spiffe://example.org/connector for
@@ -98,6 +101,10 @@ vault() {
     TW_VAULT_PKI_ROOT="$work/pki-root.pem" VAULT_TOKEN=root \
     cargo test --locked -q -p tunnelward --bin tunnelward -- --ignored --exact \
     enrolled::tests::a_vault_signed_svid_is_accepted_and_renewed
+  in_vault kv put secret/payments/api token=from-vault >/dev/null
+  TW_VAULT_ADDR="https://127.0.0.1:$port" TW_VAULT_CA="$work/tls-ca.pem" VAULT_TOKEN=root \
+    cargo test --locked -q -p tunnelward --bin tunnelward -- --ignored --exact \
+    credential::tests::a_vault_secret_is_read_and_rotated_live
 }
 
 # --- SPIRE -------------------------------------------------------------------
