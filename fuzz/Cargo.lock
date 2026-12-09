@@ -686,6 +686,7 @@ name = "tw-fuzz"
 version = "0.0.33"
 dependencies = [
  "libfuzzer-sys",
+ "serde_json",
  "tunnelward-crypto",
  "tunnelward-gateway",
  "tunnelward-identity",

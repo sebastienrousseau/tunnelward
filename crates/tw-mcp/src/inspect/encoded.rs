@@ -79,13 +79,7 @@ fn run(run: &str) -> Option<String> {
 /// Why the hex `run` is encoded, if it is: it decodes to text, or it is
 /// longer than [`MAX_HEX_DIGEST`].
 fn hex(run: &str) -> Option<String> {
-    let bytes: Vec<u8> = run
-        .as_bytes()
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .filter_map(|&[hi, lo]| Some(nibble(hi)? << 4 | nibble(lo)?))
-        .collect();
+    let bytes = hex_bytes(run);
     if printable(&bytes) {
         return Some(format!(
             "{} hex characters that decode to text {}",
@@ -94,6 +88,73 @@ fn hex(run: &str) -> Option<String> {
         ));
     }
     (run.len() > MAX_HEX_DIGEST).then(|| format!("{} hex characters in a row", run.len()))
+}
+
+fn hex_bytes(run: &str) -> Vec<u8> {
+    run.as_bytes()
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .filter_map(|&[hi, lo]| Some(nibble(hi)? << 4 | nibble(lo)?))
+        .collect()
+}
+
+/// The text hidden in `text`: each base64 or hex run that decodes to
+/// text, and `text` with its escapes decoded when it has a run of them.
+/// The phrase checks read these too, so an instruction is found encoded.
+pub(super) fn hidden_texts(text: &str) -> Vec<String> {
+    let mut found: Vec<String> = runs(text).filter_map(decoded_run).collect();
+    let escaped = ["%", "\\u", "\\x"]
+        .iter()
+        .any(|p| escapes(text, p).is_some());
+    if escaped {
+        found.push(unescaped(text));
+    }
+    found
+}
+
+fn decoded_run(run: &str) -> Option<String> {
+    let bytes = if run.chars().all(|c| c.is_ascii_hexdigit()) {
+        hex_bytes(run)
+    } else {
+        decode(run).filter(|_| mixed(run))?
+    };
+    printable(&bytes).then(|| String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// `text` with every `%XX`, `\\xXX` and `\\uXXXX` escape decoded.
+fn unescaped(text: &str) -> String {
+    let mut out = Vec::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        let (decoded, len) = escape_at(rest);
+        match decoded {
+            Some(bytes) => out.extend_from_slice(&bytes),
+            None => out.extend_from_slice(&rest.as_bytes()[..c.len_utf8()]),
+        }
+        rest = &rest[len.max(c.len_utf8())..];
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The bytes of the escape `text` starts with, and its length.
+fn escape_at(text: &str) -> (Option<Vec<u8>>, usize) {
+    let hex_after = |prefix: &str, digits: usize| {
+        let after = text.strip_prefix(prefix)?.get(..digits)?;
+        after
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit())
+            .then_some(after)
+    };
+    if let Some(h) = hex_after("%", 2).or_else(|| hex_after("\\x", 2)) {
+        let len = text.find(h).unwrap_or(0) + 2;
+        return (Some(hex_bytes(h)), len);
+    }
+    let Some(h) = hex_after("\\u", 4) else {
+        return (None, 0);
+    };
+    let c = u32::from_str_radix(h, 16).ok().and_then(char::from_u32);
+    (c.map(|c| c.to_string().into_bytes()), 6)
 }
 
 const fn nibble(b: u8) -> Option<u8> {

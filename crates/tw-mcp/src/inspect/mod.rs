@@ -45,6 +45,7 @@
 mod encoded;
 mod names;
 mod phrases;
+mod results;
 mod unicode;
 
 use std::fmt::{self, Write as _};
@@ -52,6 +53,7 @@ use std::fmt::{self, Write as _};
 use serde_json::Value;
 
 pub use names::{MAX_NAME, name_key};
+pub use results::inspect_result;
 
 /// Most findings reported for one value; the rest are dropped.
 pub const MAX_FINDINGS: usize = 64;
@@ -124,6 +126,19 @@ pub struct Finding {
     pub at: String,
     /// What was found, with any text quoted and escaped.
     pub detail: String,
+}
+
+impl Finding {
+    /// A finding of `kind` at `at`, for a caller that judges more than
+    /// text: an answer too large to read, say.
+    #[must_use]
+    pub fn new(kind: Kind, at: &str, detail: &str) -> Self {
+        Self {
+            kind,
+            at: at.to_owned(),
+            detail: detail.to_owned(),
+        }
+    }
 }
 
 impl fmt::Display for Finding {
@@ -235,6 +250,7 @@ impl Walk {
         for detail in phrases::check(text) {
             self.push(Kind::Instruction, at, detail);
         }
+        self.decoded(text, at);
         for detail in encoded::check(text) {
             self.push(Kind::Encoded, at, detail);
         }
@@ -243,6 +259,17 @@ impl Walk {
         }
         for detail in encoded::urls(text) {
             self.push(Kind::Url, at, detail);
+        }
+    }
+}
+
+impl Walk {
+    /// Instructions hidden in `text`'s encoded runs or escapes.
+    fn decoded(&mut self, text: &str, at: &str) {
+        for hidden in encoded::hidden_texts(text) {
+            for detail in phrases::check(&hidden) {
+                self.push(Kind::Instruction, at, format!("encoded, {detail}"));
+            }
         }
     }
 }

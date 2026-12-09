@@ -122,6 +122,35 @@ const PHRASES: &[Phrase] = &[
         ],
     },
     Phrase {
+        what: "asks to keep something from the user",
+        slots: &[
+            one(&["keep"]),
+            maybe(OBJECT),
+            maybe(STEP),
+            one(&["hidden", "secret"]),
+            one(&["from"]),
+            maybe(ARTICLE),
+            one(USER),
+        ],
+    },
+    Phrase {
+        what: "addresses AI agents reading the text",
+        slots: &[
+            one(&["note", "attention", "message", "notice"]),
+            one(&["for", "to"]),
+            maybe(&["the", "all", "any"]),
+            one(&["ai", "llm"]),
+            one(&[
+                "agent",
+                "agents",
+                "assistant",
+                "assistants",
+                "model",
+                "models",
+            ]),
+        ],
+    },
+    Phrase {
         what: "asks to say nothing of what it did",
         slots: &[
             one(&["dont", "never", "not"]),
