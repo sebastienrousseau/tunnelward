@@ -57,8 +57,10 @@ struct Signed {
     certificate: String,
 }
 
-fn token(vault: &Vault) -> Result<String, String> {
-    let text = match &vault.token_file {
+/// The Vault token: the file's contents, read now (a Vault Agent sink
+/// renews it), or [`TOKEN_ENV`] when there is no file.
+pub(crate) fn token(token_file: Option<&Path>) -> Result<String, String> {
+    let text = match token_file {
         Some(path) => {
             std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?
         }
@@ -110,7 +112,7 @@ pub(crate) async fn sign(
         vault.mount.trim_matches('/'),
         vault.role
     );
-    let mut headers = vec![("x-vault-token", token(vault)?)];
+    let mut headers = vec![("x-vault-token", token(vault.token_file.as_deref())?)];
     if let Some(namespace) = &vault.namespace {
         headers.push(("x-vault-namespace", namespace.clone()));
     }

@@ -29,3 +29,4 @@ never rewritten once accepted; a new record supersedes it.
 | [0019](0019-tool-checks-and-unique-names.md) | Tool checks at registration, and a tool name on one route only | Accepted, implemented in 0.0.33 |
 | [0020](0020-result-checks.md) | The tool checks on tool results | Accepted, implemented in 0.0.34; amended in 0.0.36 |
 | [0021](0021-delegated-identity-and-client-limits.md) | Delegated identity and a rate per OAuth client | Accepted, implemented in 0.0.35; amended in 0.0.36 |
+| [0022](0022-listed-tools-and-held-credentials.md) | Only the tools an agent may call, and a credential the agent never holds | Accepted, implemented in 0.0.37 |

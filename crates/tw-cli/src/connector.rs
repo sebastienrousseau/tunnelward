@@ -44,6 +44,9 @@
 //!
 //! [target]                              # see backend.rs: or a stdio command
 //! url = "http://127.0.0.1:8080"         # or unix:/path/to/socket
+//! # [target.credential]                 # optional: the target's key, held
+//! # file = "downstream.token"           # here, never by agents (ADR 0022;
+//! #                                     # see credential.rs)
 //!
 //! [blind]                               # optional, experimental: open
 //!                                       # gateway-blind calls (see blind.rs)
@@ -57,7 +60,8 @@ use std::time::Duration;
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use serde::Deserialize;
 use tunnelward_connector::{
-    Config as Session, Connector, ConnectorConfig, Forward, Gateways, Pinned, StdioBridge,
+    Config as Session, Connector, ConnectorConfig, Credential, Forward, Gateways, Pinned,
+    StdioBridge,
 };
 use tunnelward_crypto::rustls::RootCertStore;
 use tunnelward_crypto::rustls::pki_types::ServerName;
@@ -247,6 +251,7 @@ pub(crate) struct Checked {
     attestation: Option<PathBuf>,
     blind: Option<tunnelward_connector::Blind>,
     describe: Option<crate::describe::Describe>,
+    credential: Option<crate::credential::Source>,
 }
 
 /// `result`'s value, or its error added to `problems`.
@@ -260,6 +265,7 @@ pub(crate) fn check(path: &Path, file: &File) -> Result<Checked, Problems> {
     let mut problems = Problems::new();
     let gateways = note(&mut problems, gateways(&file.gateway.address));
     let target = note(&mut problems, crate::backend::backend(&file.target));
+    let credential = note(&mut problems, file.target.credential(base)).flatten();
     let source = note(&mut problems, source(base, &file.identity));
     let roots = note(&mut problems, roots(&resolve(base, &file.gateway.ca)));
     let name = &file.gateway.server_name;
@@ -297,6 +303,7 @@ pub(crate) fn check(path: &Path, file: &File) -> Result<Checked, Problems> {
                 attestation,
                 blind,
                 describe,
+                credential,
             })
         }
         _ => Err(problems),
@@ -328,17 +335,20 @@ pub(crate) async fn run(path: &Path) -> Result<(), String> {
     checked.register.connector_id = fresh_id()?;
     let (identity, keeper) =
         svid::start(checked.source.clone(), checked.register.spiffe_id.clone()).await?;
+    let credential = crate::credential::start_any(checked.credential.take()).await?;
     let backend = checked.target.clone();
     let blind = checked.blind.take();
     let describe = checked.describe.take();
     let mut config = config(checked, identity)?;
     println!("tunnelward connector: {}", backend.describe());
-    let pinned = match describe {
-        Some(d) => Some(pinned(&backend, d).await?),
-        None => None,
-    };
+    let pinned = pinned_any(&backend, describe, credential.as_ref()).await?;
     config.session.pinned.clone_from(&pinned);
-    let connector = start(config, backend, blind, pinned);
+    let served = Served {
+        blind,
+        pinned,
+        credential,
+    };
+    let connector = start(config, backend, served);
     let events = connector.events();
     tokio::select! {
         () = report(events) => {}
@@ -348,13 +358,26 @@ pub(crate) async fn run(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// [`pinned`] when the file asks to describe the server.
+async fn pinned_any(
+    backend: &crate::backend::Backend,
+    describe: Option<crate::describe::Describe>,
+    credential: Option<&Credential>,
+) -> Result<Option<Pinned>, String> {
+    match describe {
+        Some(d) => pinned(backend, d, credential).await.map(Some),
+        None => Ok(None),
+    }
+}
+
 /// The server `backend` serves, described and checked, held to it with
 /// the result checks on unless they are off; their findings printed.
 async fn pinned(
     backend: &crate::backend::Backend,
     d: crate::describe::Describe,
+    credential: Option<&Credential>,
 ) -> Result<Pinned, String> {
-    let described = crate::describe::described(backend, &d).await?;
+    let described = crate::describe::described(backend, &d, credential).await?;
     let pinned = Pinned::with_checks(described, d.on_change, d.checks);
     let Some(results) = d.results else {
         return Ok(pinned);
@@ -381,19 +404,28 @@ async fn print_findings(
     }
 }
 
-/// Starts serving `backend`, held to `pinned` when there is one.
-fn start(
-    config: ConnectorConfig,
-    backend: crate::backend::Backend,
+/// How the target is served: its gateway-blind keys, the server it is
+/// held to, and the credential set on its requests, each if any.
+struct Served {
     blind: Option<tunnelward_connector::Blind>,
     pinned: Option<Pinned>,
-) -> Connector {
+    credential: Option<Credential>,
+}
+
+/// Starts serving `backend` as `served` says.
+fn start(config: ConnectorConfig, backend: crate::backend::Backend, served: Served) -> Connector {
+    let Served {
+        blind,
+        pinned,
+        credential,
+    } = served;
     match (backend, pinned) {
         (crate::backend::Backend::Http(target), Some(p)) => {
-            Connector::start(config, forward(target, blind).with_pinned(p))
+            let forward = forward(target, blind, credential.as_ref());
+            Connector::start(config, forward.with_pinned(p))
         }
         (crate::backend::Backend::Http(target), None) => {
-            Connector::start(config, forward(target, blind))
+            Connector::start(config, forward(target, blind, credential.as_ref()))
         }
         (crate::backend::Backend::Stdio(stdio), Some(p)) => {
             Connector::start(config, StdioBridge::new(stdio).with_pinned(p))
@@ -404,14 +436,19 @@ fn start(
     }
 }
 
-/// The forwarder to an HTTP target, opening sealed calls with `blind`.
+/// The forwarder to an HTTP target, opening sealed calls with `blind`
+/// and setting `credential` on every request to it.
 pub(crate) fn forward(
     target: tunnelward_connector::Target,
     blind: Option<tunnelward_connector::Blind>,
+    credential: Option<&Credential>,
 ) -> Forward {
-    let forward = Forward::new(target, Duration::from_secs(30));
-    match blind {
-        Some(blind) => forward.with_blind(blind),
+    let mut forward = Forward::new(target, Duration::from_secs(30));
+    if let Some(blind) = blind {
+        forward = forward.with_blind(blind);
+    }
+    match credential {
+        Some(credential) => forward.with_credential(credential.clone()),
         None => forward,
     }
 }

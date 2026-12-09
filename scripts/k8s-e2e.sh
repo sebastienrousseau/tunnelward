@@ -60,8 +60,11 @@ wait_for() {
 
 image="${TW_IMAGE:-}"
 if [[ -z "$image" ]]; then
-  latest="$(curl -fsS https://api.github.com/repos/sebastienrousseau/tunnelward/releases/latest |
-    jq -r .tag_name)"
+  # The web redirect, not the REST API: unauthenticated API calls share
+  # a 60-an-hour limit per runner address and failed main's CI with 403.
+  latest="$(curl -fsSI https://github.com/sebastienrousseau/tunnelward/releases/latest |
+    tr -d '\r' | sed -n 's|^location: .*/releases/tag/||Ip')"
+  [[ -n "$latest" ]] || fail "no latest release found"
   image="ghcr.io/sebastienrousseau/tunnelward:${latest#v}"
 fi
 

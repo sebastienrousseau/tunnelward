@@ -193,10 +193,11 @@ pub(crate) fn describe(part: &DescribePart, problems: &mut Vec<String>) -> Descr
 pub(crate) async fn described(
     backend: &crate::backend::Backend,
     describe: &Describe,
+    credential: Option<&tunnelward_connector::Credential>,
 ) -> Result<Described, String> {
     let described = match backend {
         crate::backend::Backend::Http(target) => {
-            crate::connector::forward(target.clone(), None)
+            crate::connector::forward(target.clone(), None, credential)
                 .describe(&describe.path)
                 .await
         }

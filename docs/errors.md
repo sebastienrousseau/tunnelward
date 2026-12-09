@@ -332,6 +332,16 @@ came in a batch, or is not a readable `tools/call`. 403. Send it alone.
 **Approvals unavailable.** The shared state, which holds approvals, did
 not answer. 503. Retry once the store is back.
 
+### TW-P009
+
+**Tool list withheld.** The request asked for `tools/list` on a path
+whose lists the policy filters (`filter_lists`, ADR 0022), and the
+gateway could not read the answer to filter it: not JSON-RPC, over
+1 MiB, not finished within the request timeout, or sealed end to end
+on a gateway-blind route. HTTP 200 with a JSON-RPC error for each
+`tools/list` request (code -32001). Do not filter lists on gateway-blind
+paths; otherwise check what the server answers.
+
 ## Connector (`TW-C`)
 
 A rejected registration reports its `TW-R` id instead.

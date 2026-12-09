@@ -16,6 +16,7 @@ mod config;
 mod conformance;
 mod connector;
 mod control;
+mod credential;
 mod crypto;
 mod describe;
 mod dev;

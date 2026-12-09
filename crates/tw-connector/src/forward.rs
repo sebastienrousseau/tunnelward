@@ -84,6 +84,7 @@ pub struct Forward {
     hook: Option<RequestHook>,
     blind: Option<Arc<crate::blind::Blind>>,
     pinned: Option<crate::Pinned>,
+    credential: Option<crate::Credential>,
 }
 
 impl core::fmt::Debug for Forward {
@@ -94,6 +95,7 @@ impl core::fmt::Debug for Forward {
             .field("hook", &self.hook.is_some())
             .field("blind", &self.blind.is_some())
             .field("pinned", &self.pinned.is_some())
+            .field("credential", &self.credential)
             .finish()
     }
 }
@@ -109,6 +111,7 @@ impl Forward {
             hook: None,
             blind: None,
             pinned: None,
+            credential: None,
         }
     }
 
@@ -134,6 +137,14 @@ impl Forward {
     #[must_use]
     pub fn with_pinned(mut self, pinned: crate::Pinned) -> Self {
         self.pinned = Some(pinned);
+        self
+    }
+
+    /// Sets `credential` on every request to the target, replacing any
+    /// copy the request carried (ADR 0022).
+    #[must_use]
+    pub fn with_credential(mut self, credential: crate::Credential) -> Self {
+        self.credential = Some(credential);
         self
     }
 
@@ -184,8 +195,14 @@ impl Forward {
         }
     }
 
+    /// Sends `request` to the target: every path (plain, guarded,
+    /// gateway-blind, the descriptor's own calls) ends here, so this is
+    /// where the credential is set.
     async fn exchange(&self, request: Outgoing) -> Result<Response<Incoming>, String> {
-        let request = origin_form(request, &self.target)?;
+        let mut request = origin_form(request, &self.target)?;
+        if let Some(credential) = &self.credential {
+            credential.set(request.headers_mut());
+        }
         match self.target.as_ref() {
             Target::Http { addr } => send(tcp(addr).await?, request).await,
             Target::Https {

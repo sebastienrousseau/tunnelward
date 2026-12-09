@@ -219,6 +219,26 @@ fn shadow_paths_cover_themselves_and_below_and_high_impact_stays_known() {
 }
 
 #[test]
+fn listed_paths_cover_themselves_and_below_and_are_off_by_default() {
+    let p = Policy {
+        filter_lists: vec!["/mcp/payments".into()],
+        ..policy(Vec::new())
+    };
+    let on = call("transfer", Evidence::Network);
+    let below = Call {
+        path: "/mcp/payments/eu",
+        ..on.clone()
+    };
+    let beside = Call {
+        path: "/mcp/paymentsx",
+        ..on.clone()
+    };
+    assert!(p.filters_lists(&on) && p.filters_lists(&below));
+    assert!(!p.filters_lists(&beside), "on a / boundary");
+    assert!(!Policy::deny_by_default().filters_lists(&on));
+}
+
+#[test]
 fn a_tool_for_a_user_needs_a_user_whatever_the_rules_say() {
     let p = Policy {
         user_tools: vec!["send_*".into()],

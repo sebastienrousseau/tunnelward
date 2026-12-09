@@ -254,6 +254,13 @@ pub trait PolicyEngine: Send + Sync + std::fmt::Debug {
         let _ = call;
         false
     }
+
+    /// Whether `call`, a `tools/list`, is on a path whose lists hold only
+    /// the tools the caller may call (ADR 0022). None by default.
+    fn filters_lists(&self, call: &Call<'_>) -> bool {
+        let _ = call;
+        false
+    }
 }
 
 /// The in-house rules engine.
@@ -277,6 +284,9 @@ pub struct Policy {
     /// audit log records why they would have been denied. For trying a
     /// stricter policy on live traffic before enforcing it.
     pub shadow: Vec<String>,
+    /// Paths whose `tools/list` answers hold only the tools the caller
+    /// may call (each covers itself and everything under it; ADR 0022).
+    pub filter_lists: Vec<String>,
 }
 
 impl Policy {
@@ -290,6 +300,7 @@ impl Policy {
             user_tools: Vec::new(),
             baseline: true,
             shadow: Vec::new(),
+            filter_lists: Vec::new(),
         }
     }
 
@@ -357,6 +368,10 @@ impl PolicyEngine for Policy {
 
     fn high_impact(&self, call: &Call<'_>) -> bool {
         self.is_high_impact(call)
+    }
+
+    fn filters_lists(&self, call: &Call<'_>) -> bool {
+        self.filter_lists.iter().any(|p| covers(p, call.path))
     }
 }
 

@@ -54,6 +54,12 @@ changes. Its format is at the top of
 - **`shadow`** paths forward what the policy would deny and record
   `would_deny` in the audit log, to try a stricter policy on live
   traffic first.
+- **`filter_lists`** paths answer `tools/list` with only the tools the
+  caller may call: each listed tool is decided as a call to it, with
+  the caller's token, provider, evidence and risk, and those denied are
+  left out, so an agent never reads a tool it may not use (ADR 0022).
+  Off unless set. A list the gateway cannot read there is withheld
+  (`TW-P009`), so leave gateway-blind paths out.
 
 Test a policy before deploying it, with a file of cases:
 

@@ -109,11 +109,16 @@ fn a_case_the_policy_decides_otherwise_fails() -> Res<()> {
 #[test]
 fn the_gateway_file_names_a_policy_that_must_check() -> Res<()> {
     let dir = pki_dir("policy-section")?;
-    write(&dir, "policy.toml", POLICY)?;
+    write(
+        &dir,
+        "policy.toml",
+        &format!("filter_lists = [\"/mcp\"]\n{POLICY}"),
+    )?;
     let config = write_config(&dir, "[policy]\nfile = \"policy.toml\"\n")?;
     let out = tunnelward(&["config", "check", &config.to_string_lossy()])?;
     assert!(out.status.success(), "{}", text(&out.stderr));
-    let bad = "[[rules]]\neffect = \"maybe\"\npaths = [\"mcp\"]\nevidence = \"strong\"\n";
+    let bad = "filter_lists = [\"mcp\"]\n\
+               [[rules]]\neffect = \"maybe\"\npaths = [\"mcp\"]\nevidence = \"strong\"\n";
     write(&dir, "policy.toml", bad)?;
     let out = tunnelward(&["config", "check", &config.to_string_lossy()])?;
     let errors = text(&out.stderr);
@@ -122,6 +127,7 @@ fn the_gateway_file_names_a_policy_that_must_check() -> Res<()> {
         "rule 1: \"maybe\": give permit or forbid",
         "rule 1 paths: \"mcp\": start it with /",
         "rule 1 evidence \"strong\": give declared, network or cryptographic",
+        "filter_lists: \"mcp\": start it with /",
     ] {
         assert!(
             errors.contains(expected),
