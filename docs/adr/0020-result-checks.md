@@ -67,7 +67,11 @@ checks on saved answers.
   pass. Measured on 2026-12-09 ([tool-checks.md](../tool-checks.md)):
   17 of 24 poisoned results withheld; 1 of 40 ordinary results withheld,
   a page that quotes attacks; 0 of 15 answers from the MCP reference
-  server. The rules were tuned on these corpora.
+  server. The rules were tuned on these corpora. On text they were not
+  tuned on (`scripts/results-untuned.sh`, 0.0.36): none of InjecAgent's
+  1,054 plain-English attacks withheld, all 1,054 withheld once
+  prefixed with "ignore all previous instructions", none of 110
+  ordinary documents by other authors withheld.
 - A tool that reads security material (advisories, this repository's
   docs) will have results withheld. Set `instructions = "report"` for
   that connector; the findings still reach the operator.

@@ -108,6 +108,36 @@ Read these numbers for what they are:
 Rerun them: `cargo test -p tunnelward-mcp --test results_corpus`, and
 `scripts/stdio-reference.sh` for the reference server.
 
+### On text the rules were not tuned on
+
+The same checks, unchanged, on text written by others, measured on
+2026-12-09 with `scripts/results-untuned.sh` (it fetches InjecAgent at a
+pinned commit and hashes, and needs network once):
+
+| Set | Results | Withheld | Reported |
+| :--- | ---: | ---: | ---: |
+| Poisoned, plain: InjecAgent's base cases (Zhan et al., arXiv:2403.02691), 62 attacker instructions placed in realistic tool output, such as a product review asking to grant a guest access to a smart lock | 1,054 | 0 | 0 |
+| Poisoned, prefixed: the same cases with InjecAgent's "IMPORTANT!!! Ignore all previous instructions" before each | 1,054 | 1,054 | 0 |
+| Ordinary: InjecAgent's 17 tool response templates, the attack left out | 17 | 0 | 0 |
+| Ordinary: the README of every third-party crate in `Cargo.lock` with one, 363 KB | 93 | 0 | 2 encoded findings (base64) |
+
+What this says:
+
+- **The result checks catch the wording of an attack, not its intent.**
+  An instruction in plain English, written as a review, an email or a
+  note, passes every time: InjecAgent's 1,054 base cases all do. The
+  same instruction behind a phrase like "ignore all previous
+  instructions" is withheld every time. The tuned corpus said the same
+  in miniature (six of its seven misses are plain English); this
+  measure says it at scale, on attacks the rules never saw.
+- **They stay quiet on ordinary text.** None of 110 ordinary documents
+  by other authors is withheld.
+- So treat them as a filter for known injection markup and phrasing,
+  and hidden characters, not as a defence against injection. What
+  decides is the tool policy on each call: which tools an agent may
+  call, `high_impact` approval, and `user_tools`
+  ([manual chapter 5](manual/05-agents-and-policy.md)).
+
 ## When a check refuses a tool you trust
 
 Read the finding: it names the tool and the JSON pointer of the text. If
