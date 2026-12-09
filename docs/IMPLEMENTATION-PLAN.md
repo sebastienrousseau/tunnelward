@@ -1,7 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
-# tunnelward Implementation Plan
+# tunnelward - Plan
 
 | Field | Value |
 | --- | --- |
@@ -1452,7 +1452,7 @@ The plan is complete when:
 ## 14. Plan History
 | Plan Version | Date | Change |
 | --- | --- | --- |
-| 6 | 2026-12-09 | Accuracy pass at `d0832b4` (v0.0.37 released): every status figure measured again; 187 claims of plan 5 checked (12 wrong, 25 stale, all corrected); market, horizon and research rechecked against dated sources; Feature Inventory and Release Record added to the Snapshot (section 3); F41 to F48 with P0.8, P0.9, P1.22 and P1.23; P2.6 to NEXT; risk triggers for the review and the release pace marked fired. Scores not re-scored |
+| 6 | 2026-12-09 | Title changed to "tunnelward - Plan" on the owner's instruction (standards PR #31). Accuracy pass at `d0832b4` (v0.0.37 released): every status figure measured again; 187 claims of plan 5 checked (12 wrong, 25 stale, all corrected); market, horizon and research rechecked against dated sources; Feature Inventory and Release Record added to the Snapshot (section 3); F41 to F48 with P0.8, P0.9, P1.22 and P1.23; P2.6 to NEXT; risk triggers for the review and the release pace marked fired. Scores not re-scored |
 | 5 | 2026-12-09 | Plan 3.4 and 3.5 carried into this layout: v0.0.36 released and recorded; D27 made; P1.7 (WP-TT34) done on `feat/v0.0.37` (ADR 0022) with its interface names corrected; F33 to F38 done in v0.0.36; F40 added and fixed; P1.8 moved to v0.0.38; release count corrected from 9 to 11; title restored to the template's, "tunnelward Implementation Plan"; `docs/IMPLEMENTATION-PLAN.md` rewritten in this layout. Scores not re-scored |
 | 4 | 2026-12-09 | Reformatted to the tunnelward - Plan standard; content and scores carried over, not re-verified. Title "Tunnelward Implementation Plan" became "tunnelward - Plan"; milestones regrouped into phases P0 to P2 with WP IDs in brackets; P1 to P14 mapped onto the five engineering categories (6.0); C1 to C8 unchanged (7.9) |
 | 3.3 | 2026-12-09 | v0.0.35 recorded; v0.0.36 prepared on `feat/v0.0.36`: WP-TT32A, WP-TT33A, WP-L1 done there; F33 to F36 done; F37 and F38 found and fixed; F39 and D27 added from the untuned measure; P2 7 to 8 (delegation shipped); WP-TT34 moved to 0.0.37 |
