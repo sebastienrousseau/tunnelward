@@ -25,8 +25,9 @@ sections a gateway needs:
   browser clients (`[[ingress.cors]]`; a request from any other origin
   is refused).
 - **`[connectors]`**: the source addresses connectors may dial from
-  (`allow`, CIDR; empty means any), the lease length, and route owners
-  (`[[connectors.owners]]`).
+  (`allow`, CIDR; empty means any), the lease length, route owners
+  (`[[connectors.owners]]`), and `unique_tool_names` (on by default: a
+  tool name is served on one route set only, ADR 0019).
 - **`[admin]`**: `token_env`, the variable holding the admin token,
   required unless the admin listener is on loopback, and
   `console_searches`, how many console searches may run at once (2 by

@@ -69,7 +69,11 @@ verify --config <gateway.toml> --route <route> <bundle>`.
 
 ### TW-R008
 
-**Policy denied.** Policy does not allow this identity to register.
+**Policy denied.** Policy does not allow this identity to register. A
+`tw/2` connector also gets it when its server lists a tool that another
+route serves with another definition, under a name that reads the same
+(ADR 0019); the reason names both. Rename the tool, serve the same
+definition, or set `[connectors] unique_tool_names = false`.
 
 ### TW-R009
 

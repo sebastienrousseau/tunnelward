@@ -156,6 +156,36 @@ with a JSON-RPC error before an agent sees it. `on_change = "block"`
 `"reregister"` registers again with the new tool set, so the gateway
 decides afresh and the audit log records both.
 
+## Checking what the server says about its tools
+
+With `[register.describe]`, the connector also reads every tool its
+server lists for text meant for the model rather than for a person
+(ADR 0019): hidden Unicode, instructions such as "do not tell the user",
+prompt markup, names of key files, encoded text, links and odd names. A
+finding refuses the server (TW-C010) unless its kind is set otherwise:
+
+```toml
+[register.describe.checks]   # refuse, report or allow; these are the defaults
+hidden_unicode = "refuse"
+instructions = "refuse"
+encoded = "refuse"
+urls = "report"
+names = "refuse"
+unreadable = "refuse"
+```
+
+Check a server before serving it, from a saved `tools/list` answer:
+
+```bash
+tunnelward tools check tools.json
+```
+
+On protocol `tw/2` the connector also sends its tools' names, and the
+gateway refuses a tool that another route serves with another definition
+under a name that reads the same (`Send-Email` beside `send_email`),
+unless its `[connectors] unique_tool_names` is `false`. What the checks
+catch and miss: [tool-checks.md](../tool-checks.md).
+
 ## Gateway-blind routes
 
 For the most sensitive tools, `[blind]` lets agents seal a call's
