@@ -105,7 +105,7 @@ The planned rows above, and:
 - No certificate revocation lists or OCSP: a stolen SVID stays valid
   until it expires (at most one lifetime).
 - passmcp statements name the server, not its tools, so an attestation
-  cannot pin the tool set yet (planned, v0.0.37).
+  cannot pin the tool set yet (planned, v0.0.38).
 - Audit checkpoints are signed but not anchored to an outside timestamp
   authority (RFC 3161, planned, v0.0.38).
 - No formal model of the register handshake or gateway-blind mode.
