@@ -11,7 +11,7 @@
 | Scope | The tunnelward workspace (gateway, connector, CLI, SDKs, operator, Helm chart, packages) and the tunnelward.com website (`sebastienrousseau/tunnelward.github.io`), which ships at the same version |
 | Owner | Sebastien Rousseau |
 | Next review | 2027-01-08, or at the v0.0.35 release if sooner |
-| Plan version | 3.4 (history in section 15) |
+| Plan version | 3.5 (history in section 15) |
 | View | https://claude.ai/artifact/WWVaqCWXWztSwSCxqQk5Zw |
 
 ## 1. Status
@@ -32,6 +32,16 @@ holds the downstream credential so agents never do. `feat/v0.0.37`
 also carries a fix for main's one red run at the release commit: the
 Kubernetes job asked the GitHub API for the latest release without a
 token and got 403; rerun unchanged it passed.
+
+WP-TT34 is done on `feat/v0.0.37` (ADR 0022). On paths the policy
+names in `filter_lists`, `tools/list` holds only the tools the caller
+may call; a list the gateway cannot read there is withheld
+(`TW-P009`). The connector holds the target's key in
+`[target.credential]` (a file, or a Vault or OpenBao secret rotated
+in place) and sets it on every request to the target; a capture test
+shows it on no other hop, and both secret stores were tested live.
+Not covered: gateway-blind paths cannot be filtered, and stdio
+servers take their keys from `env`.
 
 | Measure | Value | How it was measured |
 | --- | --- | --- |
@@ -81,9 +91,7 @@ and NFR row is DONE; full register in plan version 2.1):
 | G19 Cranker V3 listener | OPEN | not built | WP-M5-INTEROP |
 | G20 benchmark against mu-cranker-router | OPEN | not built | WP-B1 |
 
-**Next:** WP-TT34 on `feat/v0.0.37`: ADR 0022, then `tools/list`
-filtered by policy behind a per-route flag, then the connector's
-downstream credential from a file or Vault and OpenBao.
+**Next:** release v0.0.37; then WP-TT35 and WP-TT36 for v0.0.38.
 
 ### Earlier status
 
@@ -309,7 +317,7 @@ rounded to one decimal. C1 to C8: (8 + 7 + 9 + 10 + 7 + 8 + 7 + 7) / 8
 | P11 | Enterprise console | 3 | Read-only console with automated WCAG 2.2 AA checks; control plane has an API only (F20) | `a11y` job |
 | P12 | Licensing and commercial clarity | 7 | D8 applied; licence boundary and REUSE in the gate; CLA texts await counsel (D17) | `scripts/licence-boundary.sh` |
 | P13 | Performance | 5 | p50 125 to 160 us; NFR-2 met; p99 and scaling unmeasured (F13) | none: benchmarks not in CI |
-| P14 | Tool trust | 6 | Rug-pull pins (v0.0.23), registration checks and one name per route set (v0.0.33), result checks on every transport including gateway-blind routes (v0.0.34), rates measured on tuned corpora and, on `feat/v0.0.36`, untuned text: plain-English injection passes (F39); credential injection and attested tool sets not built | `--test corpus`, `--test results_corpus`, `stdio-reference` job, fuzz replay |
+| P14 | Tool trust | 6 | Rug-pull pins (v0.0.23), registration checks and one name per route set (v0.0.33), result checks on every transport including gateway-blind routes (v0.0.34), rates measured on tuned corpora and, on `feat/v0.0.36`, untuned text: plain-English injection passes (F39); on `feat/v0.0.37`, lists filtered by policy and the downstream key held by the connector (ADR 0022); attested tool sets not built | `--test corpus`, `--test results_corpus`, `stdio-reference` job, fuzz replay |
 | W1 to W4 | Website performance, accessibility, SEO, conversion | n/a | Site live; its checks not run here; excluded | site `quality-gate.yml` (READ) |
 
 ### C1 to C8. Repository standard: the 10/10 bar
@@ -675,7 +683,7 @@ exception, withholding under `[register.describe]` by default (D26).
 
 #### WP-TT34. Credentials that never reach the agent
 
-- **State:** IN PROGRESS on `feat/v0.0.37` (the core of v0.0.37, D27)
+- **State:** DONE on `feat/v0.0.37`, not yet merged: ADR 0022; `filter_lists` (`listed.rs`, `TW-P009`), `[target.credential]` from a file or Vault and OpenBao (`credential.rs`, `credential_files.rs`, `scripts/identity-e2e.sh` live). The plan's `[connector.credentials]` became `[target.credential]`: the connector file has no `[connector]` section. Not built: filtering on gateway-blind paths (unreadable by design); credentials for stdio servers (they use `env`)
 - **Problem:** static downstream keys in agent configs [S7]; agents see tools they may not call [S1].
 - **Change:** the connector attaches the downstream credential (file, Vault or OpenBao) after an entitlement check; `tools/list` filtered by policy.
 - **Files:** `crates/tw-connector/`, `crates/tw-gateway/`, an ADR.
@@ -987,7 +995,7 @@ have partial evidence in the site repository (pages, `quality-gate.yml`,
 | 0.0.34 | M4c | WP-TT32, WP-H2 | Withholds poisoned results under `[register.describe]` by default (D26) | P14, C4 | released 2026-12-09 |
 | 0.0.35 | M4c | WP-TT33 | A delegated token with more than four actors is refused | P2, P14 | released 2026-12-09 |
 | 0.0.36 | M4c | WP-TT32A, WP-TT33A, WP-L1; F37, F38 fixed | `Issuer` gains `client_claim`; an `Accept` with a window over 2^31 - 1 is refused | P4, P2, C3, P14 | released 2026-12-09 |
-| 0.0.37 | M4c | WP-TT34; F40 fixed | Opt-in per route | P14 | in progress on `feat/v0.0.37` |
+| 0.0.37 | M4c | WP-TT34; F40 fixed | `Policy` and `TargetPart` gain fields; `filter_lists` off by default | P14, P2 | prepared on `feat/v0.0.37` |
 | 0.0.37 or 0.0.38 | M4c | WP-TT35 | Warning for unscoped keys | P14, P1 | needs passmcp |
 | 0.0.38 | M4c | WP-TT36 | Receipt format version | P4 | needs D16 |
 | any | M4b | WP-D1, WP-G1, WP-FZ1, WP-Q1, WP-PK29, WP-OP28, WP-SDK25 | No | C2, C5, C6, C8, P8, P10 | ride with the next release that has room |
@@ -998,8 +1006,7 @@ have partial evidence in the site repository (pages, `quality-gate.yml`,
 
 **This week:**
 
-1. WP-TT34: ADR 0022, `tools/list` filtered by policy, then the
-   connector's downstream credential.
+1. Push and release v0.0.37 (owner merges and tags).
 2. Owner: start the D2 trademark search and book counsel for D17; the
    name and a comparisons page are already public. Remove the old
    worktrees (F28).
@@ -1057,6 +1064,7 @@ The plan is complete when:
 
 | Plan version | Date | Change |
 | --- | --- | --- |
+| 3.5 | 2026-12-09 | v0.0.37 prepared on `feat/v0.0.37`: WP-TT34 done (ADR 0022), lists filtered by policy and the downstream key held by the connector, Vault and OpenBao live |
 | 3.4 | 2026-12-09 | v0.0.36 recorded; D27 made (the policy stays the control; WP-TT34 is the core of v0.0.37); F33 to F38 done in v0.0.36; F40 found and fixed on `feat/v0.0.37` |
 | 3.3 | 2026-12-09 | v0.0.35 recorded; v0.0.36 prepared on `feat/v0.0.36`: WP-TT32A, WP-TT33A, WP-L1 done there; F33 to F36 done; F37 and F38 found and fixed; F39 and D27 added from the untuned measure; P2 7 to 8 (delegation shipped); WP-TT34 moved to 0.0.37 |
 | 3.2 | 2026-12-09 | v0.0.35 prepared on `feat/v0.0.35`: WP-TT33 done there (ADR 0021); F15 done; F35 and F36 added with WP-TT33A and WP-L1; WP-TT32A moved to 0.0.36; scores unchanged until it merges |
