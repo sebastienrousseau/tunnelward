@@ -36,6 +36,8 @@ pub(crate) struct Entry {
     pub(crate) kill: Arc<KillSwitch>,
     pub(crate) routes: Vec<String>,
     pub(crate) domains: Vec<String>,
+    /// The tools its server listed, on `tw/2` (ADR 0019).
+    pub(crate) tools: Vec<tunnelward_proto::ToolDigest>,
     /// Most concurrent requests: the smaller of the connector's capacity
     /// and the gateway's stream grant.
     pub(crate) capacity: u32,

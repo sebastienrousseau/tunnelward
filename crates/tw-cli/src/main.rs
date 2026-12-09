@@ -17,6 +17,7 @@ mod conformance;
 mod connector;
 mod control;
 mod crypto;
+mod describe;
 mod dev;
 mod devcert;
 mod doctor;
@@ -36,6 +37,7 @@ mod state;
 mod svid;
 #[cfg(test)]
 mod testing;
+mod tools;
 mod vault;
 
 use std::env;
@@ -117,6 +119,10 @@ Commands:
                  Check a passmcp attestation offline and print its digest:
                  its signature by any of the keys, or the gateway's
                  admission decision for <route>
+  tools check <file | -> [--max-bytes <n>]
+                 Run the connector's tool checks (ADR 0019) on a saved
+                 tools/list: print each finding and what the default checks
+                 do with it; fail if any refuses. Default --max-bytes 16 MiB
   conformance --gateway <host:port> --server-name <name> --ca <file>
       --cert <file> --key <file> [--route <route>] [--timeout-secs <n>]
       [--format text|json]
@@ -403,7 +409,7 @@ fn attest(args: &[String]) -> Result<(), Outcome> {
 type Command = fn(&[String]) -> Result<(), Outcome>;
 
 /// Every command, by the names that call it.
-const COMMANDS: [(&[&str], Command); 20] = [
+const COMMANDS: [(&[&str], Command); 21] = [
     (&["-h", "--help"], |_| {
         print!("{USAGE}");
         Ok(())
@@ -423,6 +429,7 @@ const COMMANDS: [(&[&str], Command); 20] = [
     (&["audit"], audit_cmd::command),
     (&["receipt"], receipt),
     (&["attest"], attest),
+    (&["tools"], tools::command),
     (&["conformance"], conformance::command),
     (&["control"], control::command),
     (&["crypto"], crypto::command),

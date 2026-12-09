@@ -21,7 +21,7 @@ use tunnelward_crypto::rustls::RootCertStore;
 use tunnelward_crypto::rustls::pki_types::{CertificateDer, ServerName};
 use tunnelward_crypto::{ClientAuth, Identity, KeyExchange, client_config, server_config};
 use tunnelward_gateway::{AdminConfig, Config, Gateway};
-use tunnelward_proto::{ALPN, ConnectorId, Limits, PROTOCOL_VERSION, Register};
+use tunnelward_proto::{ALPNS, ConnectorId, Limits, PROTOCOL_VERSION, Register};
 
 use crate::args::{Args, UsageError};
 use crate::devcert::self_signed;
@@ -133,7 +133,7 @@ fn connector(
         trusting(gateway_cert)?,
         Some(identity),
         KeyExchange::default(),
-        &[ALPN],
+        &ALPNS,
     )?;
     let session = Session {
         gateway: gateway.to_string(),
@@ -167,7 +167,7 @@ fn gateway(
 ) -> Result<(Gateway, CertificateDer<'static>), Error> {
     let (identity, cert) = self_signed(GATEWAY_NAME, None)?;
     let auth = ClientAuth::Required(trusting(connector_cert)?);
-    let tls = server_config(identity, auth, KeyExchange::default(), &[ALPN])?;
+    let tls = server_config(identity, auth, KeyExchange::default(), &ALPNS)?;
     let mut config = Config::new(Arc::new(tls));
     config.audit = audit;
     Ok((Gateway::new(config), cert))

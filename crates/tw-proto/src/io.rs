@@ -88,7 +88,7 @@ where
     r.read_exact(&mut buf).await.map_err(ReadError::Io)?;
     loop {
         match decode(&buf, limits).map_err(ReadError::Decode)? {
-            Decoded::Frame { frame, .. } => return Ok(frame),
+            Decoded::Frame { frame, .. } => return Ok(*frame),
             Decoded::NeedMore(n) => {
                 let have = buf.len();
                 buf.resize(have + n, 0);

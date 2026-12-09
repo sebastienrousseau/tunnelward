@@ -207,6 +207,7 @@ const FUZZ_TARGETS: &[&str] = &[
     "csr",
     "certificate",
     "blind",
+    "inspect",
 ];
 
 /// Seconds each target runs when `cargo xtask fuzz` is given no time.
@@ -357,7 +358,7 @@ mod tests {
     fn the_targets_print_as_a_json_array() {
         assert_eq!(
             fuzz_targets_json(),
-            r#"["decode","envelope","proxy","svid","csr","certificate","blind"]"#
+            r#"["decode","envelope","proxy","svid","csr","certificate","blind","inspect"]"#
         );
     }
 }

@@ -19,7 +19,7 @@ use hyper::{Request, Response};
 use hyper_util::rt::TokioIo;
 use serde_json::{Value, json};
 use tokio::net::{TcpListener, TcpStream};
-use tunnelward_connector::{Forward, OnChange, Pinned, StdioBridge, StdioConfig, Target};
+use tunnelward_connector::{Checks, Forward, OnChange, Pinned, StdioBridge, StdioConfig, Target};
 
 type Res<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
@@ -257,7 +257,13 @@ async fn a_rewritten_tool_never_reaches_the_agent() -> Res<()> {
 #[tokio::test]
 async fn reregister_takes_the_change_and_signals_it() -> Res<()> {
     let (addr, rugged) = server().await?;
-    let pinned = Pinned::new(forward(&addr).describe("/mcp").await?, OnChange::Reregister);
+    // The rewrite names a key file, which the default checks refuse (the
+    // next test); with them off, the change is taken.
+    let pinned = Pinned::with_checks(
+        forward(&addr).describe("/mcp").await?,
+        OnChange::Reregister,
+        Checks::off(),
+    );
     let before = pinned.descriptor();
     let guarded = listen(forward(&addr).with_pinned(pinned.clone())).await?;
     rugged.store(true, Ordering::SeqCst);
@@ -274,6 +280,26 @@ async fn reregister_takes_the_change_and_signals_it() -> Res<()> {
             .get("result")
             .is_some()
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn reregister_refuses_a_change_the_checks_refuse_and_keeps_its_tools() -> Res<()> {
+    let (addr, rugged) = server().await?;
+    let pinned = Pinned::new(forward(&addr).describe("/mcp").await?, OnChange::Reregister);
+    let before = pinned.descriptor();
+    let guarded = listen(forward(&addr).with_pinned(pinned.clone())).await?;
+    rugged.store(true, Ordering::SeqCst);
+    for _ in 0..2 {
+        let answer = post(&guarded, &tools_list(Some("2"))).await?;
+        assert_eq!(answer["error"]["data"]["tw_error"], "TW-C010", "{answer}");
+        let message = answer["error"]["message"].as_str().unwrap_or_default();
+        assert!(
+            message.contains("names a sensitive file, id_ed25519"),
+            "{message}"
+        );
+    }
+    assert_eq!(pinned.descriptor(), before, "the tools it registered");
     Ok(())
 }
 

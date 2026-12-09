@@ -49,6 +49,14 @@ precedence = "override"
 SPDX-FileCopyrightText = "Noun Project contributor (item 8029303)"
 SPDX-License-Identifier = "LicenseRef-NounProject"
 
+# The tool checks' corpus (ADR 0019), written for the gate; JSON has no
+# comment syntax.
+[[annotations]]
+path = ["crates/tw-mcp/tests/corpus/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>"
+SPDX-License-Identifier = "MIT OR Apache-2.0"
+
 # TEST-ONLY attestation vectors, written by scripts/gen-attest-vectors.sh
 # (ADR 0009). JSON and PEM have no comment syntax. Public keys only.
 [[annotations]]

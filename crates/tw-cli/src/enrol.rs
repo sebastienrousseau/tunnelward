@@ -214,7 +214,7 @@ mod tests {
             chain: vec![CertificateDer::from(svid)],
             key: PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key)),
         };
-        let alpn = [tunnelward_proto::ALPN];
+        let alpn = tunnelward_proto::ALPNS;
         let tls = client_config(
             pki::roots(pki::CA)?,
             Some(identity),

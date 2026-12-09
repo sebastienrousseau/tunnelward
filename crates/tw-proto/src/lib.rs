@@ -27,7 +27,7 @@
 //! let bytes = encode(&frame, &limits)?;
 //! assert_eq!(
 //!     decode(&bytes, &limits)?,
-//!     Decoded::Frame { frame, consumed: bytes.len() },
+//!     Decoded::Frame { frame: Box::new(frame), consumed: bytes.len() },
 //! );
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
@@ -43,11 +43,12 @@ mod validate;
 pub use code::{ERROR_DOCS, RejectCode, UnknownCode, error_url};
 pub use codec::{DecodeError, Decoded, EncodeError, decode, encode};
 pub use frame::{
-    ALPN, Accept, ConnectorId, Frame, McpDescriptor, PROTOCOL_VERSION, Register, Reject,
+    ALPN, ALPN_V2, ALPNS, Accept, ConnectorId, Frame, McpDescriptor, PROTOCOL_VERSION, Register,
+    Reject, ToolDigest, tools_digest_input,
 };
 pub use limits::{LENGTH_PREFIX_LEN, Limits, StreamLimits};
 pub use validate::{
-    CATCH_ALL_ROUTE, Invalid, MAX_DOMAIN_LEN, MAX_MCP_NAME_LEN, MAX_MCP_VERSION_LEN,
+    CATCH_ALL_ROUTE, Invalid, MAX_DOMAIN_LEN, MAX_MCP_NAME_LEN, MAX_MCP_TOOLS, MAX_MCP_VERSION_LEN,
     MAX_REASON_LEN, MAX_ROUTE_LEN, MAX_ROUTE_SEGMENTS, MAX_SEGMENT_LEN, MAX_SPIFFE_ID_LEN,
     is_domain, is_route, is_spiffe_id, validate,
 };

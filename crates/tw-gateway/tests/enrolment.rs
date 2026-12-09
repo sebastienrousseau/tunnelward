@@ -19,7 +19,7 @@ use tunnelward_crypto::rustls::pki_types::{CertificateDer, PrivateKeyDer, Privat
 use tunnelward_crypto::{ClientAuth, Identity, KeyExchange, client_config, server_config};
 use tunnelward_gateway::{Config, Enrolment, Tokens};
 use tunnelward_identity::enrol::{self, Ca};
-use tunnelward_proto::ALPN;
+use tunnelward_proto::ALPNS;
 use tunnelward_testpki as pki;
 
 use common::ingress::{h1, start_ingress};
@@ -62,7 +62,7 @@ async fn gateway(name: &str) -> Res<(Tokens, String, String)> {
         pki::identity(pki::GATEWAY),
         ClientAuth::Required(Arc::new(roots)),
         KeyExchange::default(),
-        &[ALPN],
+        &ALPNS,
     )?;
     let dir = std::env::temp_dir().join(format!("tw-enrol-{name}-{}", std::process::id()));
     let _fresh = std::fs::remove_dir_all(&dir);
@@ -131,7 +131,7 @@ async fn registers(connectors: &str, svid: Vec<u8>, key: &[u8]) -> Res<bool> {
         pki::roots(pki::CA)?,
         Some(identity),
         KeyExchange::default(),
-        &[ALPN],
+        &ALPNS,
     )?);
     Ok(register(&config).await.is_ok())
 }

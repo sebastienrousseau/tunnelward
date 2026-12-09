@@ -15,6 +15,7 @@ const RULES: Rules<'static> = Rules {
     max_domains: 8,
     max_routes_per_identity: 8,
     owners: &[],
+    unique_tool_names: true,
 };
 
 fn claim(route: &str) -> Register {

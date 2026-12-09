@@ -14,7 +14,7 @@ use tunnelward_crypto::rustls::pki_types::ServerName;
 use tunnelward_crypto::{
     ClientAuth, KeyExchange, RotatingIdentity, client_config_rotating, server_config,
 };
-use tunnelward_proto::ALPN;
+use tunnelward_proto::ALPNS;
 use tunnelward_testpki as pki;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -40,7 +40,7 @@ fn gateway(pki_root: &Path) -> Result<Arc<ServerConfig>, Error> {
         pki::identity(pki::GATEWAY),
         ClientAuth::Required(trusted),
         KeyExchange::default(),
-        &[ALPN],
+        &ALPNS,
     )?;
     Ok(Arc::new(server))
 }
@@ -56,7 +56,7 @@ async fn accept_one(listener: TcpListener, server: Arc<ServerConfig>) -> Result<
 /// A connector's handshake with `address`, presenting `rotating`.
 async fn connect(address: SocketAddr, rotating: Arc<RotatingIdentity>) -> Result<(), Error> {
     let roots = pki::roots(pki::CA)?;
-    let client = client_config_rotating(roots, rotating, KeyExchange::default(), &[ALPN])?;
+    let client = client_config_rotating(roots, rotating, KeyExchange::default(), &ALPNS)?;
     let name = ServerName::try_from(pki::GATEWAY_NAME)?;
     let tcp = tokio::net::TcpStream::connect(address).await?;
     let _tls = tokio_rustls::TlsConnector::from(Arc::new(client))

@@ -548,7 +548,10 @@ jobs:
       - name: Upload the bundle through the Central Portal
         # The Portal API (central.sonatype.org/publish/publish-portal-api):
         # upload with publishingType=AUTOMATIC, then poll the deployment
-        # until PUBLISHED or FAILED.
+        # until PUBLISHED or FAILED. PUBLISHING means Central validated the
+        # bundle and its signatures and is syncing it, which can take
+        # hours (0.0.32 took over 40 minutes): past the wait, that state
+        # is a warning, and the release script checks repo1 itself.
         env:
           CENTRAL_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
           CENTRAL_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
@@ -586,7 +589,11 @@ jobs:
             esac
             sleep 30
           done
-          echo "::error::deployment $deployment did not finish in 40 minutes; see central.sonatype.com"
+          if [ "$state" = PUBLISHING ]; then
+            echo "::warning::deployment $deployment validated and still publishing after 40 minutes; Central syncs it to repo1"
+            exit 0
+          fi
+          echo "::error::deployment $deployment is $state after 40 minutes; see central.sonatype.com"
           exit 1
 
   aur:

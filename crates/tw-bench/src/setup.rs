@@ -20,7 +20,7 @@ use tunnelward_connector::{Config as ConnectorConfig, register};
 use tunnelward_crypto::rustls::pki_types::ServerName;
 use tunnelward_crypto::{ClientAuth, KeyExchange, client_config, server_config};
 use tunnelward_gateway::{Config, Gateway, RateLimit};
-use tunnelward_proto::{ALPN, ConnectorId, Limits, PROTOCOL_VERSION, Register};
+use tunnelward_proto::{ALPNS, ConnectorId, Limits, PROTOCOL_VERSION, Register};
 use tunnelward_testpki as pki;
 
 pub(crate) type Res<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
@@ -73,7 +73,7 @@ pub(crate) async fn gateway() -> Res<(String, String)> {
         pki::identity(pki::GATEWAY),
         ClientAuth::Required(pki::roots(pki::CA)?),
         KeyExchange::default(),
-        &[ALPN],
+        &ALPNS,
     )?;
     let mut config = Config::new(Arc::new(tls));
     config.ingress.rate_limit = RateLimit {
@@ -107,7 +107,7 @@ pub(crate) async fn connector(addr: &str, n: u16, hold: Duration) -> Res<()> {
             pki::roots(pki::CA)?,
             Some(pki::identity(pki::CONNECTOR)),
             KeyExchange::default(),
-            &[ALPN],
+            &ALPNS,
         )?),
         register: Register {
             version: PROTOCOL_VERSION,

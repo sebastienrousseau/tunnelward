@@ -268,3 +268,20 @@ fn console_searches_must_be_at_least_one() -> Res<()> {
     assert!(text(&out.stderr).contains("[admin] console_searches: at least 1"));
     Ok(std::fs::remove_dir_all(dir)?)
 }
+
+#[test]
+fn unique_tool_names_is_a_boolean() -> Res<()> {
+    let dir = pki_dir("unique-tools")?;
+    let off = write_config(&dir, "[connectors]\nunique_tool_names = false\n")?;
+    let out = tunnelward(&["config", "check", &off.to_string_lossy()])?;
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    let wrong = write_config(&dir, "[connectors]\nunique_tool_names = \"no\"\n")?;
+    let out = tunnelward(&["config", "check", &wrong.to_string_lossy()])?;
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        text(&out.stderr).contains("unique_tool_names"),
+        "{}",
+        text(&out.stderr)
+    );
+    Ok(std::fs::remove_dir_all(dir)?)
+}

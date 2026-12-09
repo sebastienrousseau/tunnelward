@@ -13,7 +13,7 @@ use http_body_util::Full;
 use hyper::{Request, StatusCode};
 use tunnelward_connector::register;
 use tunnelward_crypto::{ClientAuth, KeyExchange, server_config};
-use tunnelward_proto::ALPN;
+use tunnelward_proto::ALPNS;
 use tunnelward_testpki as pki;
 
 use common::ingress::{get as get_request, h1, h1_over_tls, ingress_config, start_ingress};
@@ -31,7 +31,7 @@ async fn new_connector_handshakes_use_the_replaced_configuration() -> Res<()> {
         pki::identity(pki::GATEWAY),
         ClientAuth::Required(pki::roots(pki::OTHER_CA)?),
         KeyExchange::default(),
-        &[ALPN],
+        &ALPNS,
     )?;
     gateway.set_tls(Arc::new(stricter));
     let refused = register(&connector_config(&addr, registration(2, &["mcp"], &[]))?).await;

@@ -69,7 +69,11 @@ verify --config <gateway.toml> --route <route> <bundle>`.
 
 ### TW-R008
 
-**Policy denied.** Policy does not allow this identity to register.
+**Policy denied.** Policy does not allow this identity to register. A
+`tw/2` connector also gets it when its server lists a tool that another
+route serves with another definition, under a name that reads the same
+(ADR 0019); the reason names both. Rename the tool, serve the same
+definition, or set `[connectors] unique_tool_names = false`.
 
 ### TW-R009
 
@@ -329,8 +333,8 @@ backoff.
 
 ### TW-C002
 
-**No `tw/1`.** The gateway did not agree to ALPN `tw/1`: the address is
-not a Tunnelward connector listener.
+**No common protocol.** The gateway agreed to neither ALPN `tw/2` nor
+`tw/1`: the address is not a Tunnelward connector listener.
 
 ### TW-C003
 
@@ -371,3 +375,19 @@ JSON-RPC error, code -32001 (the code a policy denial, `TW-P001`, also
 uses), with `data.tw_error` this id; the changed text never reaches it.
 Review the change, then restart the connector to accept it, or set
 `on_change = "reregister"`.
+
+### TW-C010
+
+**Tools refused by the tool checks.** With `[register.describe]`
+(ADR 0019), the tool checks found something in a tool's definition
+that `[register.describe.checks]` sets to `refuse`: hidden Unicode,
+text addressed to the model, encoded content, a link (reported, not
+refused, by default), a name outside ASCII letters, digits and
+`_ - . /`, or a definition too large to read. At start the connector
+stops before registering and prints every finding, each with its tool
+and a JSON pointer to the text. With `on_change = "reregister"`, a
+change carrying such a finding is not taken: the answer is replaced by
+a JSON-RPC error, code -32001, with `data.tw_error` this id, and the
+connector keeps the tools it registered. Fix the server's tool, or set
+that kind to `report` once a reviewer has read it; see
+[tool-checks.md](tool-checks.md).

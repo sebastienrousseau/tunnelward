@@ -50,6 +50,7 @@ fn register() -> impl Strategy<Value = Register> {
                     name,
                     version,
                     tools_digest,
+                    tools: Vec::new(),
                 }),
                 attestation,
                 capacity,
@@ -89,7 +90,7 @@ proptest! {
         let limits = Limits::default();
         let bytes = encode(&frame, &limits).map_err(|e| TestCaseError::fail(e.to_string()))?;
         let consumed = bytes.len();
-        prop_assert_eq!(decode(&bytes, &limits), Ok(Decoded::Frame { frame, consumed }));
+        prop_assert_eq!(decode(&bytes, &limits), Ok(Decoded::Frame { frame: Box::new(frame), consumed }));
     }
 
     #[test]

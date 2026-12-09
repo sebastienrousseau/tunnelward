@@ -26,7 +26,7 @@ use tunnelward_connector::{
 use tunnelward_crypto::rustls::pki_types::ServerName;
 use tunnelward_crypto::{ClientAuth, KeyExchange, client_config, server_config};
 use tunnelward_gateway::{Config, Gateway};
-use tunnelward_proto::{ALPN, ConnectorId, Limits, PROTOCOL_VERSION, Register};
+use tunnelward_proto::{ALPNS, ConnectorId, Limits, PROTOCOL_VERSION, Register};
 use tunnelward_testpki as pki;
 
 pub type Res<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
@@ -39,7 +39,7 @@ pub fn gateway_config() -> Res<Config> {
         pki::identity(pki::GATEWAY),
         ClientAuth::Required(pki::roots(pki::CA)?),
         KeyExchange::default(),
-        &[ALPN],
+        &ALPNS,
     )?;
     Ok(Config::new(Arc::new(tls)))
 }
@@ -89,7 +89,7 @@ pub fn connector_config(addr: &str, register: Register) -> Res<ConnectorConfig> 
     Ok(ConnectorConfig {
         gateway: addr.to_owned(),
         server_name: ServerName::try_from(pki::GATEWAY_NAME)?.to_owned(),
-        tls: tls_client(&[ALPN])?,
+        tls: tls_client(&ALPNS)?,
         register,
         limits: Limits::default(),
         handshake_timeout: WAIT,
@@ -105,7 +105,7 @@ pub fn connector_config_as(
     pair: pki::Pair,
 ) -> Res<ConnectorConfig> {
     let mut config = connector_config(addr, register)?;
-    config.tls = tls_client_as(pair, &[ALPN])?;
+    config.tls = tls_client_as(pair, &ALPNS)?;
     Ok(config)
 }
 

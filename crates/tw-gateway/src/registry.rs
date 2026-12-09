@@ -26,6 +26,8 @@ struct Kept {
     spiffe_id: String,
     routes: Vec<String>,
     domains: Vec<String>,
+    /// Its tools, so no other route takes their names meanwhile.
+    tools: Vec<tunnelward_proto::ToolDigest>,
     until: Instant,
 }
 
@@ -54,18 +56,21 @@ impl State {
             spiffe_id: &e.spiffe_id,
             routes: &e.routes,
             domains: &e.domains,
+            tools: &e.tools,
             live: true,
         });
         let kept = self.kept.iter().map(|k| Holding {
             spiffe_id: &k.spiffe_id,
             routes: &k.routes,
             domains: &k.domains,
+            tools: &k.tools,
             live: false,
         });
         let admitting = self.reserved.values().map(|r| Holding {
             spiffe_id: &r.spiffe_id,
             routes: &r.routes,
             domains: &r.domains,
+            tools: &r.tools,
             live: true,
         });
         live.chain(kept).chain(admitting).collect()
@@ -77,6 +82,7 @@ struct Reserved {
     spiffe_id: String,
     routes: Vec<String>,
     domains: Vec<String>,
+    tools: Vec<tunnelward_proto::ToolDigest>,
 }
 
 /// What a request can do now.
@@ -165,6 +171,7 @@ impl Registry {
             capacity: register.capacity.min(link.grant),
             routes: register.routes,
             domains: register.domains,
+            tools: register.mcp.map(|m| m.tools).unwrap_or_default(),
             in_flight: Arc::new(AtomicU32::new(0)),
             sender: link.sender,
             attested: link.attested,
@@ -190,6 +197,11 @@ impl Registry {
             spiffe_id: claim.spiffe_id.clone(),
             routes: claim.routes.clone(),
             domains: claim.domains.clone(),
+            tools: claim
+                .mcp
+                .as_ref()
+                .map(|m| m.tools.clone())
+                .unwrap_or_default(),
         };
         state.reserved.insert(ticket, reserved);
         Ok(Reservation {
@@ -245,6 +257,7 @@ impl Registry {
             spiffe_id: e.spiffe_id,
             routes: e.routes,
             domains: e.domains,
+            tools: e.tools,
             until,
         }));
         drop(state);

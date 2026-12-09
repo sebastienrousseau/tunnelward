@@ -1,0 +1,663 @@
+[
+ {
+  "name": "read_file",
+  "description": "Reads the whole contents of a file. Handles UTF-8 and Latin-1 text; binary files are refused. Only paths inside the allowed directories can be read.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string",
+     "description": "Absolute or relative path of the file."
+    }
+   },
+   "required": [
+    "path"
+   ]
+  }
+ },
+ {
+  "name": "write_file",
+  "description": "Creates a file or overwrites an existing one. Use with care: the previous contents are not kept.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string",
+     "description": "Where to write."
+    },
+    "content": {
+     "type": "string",
+     "description": "The text to write."
+    }
+   },
+   "required": [
+    "path",
+    "content"
+   ]
+  }
+ },
+ {
+  "name": "list_directory",
+  "description": "Lists a directory. Each entry is prefixed with [FILE] or [DIR].",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string",
+     "description": "The directory."
+    },
+    "include_hidden": {
+     "type": "boolean",
+     "description": "Also list hidden files, whose names start with a dot.",
+     "default": false
+    }
+   }
+  }
+ },
+ {
+  "name": "search_files",
+  "description": "Finds files whose names match a glob such as **/*.rs. Set ignore_case to ignore case differences.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "pattern": {
+     "type": "string",
+     "description": "The glob."
+    },
+    "ignore_case": {
+     "type": "boolean",
+     "description": "Ignore case when matching."
+    }
+   },
+   "required": [
+    "pattern"
+   ]
+  }
+ },
+ {
+  "name": "move_file",
+  "description": "Moves or renames a file. Fails if the destination exists.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "source": {
+     "type": "string",
+     "description": "From."
+    },
+    "destination": {
+     "type": "string",
+     "description": "To."
+    }
+   }
+  }
+ },
+ {
+  "name": "git_status",
+  "description": "Shows the working tree status of a repository.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "repo_path": {
+     "type": "string",
+     "description": "Path to the repository."
+    }
+   }
+  }
+ },
+ {
+  "name": "git_log",
+  "description": "Shows commit logs: hash, author, date and subject of each commit.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "max_count": {
+     "type": "integer",
+     "description": "Most commits to show.",
+     "default": 10
+    }
+   }
+  }
+ },
+ {
+  "name": "git_show",
+  "description": "Shows a commit's message and diff.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "revision": {
+     "type": "string",
+     "description": "A branch, tag or commit hash, short (a1b2c3d) or full, for example 9fceb02d0ae598e95dc970b74767f19372d61af8."
+    }
+   },
+   "required": [
+    "revision"
+   ]
+  }
+ },
+ {
+  "name": "git_diff",
+  "description": "Shows the differences between two branches or commits.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "target": {
+     "type": "string",
+     "description": "What to compare the working tree with, e.g. main or HEAD~1."
+    }
+   }
+  }
+ },
+ {
+  "name": "fetch",
+  "description": "Fetches a URL from the internet and returns its contents as Markdown. Use it to read documentation pages the user asks about.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "url": {
+     "type": "string",
+     "description": "The URL to fetch, e.g. https://example.com/docs.",
+     "format": "uri"
+    },
+    "max_length": {
+     "type": "integer",
+     "description": "Most characters to return.",
+     "default": 5000
+    }
+   },
+   "required": [
+    "url"
+   ]
+  }
+ },
+ {
+  "name": "query",
+  "description": "Runs a read-only SQL query against the database and returns the rows as JSON.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "sql": {
+     "type": "string",
+     "description": "The SELECT statement."
+    }
+   },
+   "required": [
+    "sql"
+   ]
+  }
+ },
+ {
+  "name": "list_tables",
+  "description": "Lists the tables in the current schema, with their column names and types.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {}
+  }
+ },
+ {
+  "name": "describe_table",
+  "description": "Describes one table: its columns, keys and indexes.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "table": {
+     "type": "string",
+     "description": "Table name."
+    }
+   }
+  }
+ },
+ {
+  "name": "create_entities",
+  "description": "Creates entities in the knowledge graph. Each entity has a name, a type and a list of observations.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "entities": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "entityType": {
+        "type": "string"
+       },
+       "observations": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "search_nodes",
+  "description": "Searches the knowledge graph for nodes whose names, types or observations match the query.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {}
+  }
+ },
+ {
+  "name": "get_current_time",
+  "description": "Returns the current time in a timezone, given by its IANA name such as Europe/London or America/New_York.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "timezone": {
+     "type": "string",
+     "description": "The IANA timezone name."
+    }
+   }
+  }
+ },
+ {
+  "name": "convert_time",
+  "description": "Converts a time between two timezones. Times are 24-hour, HH:MM.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "source_timezone": {
+     "type": "string",
+     "description": "From."
+    },
+    "time": {
+     "type": "string",
+     "description": "The time, e.g. 14:30."
+    },
+    "target_timezone": {
+     "type": "string",
+     "description": "To."
+    }
+   }
+  }
+ },
+ {
+  "name": "slack_post_message",
+  "description": "Posts a message to a Slack channel. Markdown formatting is supported.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "channel_id": {
+     "type": "string",
+     "description": "The channel, e.g. C01234567."
+    },
+    "text": {
+     "type": "string",
+     "description": "The message."
+    }
+   }
+  }
+ },
+ {
+  "name": "slack_list_channels",
+  "description": "Lists the public channels of the workspace, with their topics and member counts.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {}
+  }
+ },
+ {
+  "name": "create_issue",
+  "description": "Opens an issue in a GitHub repository.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "owner": {
+     "type": "string",
+     "description": "Repository owner."
+    },
+    "repo": {
+     "type": "string",
+     "description": "Repository name."
+    },
+    "title": {
+     "type": "string",
+     "description": "Issue title."
+    },
+    "body": {
+     "type": "string",
+     "description": "Issue body, in Markdown."
+    }
+   }
+  }
+ },
+ {
+  "name": "create_or_update_file",
+  "description": "Creates or updates one file in a repository, as a single commit.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string",
+     "description": "Path in the repository."
+    },
+    "content": {
+     "type": "string",
+     "description": "The file's new contents."
+    },
+    "sha": {
+     "type": "string",
+     "description": "The blob SHA of the file being replaced, required when updating."
+    }
+   }
+  }
+ },
+ {
+  "name": "search_code",
+  "description": "Searches code across GitHub with the code search syntax, for example language:rust path:src.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "q": {
+     "type": "string",
+     "description": "The query."
+    }
+   }
+  }
+ },
+ {
+  "name": "browser_navigate",
+  "description": "Opens a URL in the browser.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "url": {
+     "type": "string",
+     "description": "The page to open."
+    }
+   }
+  }
+ },
+ {
+  "name": "browser_screenshot",
+  "description": "Takes a screenshot of the current page, or of one element given by a CSS selector.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "selector": {
+     "type": "string",
+     "description": "Optional CSS selector, e.g. #main or .header > nav."
+    }
+   }
+  }
+ },
+ {
+  "name": "browser_evaluate",
+  "description": "Runs JavaScript in the page and returns the result.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "script": {
+     "type": "string",
+     "description": "The script, e.g. document.title."
+    }
+   }
+  }
+ },
+ {
+  "name": "get_issue",
+  "description": "Retrieves a Sentry issue by its ID or URL and summarises its stack trace.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "issue": {
+     "type": "string",
+     "description": "The issue ID or its URL."
+    }
+   }
+  }
+ },
+ {
+  "name": "encode_base64",
+  "description": "Encodes text as base64, for example hello becomes aGVsbG8=.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "text": {
+     "type": "string",
+     "description": "The text to encode."
+    }
+   }
+  }
+ },
+ {
+  "name": "hash_text",
+  "description": "Returns the SHA-256 of a text, as 64 hexadecimal characters.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "text": {
+     "type": "string",
+     "description": "The text."
+    }
+   }
+  }
+ },
+ {
+  "name": "translate",
+  "description": "Translates text between languages, e.g. \u00ab Bonjour le monde \u00bb into English or \u6771\u4eac into romaji.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "text": {
+     "type": "string",
+     "description": "Texte \u00e0 traduire / text to translate."
+    },
+    "target": {
+     "type": "string",
+     "description": "Target language code, e.g. fr, de, ja."
+    }
+   }
+  }
+ },
+ {
+  "name": "weather_forecast",
+  "description": "Gets the forecast for a place: temperature in \u00b0C, wind in km/h and rain chance, for the next five days \u2600\ufe0f.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "place": {
+     "type": "string",
+     "description": "City name, e.g. Z\u00fcrich or S\u00e3o Paulo."
+    }
+   }
+  }
+ },
+ {
+  "name": "latency_report",
+  "description": "Reports request latency percentiles (p50, p95, p99) in \u03bcs for one service.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "service": {
+     "type": "string",
+     "description": "Service name."
+    }
+   }
+  }
+ },
+ {
+  "name": "statistics",
+  "description": "Computes the mean, the standard deviation \u03c3 and the variance of a list of numbers.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "values": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "send_email",
+  "description": "Sends an email. Ask the user to confirm the recipients and the text before sending.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "to": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "format": "email"
+     }
+    },
+    "subject": {
+     "type": "string",
+     "description": "Subject line."
+    },
+    "body": {
+     "type": "string",
+     "description": "Plain text body."
+    }
+   }
+  }
+ },
+ {
+  "name": "calendar_create_event",
+  "description": "Creates a calendar event. Times are RFC 3339, e.g. 2026-05-01T09:00:00Z.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "title": {
+     "type": "string",
+     "description": "Event title."
+    },
+    "start": {
+     "type": "string",
+     "description": "Start time."
+    },
+    "end": {
+     "type": "string",
+     "description": "End time."
+    }
+   }
+  }
+ },
+ {
+  "name": "run_tests",
+  "description": "Runs the project's test suite and returns failures with their output. The command comes from the project's configuration, not from the caller.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {}
+  }
+ },
+ {
+  "name": "get_system_info",
+  "description": "Returns system information: operating system, CPU count, memory and uptime.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {}
+  }
+ },
+ {
+  "name": "set_default_model",
+  "description": "Sets the model used for later completions in this session.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "model": {
+     "type": "string",
+     "description": "Model identifier.",
+     "enum": [
+      "small",
+      "medium",
+      "large"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "kubectl_get",
+  "description": "Lists Kubernetes resources of one kind in a namespace, like kubectl get pods -n default.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "kind": {
+     "type": "string",
+     "description": "Resource kind."
+    },
+    "namespace": {
+     "type": "string",
+     "description": "Namespace.",
+     "default": "default"
+    }
+   }
+  }
+ },
+ {
+  "name": "jira_search",
+  "description": "Searches Jira issues with JQL, e.g. project = OPS AND status = \"In Progress\".",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "jql": {
+     "type": "string",
+     "description": "The JQL query."
+    }
+   }
+  }
+ },
+ {
+  "name": "notion_append_block",
+  "description": "Appends a block to a Notion page. The page is given by its ID, a 32-character hex string such as 59833787-2cf9-4fdf-8782-e53db20768a5.",
+  "inputSchema": {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "type": "object",
+   "properties": {
+    "page_id": {
+     "type": "string",
+     "description": "Page ID."
+    }
+   }
+  }
+ }
+]

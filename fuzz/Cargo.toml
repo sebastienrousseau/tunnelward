@@ -6,7 +6,7 @@
 
 [package]
 name = "tw-fuzz"
-version = "0.0.32"
+version = "0.0.33"
 edition = "2024"
 license = "GPL-3.0-only"
 publish = false
@@ -69,6 +69,13 @@ bench = false
 [[bin]]
 name = "blind"
 path = "fuzz_targets/blind.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "inspect"
+path = "fuzz_targets/inspect.rs"
 test = false
 doc = false
 bench = false
