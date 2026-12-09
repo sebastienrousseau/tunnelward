@@ -207,7 +207,9 @@ without a valid proof by that key (the challenge is then `DPoP
 error="invalid_dpop_proof"`), a bound token sent as `Bearer`, a token
 bound to a client certificate the connection did not present, a path in
 `[[agents.paths]]` that needs a bound or single-use token, and a token or
-proof used before. 401
+proof used before. Also a delegated token (RFC 8693 `act`) whose chain
+names more actors than `[agents] max_delegation`, or an actor that
+names no one (ADR 0021). 401
 with `WWW-Authenticate`, whose `error_description` names the check and
 whose `resource_metadata` points at the gateway's protected-resource
 metadata, where an MCP client finds the authorisation server. Get a token

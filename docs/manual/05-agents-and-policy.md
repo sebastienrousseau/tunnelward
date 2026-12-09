@@ -20,6 +20,16 @@ Per path, `[[agents.paths]]` can demand more:
   client_certificates = true`), so a copied token is useless elsewhere.
 - `single_use = true`: each token's `jti` is accepted once.
 
+**Who the agent acts for.** An agent acting for a person gets a token
+by token exchange (RFC 8693): `sub` names the person and `act` the
+agent, with any agent before it nested inside. The gateway reads the
+chain, current actor first, and refuses one longer than
+`max_delegation` (4 by default; 0 refuses delegated tokens). It also
+tells a user from a client acting for itself (a client-credentials
+token): chapter 9 says how, per provider. Both reach the tool policy
+and the audit log, where the subject and actors are pseudonyms (ADR
+0021).
+
 ## Tool policy
 
 `[policy] file = "policy.toml"` names the policy, read again when it
@@ -36,6 +46,11 @@ changes. Its format is at the top of
   `deny` unless the file says otherwise.
 - **`high_impact`** tools need cryptographic evidence and an
   `Idempotency-Key`, and go through approval when `[approval]` is set.
+- **`user_tools`** act for a user: a call to one needs a token whose
+  subject is a user, whatever the rules say, so a client-credentials
+  token or a call with no token cannot send someone's email or move
+  their money. A rule's **`actors`** names the agent acting for the
+  subject, to forbid one agent or permit a tool only through another.
 - **`shadow`** paths forward what the policy would deny and record
   `would_deny` in the audit log, to try a stricter policy on live
   traffic first.
@@ -59,6 +74,16 @@ path = "/mcp/payments"
 method = "tools/call"
 tool = "transfer"
 evidence = "network"
+expect = "deny"
+
+[[case]]
+name = "a client acting for itself sends no email"
+agent = "mailer"
+subject_kind = "client"           # or "user"; absent: no token
+path = "/mcp/mail"
+method = "tools/call"
+tool = "send_email"
+evidence = "declared"
 expect = "deny"
 ```
 
