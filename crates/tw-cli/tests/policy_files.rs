@@ -130,3 +130,80 @@ fn the_gateway_file_names_a_policy_that_must_check() -> Res<()> {
     }
     Ok(std::fs::remove_dir_all(dir)?)
 }
+
+const DELEGATED: &str = r#"
+default = "allow"
+user_tools = ["send_email"]
+
+[[rules]]
+effect = "forbid"
+actors = ["intern-*"]
+"#;
+
+const DELEGATED_CASES: &str = r#"
+[[case]]
+name = "alice's agent sends her email"
+agent = "mail"
+actor = "mail-agent"
+subject_kind = "user"
+path = "/mcp"
+method = "tools/call"
+tool = "send_email"
+evidence = "declared"
+expect = "allow"
+
+[[case]]
+name = "a client acting for itself sends no email"
+agent = "mail"
+subject_kind = "client"
+path = "/mcp"
+method = "tools/call"
+tool = "send_email"
+evidence = "declared"
+expect = "deny"
+
+[[case]]
+name = "nor does a call with no token"
+path = "/mcp"
+method = "tools/call"
+tool = "send_email"
+evidence = "network"
+expect = "deny"
+
+[[case]]
+name = "an intern acting for alice is forbidden"
+agent = "mail"
+actor = "intern-7"
+subject_kind = "user"
+path = "/mcp"
+method = "tools/call"
+tool = "read_inbox"
+evidence = "declared"
+expect = "deny"
+
+[[case]]
+name = "a kind that is not one"
+subject_kind = "robot"
+path = "/mcp"
+method = "tools/call"
+evidence = "declared"
+expect = "allow"
+"#;
+
+#[test]
+fn delegated_calls_are_tested_by_actor_and_subject_kind() -> Res<()> {
+    let dir = pki_dir("policy-delegated")?;
+    let (policy, cases) = (
+        write(&dir, "policy.toml", DELEGATED)?,
+        write(&dir, "cases.toml", DELEGATED_CASES)?,
+    );
+    let out = tunnelward(&["policy", "test", "--policy", &policy, &cases])?;
+    let stdout = text(&out.stdout);
+    assert_eq!(out.status.code(), Some(1), "{stdout}");
+    assert!(
+        stdout.contains("FAIL a kind that is not one: subject_kind: give user or client"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("5 cases, 1 failed"), "{stdout}");
+    Ok(std::fs::remove_dir_all(dir)?)
+}

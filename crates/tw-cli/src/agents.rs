@@ -13,6 +13,8 @@
 //! refresh_secs = 600                    # how often to fetch jwks_uri again
 //!
 //! dpop_window_secs = 60                 # how far a DPoP proof's iat may be off
+//! max_delegation = 4                    # most actors in a token's act chain
+//!                                       # (RFC 8693); 0 refuses delegated tokens
 //!
 //! [[agents.issuers]]
 //! issuer = "https://auth.example.org"   # exactly as in the tokens' iss
@@ -51,6 +53,7 @@ pub(crate) struct Agents {
     ca: Option<PathBuf>,
     refresh_secs: Option<u64>,
     dpop_window_secs: Option<u64>,
+    max_delegation: Option<usize>,
     #[serde(default)]
     issuers: Vec<IssuerPart>,
     #[serde(default)]
@@ -147,6 +150,7 @@ pub(crate) fn check_named(
         if let Some(secs) = agents.dpop_window_secs {
             auth.dpop_window = Duration::from_secs(secs.clamp(5, 600));
         }
+        auth.max_delegation = agents.max_delegation.unwrap_or(auth.max_delegation);
         Checked {
             auth,
             fetched,

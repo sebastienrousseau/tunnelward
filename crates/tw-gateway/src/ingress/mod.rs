@@ -18,7 +18,7 @@ use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 use bytes::Bytes;
-use http::header::{AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, HOST};
+use http::header::{AUTHORIZATION, CONTENT_TYPE, HOST};
 use http::{Method, Request, Response, StatusCode, Version};
 use http_body_util::combinators::BoxBody;
 use http_body_util::{BodyExt, Full, LengthLimitError, Limited};
@@ -37,6 +37,7 @@ use crate::{ClientAddr, Gateway, RequestInfo, ResponseBody};
 
 mod approve;
 mod judge;
+mod limits;
 mod respond;
 
 /// The ingress response body: a connector's stream, or the gateway's own
@@ -145,6 +146,8 @@ impl Ingress {
             mcp_session: provenance::declared(headers, tunnelward_mcp::SESSION_HEADER),
             client_id: None,
             subject: None,
+            subject_kind: None,
+            actors: Vec::new(),
             provider,
             evidence: tunnelward_policy::Evidence::Declared,
             mismatches: Vec::new(),
@@ -348,6 +351,8 @@ impl Ingress {
             })?;
         info.client_id = principal.client_id;
         info.subject = principal.subject;
+        info.subject_kind = Some(principal.subject_kind);
+        info.actors = principal.actors;
         Ok(principal.bound)
     }
 
@@ -367,67 +372,6 @@ impl Ingress {
         info.evidence = crate::policy::evidence(info, bound);
         crate::mismatch::from_user_agent(info);
         Ok(())
-    }
-
-    /// Counts the request against its OAuth client's budget (G13): the
-    /// token's `client_id`, else its `sub`. A request with no token, or a
-    /// gateway with no per-client limit, is not counted.
-    async fn limit_client(&self, info: &RequestInfo) -> Result<(), Refusal> {
-        let inner = &self.gateway.inner;
-        let (Some(limit), Some(client)) = (
-            &inner.clients,
-            info.client_id.as_ref().or(info.subject.as_ref()),
-        ) else {
-            return Ok(());
-        };
-        let state = inner.config.state.as_ref();
-        limit
-            .check(state, client.clone(), Instant::now())
-            .await
-            .map_err(|wait| Refusal {
-                retry_after: Some(wait),
-                ..Refusal::new(
-                    "TW-I014",
-                    StatusCode::TOO_MANY_REQUESTS,
-                    "the client is over its rate limit",
-                )
-            })
-    }
-
-    /// Checks that cost nothing: URL length, declared body size, rate.
-    async fn admit(&self, request: &Request<Incoming>, info: &RequestInfo) -> Result<(), Refusal> {
-        let ingress = &self.gateway.inner.config.ingress;
-        if request.uri().to_string().len() > ingress.max_url_len {
-            return Err(Refusal::new(
-                "TW-I001",
-                StatusCode::URI_TOO_LONG,
-                "URL over the limit",
-            ));
-        }
-        let declared = request
-            .headers()
-            .get(CONTENT_LENGTH)
-            .and_then(|v| v.to_str().ok()?.parse::<u64>().ok());
-        if declared.is_some_and(|n| n > ingress.max_body as u64) {
-            return Err(Refusal::new(
-                "TW-I002",
-                StatusCode::PAYLOAD_TOO_LARGE,
-                "declared body over the limit",
-            ));
-        }
-        let inner = &self.gateway.inner;
-        inner
-            .limiter
-            .check(
-                inner.config.state.as_ref(),
-                info.client.client,
-                Instant::now(),
-            )
-            .await
-            .map_err(|wait| Refusal {
-                retry_after: Some(wait),
-                ..Refusal::new("TW-I004", StatusCode::TOO_MANY_REQUESTS, "rate limit")
-            })
     }
 
     /// Reads the body, stopping at `max_body`; returns it beside the request.

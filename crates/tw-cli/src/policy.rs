@@ -11,6 +11,9 @@
 //!                                   # for every call; cryptographic
 //!                                   # evidence for high-impact tools
 //! high_impact = ["transfer", "refund*"]   # also need an Idempotency-Key
+//! user_tools = ["send_email"]       # act for a user: a token whose sub
+//!                                   # is a user, never a client acting
+//!                                   # for itself (ADR 0021)
 //! shadow = ["/mcp/payments"]        # optional: on these paths a call the
 //!                                   # policy would deny goes on, and the
 //!                                   # audit log says why (would_deny)
@@ -18,6 +21,7 @@
 //! [[rules]]                         # forbid wins over permit
 //! effect = "permit"                 # or "forbid"
 //! agents = ["claude"]               # client_id; each list optional,
+//! actors = ["planner-*"]            # who acts for the subject (RFC 8693)
 //! providers = ["anthropic"]         # empty or absent matches anything;
 //! paths = ["/mcp/payments"]         # a trailing * matches a prefix
 //! methods = ["tools/call"]          # http:GET for plain requests
@@ -39,7 +43,9 @@
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
-use tunnelward_policy::{Call, Decision, Effect, Evidence, Policy, PolicyEngine, Rule};
+use tunnelward_policy::{
+    Call, Decision, Effect, Evidence, Policy, PolicyEngine, Rule, SubjectKind,
+};
 
 use crate::config::{Problems, resolve};
 
@@ -65,6 +71,8 @@ struct File {
     #[serde(default)]
     high_impact: Vec<String>,
     #[serde(default)]
+    user_tools: Vec<String>,
+    #[serde(default)]
     shadow: Vec<String>,
     #[serde(default)]
     rules: Vec<RulePart>,
@@ -76,6 +84,8 @@ struct RulePart {
     effect: String,
     #[serde(default)]
     agents: Vec<String>,
+    #[serde(default)]
+    actors: Vec<String>,
     #[serde(default)]
     providers: Vec<String>,
     #[serde(default)]
@@ -119,6 +129,7 @@ fn rule(part: &RulePart, at: &str, problems: &mut Problems) -> Rule {
     Rule {
         effect: effect(&part.effect, at, problems),
         agents: part.agents.clone(),
+        actors: part.actors.clone(),
         providers: part.providers.clone(),
         paths: part.paths.clone(),
         methods: part.methods.clone(),
@@ -165,6 +176,7 @@ pub(crate) fn parse(text: &str, at: &str) -> Result<Policy, Problems> {
         rules,
         default,
         high_impact: file.high_impact,
+        user_tools: file.user_tools,
         baseline: file.baseline.unwrap_or(true),
         shadow: file.shadow,
     };
@@ -184,6 +196,9 @@ pub(crate) fn check(base: &Path, section: &Section, problems: &mut Problems) -> 
 struct Case {
     name: String,
     agent: Option<String>,
+    actor: Option<String>,
+    /// `user` or `client`; absent for a call with no token.
+    subject_kind: Option<String>,
     provider: Option<String>,
     path: String,
     method: String,
@@ -214,8 +229,17 @@ fn run_case(policy: &Policy, case: &Case) -> (String, bool) {
             false,
         );
     };
+    let subject_kind = match case.subject_kind.as_deref().map(SubjectKind::named) {
+        Some(None) => {
+            let line = format!("FAIL {}: subject_kind: give user or client", case.name);
+            return (line, false);
+        }
+        kind => kind.flatten(),
+    };
     let call = Call {
         agent: case.agent.as_deref(),
+        actor: case.actor.as_deref(),
+        subject_kind,
         provider: case.provider.as_deref(),
         path: &case.path,
         method: &case.method,

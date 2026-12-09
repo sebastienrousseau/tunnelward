@@ -136,7 +136,6 @@ pub(crate) struct Limiter<K = IpAddr> {
 }
 
 impl Limiter {
-
     /// `count` attempts per address per minute, all usable at once, for
     /// the default number of addresses; zero turns limiting off.
     pub(crate) fn per_minute(count: u32) -> Self {

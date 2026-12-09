@@ -54,6 +54,10 @@ pub struct AgentAuth {
     /// Whether the ingress asks for client certificates, so tokens bound
     /// to one (RFC 8705) can work; the metadata says so.
     pub certificate_bound: bool,
+    /// The most actors a delegated token (RFC 8693 `act`) may name; a
+    /// longer chain is refused (TW-I008). Zero refuses every delegated
+    /// token.
+    pub max_delegation: usize,
 }
 
 /// One authorisation server and its keys.
@@ -67,7 +71,8 @@ pub struct Issuer {
 
 impl AgentAuth {
     /// `resource` accepting tokens from `issuers`, no scopes required,
-    /// 60 s of leeway, no token rules, a 60 s `DPoP` window.
+    /// 60 s of leeway, no token rules, a 60 s `DPoP` window, delegation
+    /// chains of up to [`MAX_DELEGATION`] actors.
     #[must_use]
     pub fn new(resource: impl Into<String>, issuers: Vec<Issuer>) -> Self {
         Self {
@@ -78,9 +83,14 @@ impl AgentAuth {
             token_rules: Vec::new(),
             dpop_window: Duration::from_secs(60),
             certificate_bound: false,
+            max_delegation: MAX_DELEGATION,
         }
     }
 }
+
+/// How many actors a delegated token may name by default: an agent, and
+/// up to three agents before it.
+pub const MAX_DELEGATION: usize = 4;
 
 /// Who a valid bearer token names, for an API that takes the same
 /// tokens as the ingress (the control plane's, ADR 0012).
@@ -135,6 +145,7 @@ impl AgentAuth {
         if !claims.for_audience(&self.resource) {
             return Err("the token is not for this resource".to_owned());
         }
+        claims.actors(self.max_delegation)?;
         has_scopes(self, &claims).map_err(reason)?;
         Ok(claims)
     }
@@ -163,6 +174,10 @@ pub(crate) struct Principal {
     /// The token is bound to a `DPoP` key or a client certificate, and
     /// the binding checked out: cryptographic evidence (FR-14).
     pub(crate) bound: bool,
+    /// Who acts for the subject, current actor first (RFC 8693).
+    pub(crate) actors: Vec<String>,
+    /// Whom `sub` names.
+    pub(crate) subject_kind: tunnelward_policy::SubjectKind,
 }
 
 /// A request the ingress refuses: its error id, status, reason and
@@ -270,6 +285,9 @@ pub(crate) fn check(
     if !claims.for_audience(&auth.resource) {
         return Err(Denial::Invalid("the token is not for this resource"));
     }
+    let actors = claims
+        .actors(auth.max_delegation)
+        .map_err(Denial::Invalid)?;
     has_scopes(auth, claims)?;
     let secs = now.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
     let once = bind::check(auth, (scheme, raw), claims, request, secs)?;
@@ -278,6 +296,8 @@ pub(crate) fn check(
         client_id: claims.client(),
         once,
         bound: bind::is_bound(claims),
+        actors,
+        subject_kind: claims.subject_kind(),
     })
 }
 

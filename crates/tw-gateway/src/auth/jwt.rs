@@ -47,9 +47,21 @@ pub(crate) struct Claims {
     /// What the token is bound to (RFC 7800): a `DPoP` key or a client
     /// certificate.
     pub(crate) cnf: Option<Confirmation>,
+    /// Who acts for the subject (RFC 8693 section 4.1): the current
+    /// actor, each earlier one nested inside.
+    pub(crate) act: Option<Actor>,
     /// Every other claim, for an API that maps one to a role.
     #[serde(flatten)]
     pub(crate) other: serde_json::Map<String, serde_json::Value>,
+}
+
+/// `act`: one actor in a delegation chain.
+#[derive(Deserialize)]
+pub(crate) struct Actor {
+    sub: Option<String>,
+    client_id: Option<String>,
+    /// The actor before this one.
+    act: Option<Box<Actor>>,
 }
 
 /// `cnf`: the key or certificate a token is bound to.
@@ -84,6 +96,49 @@ impl Claims {
         (self.client_id.clone().or_else(|| self.azp.clone()))
             .or_else(|| named("cid"))
             .or_else(|| named("appid"))
+    }
+
+    /// The actors of a delegated token, the current one first: each one's
+    /// `sub`, else its `client_id`. Empty for a token that is not
+    /// delegated.
+    ///
+    /// # Errors
+    ///
+    /// An actor that names no one, or a chain longer than `max`.
+    pub(crate) fn actors(&self, max: usize) -> Result<Vec<String>, &'static str> {
+        let mut actors = Vec::new();
+        let mut next = self.act.as_ref();
+        while let Some(actor) = next {
+            if actors.len() == max {
+                return Err("the token's delegation chain is too long");
+            }
+            let name = (actor.sub.clone())
+                .or_else(|| actor.client_id.clone())
+                .ok_or("an actor in the token's act claim names no one")?;
+            actors.push(name);
+            next = actor.act.as_deref();
+        }
+        Ok(actors)
+    }
+
+    /// Whom `sub` names: a client acting for itself when there is no
+    /// `sub`, when it is the client's own id (RFC 9068 section 2.2), or
+    /// when the issuer says so (Entra ID `idtyp` `app`, Auth0 `gty`
+    /// `client-credentials`, Keycloak's `service-account-` users); a user
+    /// otherwise.
+    pub(crate) fn subject_kind(&self) -> tunnelward_policy::SubjectKind {
+        use tunnelward_policy::SubjectKind;
+        let text = |claim| self.other.get(claim).and_then(|v| v.as_str());
+        let client = self.sub.is_none()
+            || self.sub == self.client()
+            || text("idtyp") == Some("app")
+            || text("gty") == Some("client-credentials")
+            || text("preferred_username").is_some_and(|u| u.starts_with("service-account-"));
+        if client {
+            SubjectKind::Client
+        } else {
+            SubjectKind::User
+        }
     }
 
     /// The scopes granted: the space-separated `scope` (RFC 9068); in a
@@ -226,6 +281,49 @@ mod tests {
         assert_eq!(both.client().as_deref(), Some("x"));
         // Approvers' role mapping still sees them.
         assert!(okta.other.contains_key("scp") && okta.other.contains_key("cid"));
+        Ok(())
+    }
+
+    #[test]
+    fn delegation_chains_are_read_current_actor_first() -> Result<(), serde_json::Error> {
+        let base = r#""iss":"https://as","aud":"https://gw","exp":9,"sub":"alice""#;
+        let direct = claims(&format!("{{{base}}}"))?;
+        assert_eq!(direct.actors(4), Ok(Vec::new()));
+        let chain = claims(&format!(
+            r#"{{{base},"act":{{"sub":"agent","act":{{"client_id":"planner"}}}}}}"#
+        ))?;
+        assert_eq!(chain.actors(4), Ok(vec!["agent".into(), "planner".into()]));
+        assert_eq!(chain.actors(2).map(|a| a.len()), Ok(2), "at the limit");
+        assert!(chain.actors(1).is_err(), "over the limit");
+        assert!(chain.actors(0).is_err(), "no delegation allowed");
+        let nameless = claims(&format!(r#"{{{base},"act":{{"iss":"x"}}}}"#))?;
+        assert!(nameless.actors(4).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn a_subject_is_a_user_unless_the_token_says_otherwise() -> Result<(), serde_json::Error> {
+        use tunnelward_policy::SubjectKind::{Client, User};
+        let base = r#""iss":"https://as","aud":"https://gw","exp":9,"client_id":"bot""#;
+        let cases = [
+            (r#","sub":"alice""#, User),
+            ("", Client),
+            (r#","sub":"bot""#, Client),
+            (r#","sub":"oid-1","idtyp":"app""#, Client),
+            (r#","sub":"bot@clients","gty":"client-credentials""#, Client),
+            (
+                r#","sub":"uuid","preferred_username":"service-account-bot""#,
+                Client,
+            ),
+            (r#","sub":"uuid","preferred_username":"alice""#, User),
+        ];
+        for (extra, kind) in cases {
+            assert_eq!(
+                claims(&format!("{{{base}{extra}}}"))?.subject_kind(),
+                kind,
+                "{extra}"
+            );
+        }
         Ok(())
     }
 

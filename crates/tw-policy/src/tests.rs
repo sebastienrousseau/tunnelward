@@ -8,6 +8,8 @@ use super::*;
 fn call(tool: &'static str, evidence: Evidence) -> Call<'static> {
     Call {
         agent: Some("claude"),
+        actor: None,
+        subject_kind: Some(SubjectKind::User),
         provider: Some("anthropic"),
         path: "/mcp/payments",
         method: "tools/call",
@@ -214,4 +216,72 @@ fn shadow_paths_cover_themselves_and_below_and_high_impact_stays_known() {
     assert!(p.high_impact(&on));
     assert!(!p.high_impact(&call("read", Evidence::Network)));
     assert!(!Policy::deny_by_default().shadowed(&on));
+}
+
+#[test]
+fn a_tool_for_a_user_needs_a_user_whatever_the_rules_say() {
+    let p = Policy {
+        user_tools: vec!["send_*".into()],
+        default: Effect::Permit,
+        ..policy(Vec::new())
+    };
+    let user = call("send_email", Evidence::Network);
+    assert_eq!(p.decide(&user), Decision::Allow { high_impact: false });
+    let client = Call {
+        subject_kind: Some(SubjectKind::Client),
+        ..user.clone()
+    };
+    let Decision::Deny(why) = p.decide(&client) else {
+        panic!("a client-credentials token sent email for nobody");
+    };
+    assert!(why.contains("subject is client"), "{why}");
+    let anonymous = Call {
+        agent: None,
+        subject_kind: None,
+        ..user.clone()
+    };
+    let Decision::Deny(why) = p.decide(&anonymous) else {
+        panic!("a call with no token sent email");
+    };
+    assert!(why.contains("no token"), "{why}");
+    assert_eq!(
+        p.decide(&Call {
+            subject_kind: Some(SubjectKind::Client),
+            ..call("read", Evidence::Network)
+        }),
+        Decision::Allow { high_impact: false },
+        "other tools are not affected"
+    );
+}
+
+#[test]
+fn a_rule_can_name_the_actor_of_a_delegated_call() {
+    let forbid = Rule {
+        actors: vec!["intern-*".into()],
+        ..Rule::any(Effect::Forbid)
+    };
+    let p = policy(vec![permit(&["*"]), forbid]);
+    let direct = call("refund", Evidence::Network);
+    assert_eq!(p.decide(&direct), Decision::Allow { high_impact: false });
+    let by_intern = Call {
+        actor: Some("intern-bot"),
+        ..direct.clone()
+    };
+    assert_eq!(
+        p.decide(&by_intern),
+        Decision::Deny("forbidden by rule 2".into())
+    );
+    let by_other = Call {
+        actor: Some("ops-bot"),
+        ..direct
+    };
+    assert_eq!(p.decide(&by_other), Decision::Allow { high_impact: false });
+}
+
+#[test]
+fn subject_kinds_round_trip_their_names() {
+    for kind in [SubjectKind::User, SubjectKind::Client] {
+        assert_eq!(SubjectKind::named(kind.name()), Some(kind));
+    }
+    assert_eq!(SubjectKind::named("service"), None);
 }

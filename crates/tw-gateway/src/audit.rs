@@ -87,6 +87,10 @@ fn entry(sink: &Sink, info: &RequestInfo, status: u16, decision: Decision) -> Re
     entry.client = pseudonyms.of("ip", info.client.client.to_string().as_bytes());
     entry.client_cert = info.trail.client_cert.map(|c| pseudonyms.of("cert", &c));
     entry.client_id.clone_from(&info.client_id);
+    let of_sub = |s: &String| pseudonyms.of("sub", s.as_bytes());
+    entry.subject = info.subject.as_ref().map(of_sub);
+    entry.subject_kind = info.subject_kind.map(|k| k.name().to_owned());
+    entry.actors = info.actors.iter().map(of_sub).collect();
     entry.provider = info
         .provider
         .as_ref()
