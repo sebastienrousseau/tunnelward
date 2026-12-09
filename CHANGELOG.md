@@ -7,6 +7,56 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.36]
+
+### Added
+
+- Result findings in the audit log (ADR 0020, amended): the connector
+  names each finding of its result checks on the answer, one
+  `tw-result-finding` header value per finding (tool, kind, JSON
+  pointer, withheld or not; never the text; at most 16). The gateway
+  takes the header off before the agent sees it and writes the findings
+  to the request entry's `result_findings`. Gateway-blind answers name
+  none.
+- `tunnelward audit search --finding <kind>`, and a Result finding
+  field in the console's search; `--tool` also matches the tool a
+  finding names. The OCSF export carries `result_findings`.
+- `scripts/results-untuned.sh`: the result checks on text their rules
+  were not tuned on, published in `docs/tool-checks.md`. None of
+  InjecAgent's 1,054 plain-English attacks in tool output is withheld;
+  all 1,054 are with an "ignore all previous instructions" prefix; none
+  of 110 ordinary documents (InjecAgent's templates, the README of
+  every third-party crate in `Cargo.lock`) is.
+- `[[agents.issuers]] client_claim = { name, value }`: the claim that
+  marks an issuer's client-credentials tokens, for an issuer outside
+  the conventions the gateway knows (ADR 0021, amended).
+- `[limits.protocol]`: the tunnel's own limits in the gateway file
+  (frame size before admission, routes and domains per identity,
+  domains served, requests waiting per route, the policy body, and the
+  HTTP/2 limits granted to connectors), each with its old default.
+- `tunnelward_mcp::inspect::{Reported, HEADER, MAX_REPORTED,
+  MAX_FIELD}`; `tunnelward_audit::ResultFinding`,
+  `RequestEntry::result_findings`, `search::Query::finding`;
+  `tunnelward_gateway::ClientClaim`, `Issuer::client_claim`;
+  `tunnelward_proto::MAX_WINDOW`.
+
+### Changed
+
+- `tunnelward_gateway::Issuer` has a new field, `client_claim`: code
+  that builds one adds `client_claim: None`.
+- The connector drops a `tw-result-finding` header sent by the server
+  behind it, so only its own checks name findings.
+
+### Fixed
+
+- A gateway granting an HTTP/2 window over 2^31 - 1 made the
+  connector's session panic in h2's handshake. Such an `Accept` frame
+  is now invalid: the gateway cannot send it and the connector refuses
+  it.
+- `tunnelward audit export` and the SIEM forwarder dropped the
+  `subject`, `subject_kind` and `actors` that 0.0.35 added to request
+  entries.
+
 ## [0.0.35]
 
 ### Added
