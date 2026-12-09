@@ -7,6 +7,42 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.33]
+
+### Added
+
+- Tool checks (ADR 0019): with `[register.describe]`, the connector reads
+  every tool its server lists for hidden Unicode, text addressed to the
+  model, prompt markup, key file names, encoded text, links and odd
+  names, and refuses to serve a server they refuse (TW-C010).
+  `[register.describe.checks]` sets refuse, report or allow per kind;
+  links are reported, the rest refused. Under `on_change =
+  "reregister"` a changed tool list passes the same checks or is not
+  taken. Two tools whose names read the same are refused.
+- Protocol `tw/2`: the register frame lists each tool's name and digest,
+  checked by the gateway against `tools_digest`. Connectors and gateways
+  offer `tw/2` then `tw/1`, so mixed releases still meet.
+- A tool name on one route set only: the gateway refuses a `tw/2`
+  connector listing a tool that another route, live or kept, serves
+  with another definition under a name that reads the same (TW-R008).
+  `[connectors] unique_tool_names = false` turns it off.
+- `tunnelward tools check <file>`: the tool checks on a saved
+  `tools/list`, to vet a server before serving it.
+- `docs/tool-checks.md`: what the checks catch and miss, and their
+  measured rates: no false refusal in 56 ordinary tools (40 written for
+  the test, the reference server's 16), 24 of 24 poisoned tools refused,
+  on corpora the rules were tuned on. The gate and CI rerun them.
+- An `inspect` fuzz target for the checks.
+
+### Changed
+
+- `tunnelward_proto::Decoded::Frame` boxes its frame, and
+  `McpDescriptor` gains `tools`.
+
+### Fixed
+
+- serde 1.0.229, yanked upstream, is no longer allowed.
+
 ## [0.0.32]
 
 ### Added
