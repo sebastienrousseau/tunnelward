@@ -7,7 +7,7 @@ What is planned after the current release, in order. Plans change; the
 [CHANGELOG](CHANGELOG.md) records what shipped. Each release adds 0.0.1
 to the version.
 
-## Tool trust and delegated identity (v0.0.34 to v0.0.38)
+## Tool trust and delegated identity (v0.0.35 to v0.0.38)
 
 (Identity integrations, the Keycloak, Entra ID and Okta guides and SLSA
 Build Level 3 shipped in v0.0.29; OpenVEX, the signing keys and the
@@ -24,13 +24,14 @@ dispute bundles, a read-only console checked against WCAG 2.2 AA,
 conformance kit 1.0, signed rpms and registry publishing from CI.
 v0.0.33 shipped the tool checks at registration with their measured
 rates (`docs/tool-checks.md`), protocol `tw/2` carrying tool names, a
-tool name on one route set only, and `tunnelward tools check`.)
+tool name on one route set only, and `tunnelward tools check`.
+v0.0.34 shipped the same checks on tool results, withheld at the
+connector, with their measured rates and misses.)
 
 From a review of the research on MCP security: enforcement belongs
 outside the model, so each of these is a deterministic check at the
 gateway or connector.
 
-- **v0.0.34**: the same checks on tool results.
 - **v0.0.35**: delegated identity: an agent acting for a user (OAuth
   token exchange, RFC 8693), user and service personas, the agent never
   exceeding its user; per-identity rate limits.
