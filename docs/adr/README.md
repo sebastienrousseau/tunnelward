@@ -27,3 +27,4 @@ never rewritten once accepted; a new record supersedes it.
 | [0017](0017-server-descriptor-and-tool-guard.md) | The connector reports its MCP server and guards its tool list | Accepted, implemented in 0.0.23 |
 | [0018](0018-dotnet-sdk-crypto.md) | The .NET SDK takes ML-DSA and ML-KEM from the platform and writes the 25519 halves | Accepted, implemented in 0.0.27 |
 | [0019](0019-tool-checks-and-unique-names.md) | Tool checks at registration, and a tool name on one route only | Accepted, implemented in 0.0.33 |
+| [0020](0020-result-checks.md) | The tool checks on tool results | Accepted, implemented in 0.0.34 |
