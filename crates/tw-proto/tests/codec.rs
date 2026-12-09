@@ -409,3 +409,40 @@ fn accept_and_reject_rules() {
         );
     }
 }
+
+/// A window HTTP/2 cannot carry (RFC 9113 sections 6.5.2 and 6.9.1)
+/// would make h2 panic in the connector's handshake: neither side sends
+/// or takes one, and the largest allowed passes.
+#[test]
+fn a_window_over_the_http2_maximum_is_refused_both_ways() -> TestResult {
+    let limits = Limits::default();
+    let accept = |stream: u32, connection: u32| {
+        Frame::Accept(Accept {
+            lease_secs: 5,
+            limits: StreamLimits {
+                initial_stream_window: stream,
+                initial_connection_window: connection,
+                ..StreamLimits::default()
+            },
+        })
+    };
+    let max = (1 << 31) - 1;
+    for frame in [
+        accept(max + 1, 1024),
+        accept(1024, max + 1),
+        accept(1024, u32::MAX),
+    ] {
+        assert!(
+            matches!(encode(&frame, &limits), Err(EncodeError::Invalid(_))),
+            "{frame:?}"
+        );
+        let bytes = with_prefix(&cbor(&frame)?);
+        assert_eq!(
+            decode(&bytes, &limits).map_err(|e| e.reject_code()),
+            Err(RejectCode::Invalid),
+            "{frame:?}"
+        );
+    }
+    assert!(encode(&accept(max, max), &limits).is_ok());
+    Ok(())
+}

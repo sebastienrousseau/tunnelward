@@ -9,6 +9,10 @@ use serde::{Deserialize, Serialize};
 /// Bytes in the big-endian length prefix in front of every frame.
 pub const LENGTH_PREFIX_LEN: usize = 4;
 
+/// The largest HTTP/2 flow-control window, 2^31 - 1 (RFC 9113 sections
+/// 6.5.2 and 6.9.1). A grant over it is invalid: h2 panics on one.
+pub const MAX_WINDOW: u32 = (1 << 31) - 1;
+
 const KIB: u32 = 1024;
 const MIB: u32 = 1024 * KIB;
 

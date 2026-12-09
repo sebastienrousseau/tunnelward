@@ -7,7 +7,7 @@ use core::fmt;
 
 use crate::code::RejectCode;
 use crate::frame::{Accept, Frame, McpDescriptor, PROTOCOL_VERSION, Register, Reject};
-use crate::limits::Limits;
+use crate::limits::{Limits, MAX_WINDOW};
 
 /// Longest SPIFFE ID accepted, per the SPIFFE specification.
 pub const MAX_SPIFFE_ID_LEN: usize = 2048;
@@ -134,6 +134,10 @@ fn validate_accept(a: &Accept) -> Result<(), Invalid> {
             && s.initial_stream_window > 0
             && s.initial_connection_window > 0,
         "a stream limit is zero",
+    )?;
+    check(
+        s.initial_stream_window <= MAX_WINDOW && s.initial_connection_window <= MAX_WINDOW,
+        "a window is over 2^31 - 1",
     )
 }
 
