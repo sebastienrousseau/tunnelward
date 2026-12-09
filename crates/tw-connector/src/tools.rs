@@ -21,6 +21,13 @@
 //! A tool's digest is SHA-256 over its JSON with keys sorted and no
 //! whitespace; the list's digest is SHA-256 over every tool's name and
 //! digest, in name order.
+//!
+//! Every tool is also read by the tool checks (ADR 0019): [`Described`]
+//! keeps their findings, and two tools whose names share a key
+//! ([`name_key`]: `get-user` and `Get_User`) are refused, as an agent
+//! could not tell them apart. With [`OnChange::Reregister`], a change
+//! the [`Checks`](crate::Checks) refuse is not taken: the answer is
+//! refused with `TW-C010` and the connector stays on the tools it had.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -28,7 +35,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use aws_lc_rs::digest::{SHA256, digest};
 use serde_json::{Value, json};
 use tokio::sync::watch;
+use tunnelward_mcp::inspect::{Finding, inspect_tool, name_key, quoted_name};
 use tunnelward_proto::McpDescriptor;
+
+use crate::Checks;
 
 /// The JSON-RPC error code of an answer the guard refuses (in the range
 /// JSON-RPC leaves to servers).
@@ -38,6 +48,32 @@ pub(crate) const CHANGED: i64 = -32001;
 /// own refusals do, so a client can tell it from a policy denial
 /// (`TW-P001`), which shares the code.
 const CHANGED_ID: &str = "TW-C009";
+
+/// The error id of an answer refused because the tool checks refuse the
+/// change it carries (ADR 0019).
+const CHECKED_ID: &str = "TW-C010";
+
+/// Why the guard stops an answer, and the error id it carries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Stop {
+    pub(crate) why: String,
+    pub(crate) id: &'static str,
+}
+
+impl Stop {
+    fn changed(why: String) -> Self {
+        Self {
+            why,
+            id: CHANGED_ID,
+        }
+    }
+}
+
+impl From<Stop> for String {
+    fn from(stop: Stop) -> Self {
+        stop.why
+    }
+}
 
 /// What the guard does when the server changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -56,28 +92,62 @@ pub struct Described {
     name: String,
     version: String,
     tools: BTreeMap<String, [u8; 32]>,
+    /// The tool checks' findings, by tool name; a tool with none is not
+    /// here.
+    findings: BTreeMap<String, Vec<Finding>>,
 }
 
 impl Described {
     /// `name` and `version` (from `serverInfo`) with `tools` (every
     /// `tools/list` page together).
     ///
+    /// Every tool is read by the tool checks; [`Checks::judge`] decides
+    /// what their findings do.
+    ///
     /// # Errors
     ///
-    /// A tool without a string `name`, or two tools with the same one.
+    /// A tool without a string `name`, or two tools whose names share a
+    /// key ([`name_key`]): the same name twice, or `get-user` beside
+    /// `Get_User`.
     pub fn new(name: &str, version: &str, tools: &[Value]) -> Result<Self, String> {
-        let mut digests = BTreeMap::new();
-        for tool in tools {
-            let (name, d) = tool_digest(tool)?;
-            if digests.insert(name.clone(), d).is_some() {
-                return Err(format!("the server lists tool {name:?} twice"));
-            }
-        }
-        Ok(Self {
+        let mut described = Self {
             name: name.to_owned(),
             version: version.to_owned(),
-            tools: digests,
-        })
+            tools: BTreeMap::new(),
+            findings: BTreeMap::new(),
+        };
+        let mut keys = BTreeMap::new();
+        for tool in tools {
+            let (name, d) = tool_digest(tool)?;
+            let key = name_key(&name).unwrap_or_else(|_| name.clone());
+            if let Some(other) = keys.insert(key, name.clone()) {
+                return Err(format!(
+                    "the server lists tools {} and {}, which an agent cannot tell apart",
+                    quoted_name(&other),
+                    quoted_name(&name)
+                ));
+            }
+            described.take(name, d, tool);
+        }
+        Ok(described)
+    }
+
+    /// Records `tool`, named `name` with digest `d`, and its findings.
+    fn take(&mut self, name: String, d: [u8; 32], tool: &Value) {
+        let found = inspect_tool(tool);
+        if found.is_empty() {
+            self.findings.remove(&name);
+        } else {
+            self.findings.insert(name.clone(), found);
+        }
+        self.tools.insert(name, d);
+    }
+
+    /// The tool checks' findings: each with the name of its tool.
+    pub fn findings(&self) -> impl Iterator<Item = (&str, &Finding)> {
+        self.findings
+            .iter()
+            .flat_map(|(tool, found)| found.iter().map(move |f| (tool.as_str(), f)))
     }
 
     /// The register frame's descriptor.
@@ -143,12 +213,10 @@ impl Described {
             }
             Asked::Tools => {
                 let tools = result.get("tools").and_then(Value::as_array);
-                for (name, d) in tools
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|t| tool_digest(t).ok())
-                {
-                    next.tools.insert(name, d);
+                for tool in tools.into_iter().flatten() {
+                    if let Ok((name, d)) = tool_digest(tool) {
+                        next.take(name, d, tool);
+                    }
                 }
             }
         }
@@ -214,19 +282,32 @@ pub struct Pinned {
 struct Inner {
     described: Mutex<Described>,
     on_change: OnChange,
+    /// What the tool checks' findings do to a change taken under
+    /// [`OnChange::Reregister`].
+    checks: Checks,
     /// Bumped when the server changes under [`OnChange::Reregister`]:
     /// every connection registers again.
     generation: watch::Sender<u64>,
 }
 
 impl Pinned {
-    /// Holds the connector to `described`.
+    /// Holds the connector to `described`. A change taken under
+    /// [`OnChange::Reregister`] must pass [`Checks::default`]; see
+    /// [`Pinned::with_checks`].
     #[must_use]
     pub fn new(described: Described, on_change: OnChange) -> Self {
+        Self::with_checks(described, on_change, Checks::default())
+    }
+
+    /// Holds the connector to `described`; a change taken under
+    /// [`OnChange::Reregister`] must pass `checks`.
+    #[must_use]
+    pub fn with_checks(described: Described, on_change: OnChange, checks: Checks) -> Self {
         Self {
             inner: Arc::new(Inner {
                 described: Mutex::new(described),
                 on_change,
+                checks,
                 generation: watch::Sender::new(0),
             }),
         }
@@ -259,12 +340,14 @@ impl Pinned {
     /// What changed: the answers must not reach the agent.
     pub fn check_exchange(&self, requests: &[Value], answers: &[Value]) -> Result<(), String> {
         self.check(&asked(requests), answers)
+            .map_err(|stop| stop.why)
     }
 
     /// Checks the answers to the guarded requests `asked` among
     /// `answers`. On a change, under [`OnChange::Reregister`], takes it
-    /// and asks for a new registration; either way says what changed.
-    pub(crate) fn check(&self, asked: &[(Value, Asked)], answers: &[Value]) -> Result<(), String> {
+    /// and asks for a new registration unless the tool checks refuse it;
+    /// either way says what changed.
+    pub(crate) fn check(&self, asked: &[(Value, Asked)], answers: &[Value]) -> Result<(), Stop> {
         for (id, what) in asked {
             let Some(result) = answers
                 .iter()
@@ -276,10 +359,17 @@ impl Pinned {
             let mut described = self.lock();
             if let Some(why) = described.differs(*what, result) {
                 if self.inner.on_change == OnChange::Reregister {
-                    *described = described.merged(*what, result);
+                    let next = described.merged(*what, result);
+                    if let Err(refused) = self.inner.checks.judge(&next) {
+                        return Err(Stop {
+                            why: format!("{why}, and {refused}"),
+                            id: CHECKED_ID,
+                        });
+                    }
+                    *described = next;
                     self.inner.generation.send_modify(|g| *g += 1);
                 }
-                return Err(why);
+                return Err(Stop::changed(why));
             }
         }
         Ok(())
@@ -287,15 +377,15 @@ impl Pinned {
 }
 
 /// The guard's JSON-RPC errors for `asked`: one, or a batch.
-pub(crate) fn refusal(asked: &[(Value, Asked)], why: &str, batch: bool) -> Value {
-    let message = format!("tunnelward: {why} (ADR 0017)");
+pub(crate) fn refusal(asked: &[(Value, Asked)], stop: &Stop, batch: bool) -> Value {
+    let message = format!("tunnelward: {} (ADR 0017)", stop.why);
     let errors: Vec<Value> = asked
         .iter()
         .map(|(id, _)| {
             json!({
                 "jsonrpc": "2.0",
                 "id": id,
-                "error": { "code": CHANGED, "message": message, "data": { "tw_error": CHANGED_ID } },
+                "error": { "code": CHANGED, "message": message, "data": { "tw_error": stop.id } },
             })
         })
         .collect();

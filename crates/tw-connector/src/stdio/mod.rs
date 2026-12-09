@@ -324,8 +324,8 @@ impl StdioBridge {
     ) -> Option<Response<StdioBody>> {
         let pinned = self.pinned.as_ref()?;
         let asked = crate::tools::asked(messages);
-        let why = pinned.check(&asked, answers).err()?;
-        Some(json(&crate::tools::refusal(&asked, &why, batch)))
+        let stop = pinned.check(&asked, answers).err()?;
+        Some(json(&crate::tools::refusal(&asked, &stop, batch)))
     }
 
     /// The messages in a POST body of at most `max_line` bytes.

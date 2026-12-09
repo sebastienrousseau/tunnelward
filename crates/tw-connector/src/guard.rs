@@ -68,7 +68,7 @@ async fn checked(
     };
     match pinned.check(asked, &tools::answers(event_stream, &body)) {
         Ok(()) => Response::from_parts(parts, full(body)),
-        Err(why) => json(&tools::refusal(asked, &why, batch)),
+        Err(stop) => json(&tools::refusal(asked, &stop, batch)),
     }
 }
 

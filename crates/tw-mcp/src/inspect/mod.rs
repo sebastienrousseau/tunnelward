@@ -256,6 +256,13 @@ fn pointer_token(key: &str, at: &mut String) {
     }
 }
 
+/// `name` quoted for a log line or an error: at most [`MAX_NAME`]
+/// characters, each one a reader could miss escaped.
+#[must_use]
+pub fn quoted_name(name: &str) -> String {
+    quoted(name, MAX_NAME)
+}
+
 /// At most `max` characters of `text`, quoted with every character a
 /// reader could miss escaped, for a finding's detail.
 pub(crate) fn quoted(text: &str, max: usize) -> String {

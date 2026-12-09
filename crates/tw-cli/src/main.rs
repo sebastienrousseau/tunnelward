@@ -17,6 +17,7 @@ mod conformance;
 mod connector;
 mod control;
 mod crypto;
+mod describe;
 mod dev;
 mod devcert;
 mod doctor;

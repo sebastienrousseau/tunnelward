@@ -22,6 +22,7 @@
 
 mod backoff;
 mod blind;
+mod checks;
 mod describe;
 mod error;
 mod event;
@@ -35,6 +36,7 @@ mod tools;
 
 pub use backoff::Backoff;
 pub use blind::Blind;
+pub use checks::{Action, Checks, Refused, ToolFinding};
 pub use error::Error;
 pub use event::ConnectorEvent;
 pub use forward::{Forward, ForwardBody, RequestHook, Target};
