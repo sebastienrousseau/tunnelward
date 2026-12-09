@@ -12,8 +12,12 @@
 #   implicitly); hpke.rs labeled_expand's length, always under 2^16;
 #   holder.rs verify_tls12_signature, which rustls requires and no
 #   TLS 1.3-only configuration calls.
+# - tw-audit: the random source failing (pseudonym.rs), aws-lc failing
+#   to sign a receipt (receipt.rs), the writer thread failing to start,
+#   the queue disconnecting without the Stop close() always sends, and
+#   the disk failing a write mid-log (sink.rs).
 tw-attest 99.6
-tw-audit 92.9
+tw-audit 97.6
 tw-cli 69.9
 tw-conformance 80.3
 tw-connector 90.2

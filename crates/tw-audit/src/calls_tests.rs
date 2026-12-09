@@ -34,3 +34,12 @@ fn long_names_are_cut() {
     let tool = calls(body.as_bytes())[0].tool.clone().unwrap();
     assert!(tool.len() <= 256 && tool.len() >= 254);
 }
+
+#[test]
+fn a_name_is_cut_before_a_character_it_would_split() {
+    // 255 bytes, then a two-byte character across the 256-byte limit.
+    let name = format!("x{}", "é".repeat(200));
+    let body = format!(r#"{{"method":"tools/call","params":{{"name":"{name}"}}}}"#);
+    let tool = calls(body.as_bytes())[0].tool.clone().unwrap();
+    assert_eq!(tool, format!("x{}", "é".repeat(127)));
+}

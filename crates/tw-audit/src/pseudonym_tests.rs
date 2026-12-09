@@ -15,3 +15,9 @@ fn pseudonyms_are_stable_per_key_and_field() {
     assert_ne!(ip, b.of("ip", b"192.0.2.1"));
     assert!(!ip.contains("192"));
 }
+
+#[test]
+fn the_key_does_not_print() {
+    let shown = format!("{:?}", Pseudonyms::new(&[9; KEY_LEN]));
+    assert_eq!(shown, "Pseudonyms { .. }");
+}

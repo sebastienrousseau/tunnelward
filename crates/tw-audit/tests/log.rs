@@ -317,3 +317,132 @@ fn a_rotated_key_signs_from_the_rotation_on() {
     assert!(tunnelward_audit::receipt::verify(&old_public, &after).is_err());
     std::fs::remove_dir_all(&dir).unwrap_or_else(|e| unreachable!("{e:?}"));
 }
+
+/// What `Sink::open` says of a file holding `text`.
+fn opening(name: &str, text: &[u8]) -> String {
+    let dir = dir(name);
+    let path = dir.join("audit.jsonl");
+    std::fs::write(&path, text).unwrap_or_else(|e| unreachable!("{e:?}"));
+    let said = match Sink::open(Settings::new(path, key().0, [0; 32])) {
+        Ok(sink) => {
+            sink.close();
+            "opened".to_owned()
+        }
+        Err(e) => e,
+    };
+    std::fs::remove_dir_all(&dir).unwrap_or_else(|e| unreachable!("{e:?}"));
+    said
+}
+
+#[test]
+fn a_last_line_too_long_or_not_an_audit_line_stops_the_writer() {
+    let mut long = vec![b'x'; 1024 * 1024 + 10];
+    long.push(b'\n');
+    let said = opening("long", &long);
+    assert!(said.contains("the last line is over 1 MiB"), "{said}");
+    let said = opening("foreign", b"hello\n");
+    assert!(
+        said.contains("the last line is not an audit line"),
+        "{said}"
+    );
+    assert_eq!(opening("empty", b""), "opened");
+}
+
+#[test]
+fn a_one_line_log_is_continued() {
+    let dir = dir("one-line");
+    let path = dir.join("audit.jsonl");
+    let (key, public) = key();
+    write(&path, key, 3, 100);
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let first = text.lines().next().unwrap_or_default();
+    std::fs::write(&path, format!("{first}\n")).unwrap_or_else(|e| unreachable!("{e:?}"));
+    let (next, next_public) = self::key();
+    write(&path, next, 1, 100);
+    let file = std::io::BufReader::new(
+        std::fs::File::open(&path).unwrap_or_else(|e| unreachable!("{e:?}")),
+    );
+    let report = verify(file, &[public, next_public]).unwrap_or_else(|e| unreachable!("{e:?}"));
+    assert!(report.ok(), "{report:?}");
+    assert_eq!(report.entries, 2, "{report:?}");
+    std::fs::remove_dir_all(&dir).unwrap_or_else(|e| unreachable!("{e:?}"));
+}
+
+#[cfg(unix)]
+#[test]
+/// Write-only: appending would work, but the chain cannot be continued.
+fn an_unreadable_log_stops_the_writer() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = dir("unreadable");
+    let path = dir.join("audit.jsonl");
+    std::fs::write(&path, b"").unwrap_or_else(|e| unreachable!("{e:?}"));
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o200))
+        .unwrap_or_else(|e| unreachable!("{e:?}"));
+    let opened = Sink::open(Settings::new(path, key().0, [0; 32]));
+    std::fs::remove_dir_all(&dir).unwrap_or_else(|e| unreachable!("{e:?}"));
+    let said = opened.err().unwrap_or_default();
+    assert!(said.to_lowercase().contains("permission denied"), "{said}");
+}
+
+#[test]
+fn a_quiet_log_is_checkpointed_on_its_interval() {
+    let dir = dir("interval");
+    let path = dir.join("audit.jsonl");
+    let (key, public) = key();
+    let mut settings = Settings::new(path.clone(), key, [0; 32]);
+    settings.checkpoint_interval = std::time::Duration::from_millis(50);
+    let sink = Sink::open(settings).unwrap_or_else(|e| unreachable!("{e:?}"));
+    sink.record(request(&sink, 0), None);
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    // Signed before the log is closed.
+    let report = check(&path, &public);
+    assert!(report.ok() && report.unsigned == 0, "{report:?}");
+    sink.close();
+    std::fs::remove_dir_all(&dir).unwrap_or_else(|e| unreachable!("{e:?}"));
+}
+
+#[test]
+fn rotating_with_nothing_to_sign_or_after_close() {
+    let dir = dir("rotate-quiet");
+    let path = dir.join("audit.jsonl");
+    let (key, _) = key();
+    let sink =
+        Sink::open(Settings::new(path, key, [0; 32])).unwrap_or_else(|e| unreachable!("{e:?}"));
+    let shown = format!("{sink:?}");
+    assert!(
+        shown.starts_with("Sink { key_id: \"") && shown.ends_with(", .. }"),
+        "{shown}"
+    );
+    let first = sink
+        .rotate(self::key().0)
+        .unwrap_or_else(|e| unreachable!("{e}"));
+    let second = sink
+        .rotate(self::key().0)
+        .unwrap_or_else(|e| unreachable!("{e}"));
+    assert_ne!(first, second);
+    sink.close();
+    assert_eq!(
+        sink.rotate(self::key().0),
+        Err("the audit log is closed".to_owned())
+    );
+    std::fs::remove_dir_all(&dir).unwrap_or_else(|e| unreachable!("{e:?}"));
+}
+
+#[test]
+fn a_log_cut_mid_line_names_its_last_line() {
+    let dir = dir("cut-mid-line");
+    let path = dir.join("audit.jsonl");
+    let (key, public) = key();
+    write(&path, key, 2, 100);
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    let report =
+        verify(text.trim_end().as_bytes(), &[public]).unwrap_or_else(|e| unreachable!("{e:?}"));
+    let problem = report
+        .problem
+        .unwrap_or_else(|| unreachable!("it verified"));
+    assert_eq!(
+        (problem.line, problem.what.as_str()),
+        (3, "the last line is incomplete")
+    );
+    std::fs::remove_dir_all(&dir).unwrap_or_else(|e| unreachable!("{e:?}"));
+}
