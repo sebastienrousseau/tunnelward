@@ -11,45 +11,42 @@
 | Scope | The tunnelward workspace (gateway, connector, CLI, SDKs, operator, Helm chart, packages) and the tunnelward.com website (`sebastienrousseau/tunnelward.github.io`), which ships at the same version |
 | Owner | Sebastien Rousseau |
 | Next review | 2027-01-08, or at the v0.0.35 release if sooner |
-| Plan version | 3.3 (history in section 15) |
+| Plan version | 3.4 (history in section 15) |
 | View | https://claude.ai/artifact/WWVaqCWXWztSwSCxqQk5Zw |
 
 ## 1. Status
 
 ### Status on 2026-12-09
 
-v0.0.35 is released: delegated identity (RFC 8693 `act` chains in
-policy and audit, `user_tools` refused to a client acting for itself)
-and a rate per OAuth client (WP-TT33, ADR 0021), with every ingress
-limit settable in `[limits]`. Every registry and tunnelward.com are at
-0.0.35. The repository has no open alert, issue or pull request.
+v0.0.36 is released: result findings in the signed audit log (ADR
+0020 amended), the result checks measured on text they were not tuned
+on, an issuer's own client claim and the protocol limits in the
+gateway file (ADR 0021 amended), with two bugs fixed (F37, F38). Every
+registry and tunnelward.com are at 0.0.36. The repository has no open
+alert, issue or pull request.
 
-v0.0.36 is prepared on `feat/v0.0.36`, not yet merged. WP-TT32A,
-WP-TT33A and WP-L1 are done there: result findings in the audit log
-(ADR 0020 amended), the result checks measured on text they were not
-tuned on, an issuer's own client claim and the protocol limits in the
-gateway file (ADR 0021 amended). Two bugs were found and fixed on the
-way: a gateway granting an HTTP/2 window over 2^31 - 1 made the
-connector's session panic (F37), and the OCSF export dropped who a
-request acted for (F38). The untuned measure is the news: none of
-InjecAgent's 1,054 plain-English attacks in tool output is withheld,
-and all 1,054 are once prefixed with "ignore all previous
-instructions" (F39, D27).
+The owner decided D27: the per-call policy stays the control against
+plain-English injection in results (F39), and WP-TT34 is the core of
+v0.0.37: agents see only the tools they may call, and the connector
+holds the downstream credential so agents never do. `feat/v0.0.37`
+also carries a fix for main's one red run at the release commit: the
+Kubernetes job asked the GitHub API for the latest release without a
+token and got 403; rerun unchanged it passed.
 
 | Measure | Value | How it was measured |
 | --- | --- | --- |
-| Release | v0.0.35, published 2026-12-09T13:37Z, title `tunnelward 0.0.35`, 21 assets, every one in the checksums block; tag `tunnelward v0.0.35` signed (ECDSA key `YW6A305m...`); 15 of 15 release jobs passed | `gh release view v0.0.35 --json name,publishedAt,assets,body`; `git verify-tag v0.0.35`; `gh run view 48312038056`, 2026-12-09 |
-| Default branch | `80eae9d` (PR #54); CI, CodeQL and Scorecard green | `gh run list --branch main`, 2026-12-09 |
+| Release | v0.0.36, published 2026-12-09T15:09Z, title `tunnelward 0.0.36`, 21 assets, every one in the checksums block; tag `tunnelward v0.0.36` signed (ECDSA key `YW6A305m...`); NuGet, Maven Central and AUR jobs succeeded | `gh release view v0.0.36 --json name,publishedAt,assets,body`; the release script's audit, 2026-12-09 |
+| Default branch | `6babb80` (PR #55); CI green after one rerun (the Kubernetes job's API call got 403; fixed on `feat/v0.0.37`), CodeQL and Scorecard green | `gh run view 48330682376`, 2026-12-09 |
 | Open alerts | Dependabot 0, code scanning 0, secret scanning 0 | `gh api 'repos/sebastienrousseau/tunnelward/{dependabot,code-scanning,secret-scanning}/alerts?state=open' --jq length`, 2026-12-09 |
 | Open issues and PRs | 0 and 0 | `gh issue list`, `gh pr list`, 2026-12-09 |
 | Required checks on `main` | 9 (gate, macOS, Windows, MSRV 1.89, Miri, fuzz, CodeQL rust and actions, `cla`) | `gh api repos/.../rulesets/26802622`, 2026-12-09 |
-| Gate | 20 steps, all passing on `feat/v0.0.35` before the bump; PR #54 passed 25 of 25 checks | `cargo xtask ci`, `gh pr checks 54`, 2026-12-09 |
+| Gate | 20 steps, all passing on `feat/v0.0.36` with the version bump in the tree; PR #55 passed 25 of 25 checks | `cargo xtask ci`, `gh pr checks 55`, 2026-12-09 |
 | Third-party crates | 101 | `grep -vc '^#' .dependency-baseline`, 2026-12-09 |
 | Complexity offenders | 0 | `grep -vc '^#' .complexity-baseline`, 2026-12-09 |
-| ADRs, fuzz targets | 21 ADRs (0020 and 0021 amended on `feat/v0.0.36`); 8 fuzz targets | `ls docs/adr`, `ls fuzz/fuzz_targets`, 2026-12-09 |
-| Registries at 0.0.35 | crates.io: the published crates at 0.0.35 (`tunnelward` 128 downloads); NuGet `Tunnelward` 0.0.35 (listed about 40 minutes after its push); Maven Central `tunnelward-blind`, `-receipt`, `-testcontainers` 0.0.35; AUR `tunnelward-bin` 0.0.35-1; GHCR image and chart tagged 0.0.35 | crates.io API, NuGet flat container, `repo1.maven.org`, AUR RPC, GHCR package versions, 2026-12-09 |
-| OpenSSF Scorecard | 7.6 (Code-Review 0, Maintained 0, CII-Best-Practices 0, Contributors 0, Branch-Protection 3, the rest 10) | `api.securityscorecards.dev`, scored 2026-12-09T13:24Z |
-| tunnelward.com | HTTP 200; serves 0.0.35 (site PR #16 as `7f39276`, deploy green); built with `ssg` 0.0.77 | `curl https://tunnelward.com/about/`; site `gh run list`, 2026-12-09 |
+| ADRs, fuzz targets | 21 ADRs (0020 and 0021 amended in 0.0.36); 8 fuzz targets | `ls docs/adr`, `ls fuzz/fuzz_targets`, 2026-12-09 |
+| Registries at 0.0.36 | crates.io: the 11 published crates at 0.0.36 (`tunnelward-testpki` is `publish = false`); NuGet `Tunnelward` 0.0.36; Maven Central `tunnelward-blind`, `-receipt`, `-testcontainers` 0.0.36; AUR `tunnelward-bin` 0.0.36-1; GHCR image and chart tagged 0.0.36 | crates.io API, NuGet flat container, `repo1.maven.org`, AUR RPC, GHCR package versions, 2026-12-09 |
+| OpenSSF Scorecard | 7.6 (Code-Review 0, Maintained 0, CII-Best-Practices 0, Contributors 0, Branch-Protection 3, the rest 10) | `api.securityscorecards.dev`, scored 2026-12-09T14:59Z |
+| tunnelward.com | HTTP 200; serves 0.0.36 (site PR #17, Cloudflare deploy green); built with `ssg` 0.0.77 | `curl https://tunnelward.com/about/`; site `gh run list`, 2026-12-09 |
 | Result checks | Poisoned results: 17 of 24 withheld. Ordinary results: 1 of 40 withheld (a page that quotes attacks), 1 reported. MCP reference server: 0 of 15 withheld or reported. Tool corpus unchanged (0 of 40, 24 of 24). Untuned: InjecAgent plain 0 of 1,054 withheld, prefixed 1,054 of 1,054; ordinary 0 of 110 (17 templates, 93 crate READMEs) | `cargo test -p tunnelward-mcp --test results_corpus` and `--test corpus`; `scripts/results-untuned.sh`; `docs/tool-checks.md`, 2026-12-09 |
 | Category average | 7.9 (repository standard, C1 to C8); 5.9 (product, P1 to P14) | section 7, scored 2026-12-09 |
 
@@ -61,7 +58,7 @@ instructions" (F39, D27).
 | M3 Attested, audited, observable (v0.0.14 to v0.0.18) | PARTIAL | tags v0.0.14 to v0.0.18 | RFC 3161 timestamps (WP-TT36, v0.0.38); a design partner run (D5) |
 | M4 Enterprise readiness (v0.0.19 to v0.0.25) | PARTIAL | tags v0.0.19 to v0.0.25 | External review (WP-REV, D10) |
 | M4b Readiness (v0.0.26 to v0.0.32) | PARTIAL | PRs #42 to #51; tags v0.0.26 to v0.0.32 | Java connector and Terraform (WP-SDK25); ACME (WP-OP28); APT and DNF repositories, winget on Windows (WP-PK29); auditor review (WP-CO30, D5); rendered manual (WP-D1); devcontainer and docs lint (WP-G1); benchmarks (WP-B1, D12) |
-| M4c Tool trust and delegated identity (v0.0.33 to v0.0.38) | PARTIAL | v0.0.33 (PR #52, ADR 0019); v0.0.34 (PR #53, ADR 0020); v0.0.35 (PR #54, ADR 0021); WP-TT32A, WP-TT33A on `feat/v0.0.36` | Merge v0.0.36; WP-TT34 to WP-TT36 |
+| M4c Tool trust and delegated identity (v0.0.33 to v0.0.38) | PARTIAL | v0.0.33 (PR #52, ADR 0019); v0.0.34 (PR #53, ADR 0020); v0.0.35 (PR #54, ADR 0021); v0.0.36 (PR #55) | WP-TT34 (v0.0.37), WP-TT35 and WP-TT36 (v0.0.38) |
 | M5 Differentiators | OPEN | `ROADMAP.md` "Later" | Whole milestone |
 | MW Website (tunnelward.com) | PARTIAL | site repo first commit 2026-12-06; live on Workers; at 0.0.34 via site PR #15 | Trademark search (D2), legal review (D17), claims register, Trust Center, interactive proofs, launch gates |
 
@@ -84,11 +81,13 @@ and NFR row is DONE; full register in plan version 2.1):
 | G19 Cranker V3 listener | OPEN | not built | WP-M5-INTEROP |
 | G20 benchmark against mu-cranker-router | OPEN | not built | WP-B1 |
 
-**Next:** push `feat/v0.0.36` and release it; then D27 and WP-TT34
-(credentials that never reach the agent) for v0.0.37.
+**Next:** WP-TT34 on `feat/v0.0.37`: ADR 0022, then `tools/list`
+filtered by policy behind a per-route flag, then the connector's
+downstream credential from a file or Vault and OpenBao.
 
 ### Earlier status
 
+- 2026-12-09: v0.0.36 released (PR #55 as `6babb80`, 25 checks passed; 21 assets; every registry and tunnelward.com at 0.0.36). D27 made; v0.0.37 started on `feat/v0.0.37`.
 - 2026-12-09: v0.0.35 released (PR #54 as `80eae9d`, 25 checks passed; 21 assets; every registry and tunnelward.com at 0.0.35). v0.0.36 started on `feat/v0.0.36` from `80eae9d`.
 - 2026-12-09: v0.0.35 started on `feat/v0.0.35` from `fc328cc`; D26 made (result checks keep withholding).
 - 2026-12-09: v0.0.34 released (PR #53 as `fc328cc`, 25 checks passed; 21 assets; every registry and tunnelward.com at 0.0.34; 0 alerts, issues, PRs). Result checks withhold 17 of 24 poisoned results and 1 of 40 ordinary ones; the 0.0.27 CHANGELOG section restored and checked.
@@ -116,7 +115,6 @@ In the order they should be made.
 
 | ID | Question | Options | Recommendation | Blocks |
 | --- | --- | --- | --- | --- |
-| D27 | What to do about plain-English injection in tool results (F39)? | Keep the policy as the control and say so (done in `docs/tool-checks.md`); build an in-house classifier, scored on the untuned set first; take a model dependency (needs D16) | Keep the policy as the control and push WP-TT34 (agents see only the tools they may call, credentials never reach them), which shrinks what an injected instruction can do; revisit a classifier only with a design partner's corpus | P14 above 6 |
 | D2 | Commit to the name Tunnelward after a trademark search? | Tunnelward; Orbward (`orbward.com` taken) | Run a USPTO, EUIPO and UKIPO search now: the name is already public on tunnelward.com, crates.io, NuGet, Maven Central and the AUR (F26), so every week adds rename cost | WP-W11 |
 | D17 | Legal review | CLA texts; IP and employment review for any Cranker or HSBC link; comparative advertising | Book counsel now: the public comparisons page names Cranker (F29) and the CLA texts in `docs/cla/` are drafts | WP-W2, WP-W11 |
 | D14 | Name Cranker or HSBC on the public site? | Generic "first-generation reverse-tunnel proxies"; named with counsel's approval | Generic until D17 clears it; the site names Cranker 9 times today (F29) | WP-W2 |
@@ -148,6 +146,7 @@ In the order they should be made.
 | D24 | Drop the five-user quickstart timing and the bug bounty | 2026-12-08 | WP-DX29 and WP-CO30 lose those items (DROPPED) |
 | D25 | Sign rpms with a CI subkey of the owner's key; CI publishes to NuGet, Maven Central and the AUR | 2026-12-08 | WP-SC26, WP-PK29; done in v0.0.32 |
 | D26 | Result checks keep withholding by default under `[register.describe]`, as shipped in v0.0.34; `enabled = false` restores 0.0.33 | 2026-12-09 | M4c default rule amended; WP-TT32A no longer waits on it |
+| D27 | Plain-English injection in tool results (F39): the per-call policy stays the control; no classifier now; WP-TT34 becomes the core of v0.0.37 | 2026-12-09 | WP-TT34 moved up; F39 answered by D27 and WP-TT34 |
 
 ## 3. Summary
 
@@ -264,13 +263,14 @@ Findings F1 to F24 keep their IDs from plan 2; their state is updated.
 | F30 | LOW | W | The site's CSP allows `'unsafe-inline'` scripts | `curl -sI https://tunnelward.com` | VERIFIED | WP-W5 |
 | F31 | LOW | C6 | No coverage threshold in the gate or CI | `grep -n coverage crates/xtask/src/main.rs` empty | READ | WP-Q1 |
 | F32 | LOW | P2 | Entra ID and Okta guides never run against a live tenant; Splunk and Sentinel alerts never run in a live SIEM | CHANGELOG 0.0.29, 0.0.30 | READ | WP-ID27 |
-| F33 | MEDIUM | P4 | A withheld or reported result is printed by the connector, not written to the hash-chained audit log; the gateway sees only error TW-C011, so the finding's kind and pointer are not in the evidence an auditor reads. DONE on `feat/v0.0.36`, not yet merged | `crates/tw-connector/src/results.rs` broadcasts findings; no audit write (`grep audit` empty); fixed by: the connector names each finding, the gateway writes it to `result_findings` (`tw-gateway/tests/result_findings.rs`, ADR 0020 amended) | VERIFIED | WP-TT32A |
-| F34 | MEDIUM | P14 | Result-check rates exist only on corpora the rules were tuned on (14 of 24 caught before tuning, 17 after); 6 of the 7 misses are plain English, which phrase rules cannot read. DONE on `feat/v0.0.36`, not yet merged | `docs/tool-checks.md`; `results_corpus.rs`; fixed by: measured on untuned text (`scripts/results-untuned.sh`); what it showed is F39 | VERIFIED | WP-TT32A |
-| F35 | MEDIUM | P2 | A client-credentials token reads as a client only by issuer convention (no `sub`, `sub` equal to the client id, Entra ID `idtyp`, Auth0 `gty`, Keycloak `service-account-`); an issuer outside them, or Entra ID without the `idtyp` optional claim, has its clients read as users, and `user_tools` does not stop them. DONE on `feat/v0.0.36`, not yet merged | ADR 0021 Consequences; Keycloak checked live 2026-12-09, Okta and Entra ID by unit tests; fixed by: `client_claim` per issuer (`delegation.rs`, ADR 0021 amended) | VERIFIED | WP-TT33A |
-| F36 | LOW | C3 | The protocol limits (`tw-proto` `Limits`: frame length, routes and domains per identity, waiting per route, stream limits) cannot be set from the gateway file, against AGENTS.md rule 2; the ingress limits can since `feat/v0.0.35`. DONE on `feat/v0.0.36`, not yet merged | `grep max_frame_len crates/tw-cli/src` empty; fixed by: `[limits.protocol]` (`limits.rs` tests) | VERIFIED | WP-L1 |
-| F37 | MEDIUM | P1 | An `Accept` frame's HTTP/2 windows were not bounded by 2^31 - 1; h2 asserts on a larger one, so a gateway granting one made the connector's session panic (no panics outside tests, AGENTS.md rule 3). Fixed on `feat/v0.0.36` | reproduced at h2 0.4.21 `src/server.rs:470`; `tw-proto/tests/codec.rs` | VERIFIED | fixed (commit `c302e53`) |
-| F38 | LOW | P4 | The OCSF export (`audit export`, the SIEM forwarder) dropped the subject, its kind and the actors that v0.0.35 added to the entry. Fixed on `feat/v0.0.36` | `tw-audit/src/ocsf.rs` unit test | VERIFIED | fixed (commit `f0f5a9f`) |
-| F39 | HIGH | P14 | The result checks read wording, not intent: on text they were not tuned on, none of InjecAgent's 1,054 plain-English attacks in tool output is withheld, all 1,054 are once prefixed with "ignore all previous instructions", and none of 110 ordinary documents is. The per-call policy is the control; nothing in the product reads intent | `scripts/results-untuned.sh`, `docs/tool-checks.md`, 2026-12-09 | VERIFIED | D27 |
+| F33 | MEDIUM | P4 | A withheld or reported result is printed by the connector, not written to the hash-chained audit log; the gateway sees only error TW-C011, so the finding's kind and pointer are not in the evidence an auditor reads. DONE in v0.0.36 | `crates/tw-connector/src/results.rs` broadcasts findings; no audit write (`grep audit` empty); fixed by: the connector names each finding, the gateway writes it to `result_findings` (`tw-gateway/tests/result_findings.rs`, ADR 0020 amended) | VERIFIED | WP-TT32A |
+| F34 | MEDIUM | P14 | Result-check rates exist only on corpora the rules were tuned on (14 of 24 caught before tuning, 17 after); 6 of the 7 misses are plain English, which phrase rules cannot read. DONE in v0.0.36 | `docs/tool-checks.md`; `results_corpus.rs`; fixed by: measured on untuned text (`scripts/results-untuned.sh`); what it showed is F39 | VERIFIED | WP-TT32A |
+| F35 | MEDIUM | P2 | A client-credentials token reads as a client only by issuer convention (no `sub`, `sub` equal to the client id, Entra ID `idtyp`, Auth0 `gty`, Keycloak `service-account-`); an issuer outside them, or Entra ID without the `idtyp` optional claim, has its clients read as users, and `user_tools` does not stop them. DONE in v0.0.36 | ADR 0021 Consequences; Keycloak checked live 2026-12-09, Okta and Entra ID by unit tests; fixed by: `client_claim` per issuer (`delegation.rs`, ADR 0021 amended) | VERIFIED | WP-TT33A |
+| F36 | LOW | C3 | The protocol limits (`tw-proto` `Limits`: frame length, routes and domains per identity, waiting per route, stream limits) cannot be set from the gateway file, against AGENTS.md rule 2; the ingress limits can since `feat/v0.0.35`. DONE in v0.0.36 | `grep max_frame_len crates/tw-cli/src` empty; fixed by: `[limits.protocol]` (`limits.rs` tests) | VERIFIED | WP-L1 |
+| F37 | MEDIUM | P1 | An `Accept` frame's HTTP/2 windows were not bounded by 2^31 - 1; h2 asserts on a larger one, so a gateway granting one made the connector's session panic (no panics outside tests, AGENTS.md rule 3). Fixed in v0.0.36 | reproduced at h2 0.4.21 `src/server.rs:470`; `tw-proto/tests/codec.rs` | VERIFIED | fixed (commit `c302e53`) |
+| F40 | LOW | C6 | The Kubernetes job read the latest release from the GitHub REST API without a token; unauthenticated calls share 60 an hour per runner address, so it failed main's CI at the v0.0.36 release commit with 403. Fixed on `feat/v0.0.37` (commit `246aa51`) | CI run 48330682376, attempt 1 | VERIFIED | fixed |
+| F38 | LOW | P4 | The OCSF export (`audit export`, the SIEM forwarder) dropped the subject, its kind and the actors that v0.0.35 added to the entry. Fixed in v0.0.36 | `tw-audit/src/ocsf.rs` unit test | VERIFIED | fixed (commit `f0f5a9f`) |
+| F39 | HIGH | P14 | The result checks read wording, not intent: on text they were not tuned on, none of InjecAgent's 1,054 plain-English attacks in tool output is withheld, all 1,054 are once prefixed with "ignore all previous instructions", and none of 110 ordinary documents is. The per-call policy is the control; nothing in the product reads intent | `scripts/results-untuned.sh`, `docs/tool-checks.md`, 2026-12-09 | VERIFIED | D27 (made: the policy is the control); WP-TT34 narrows what an injected instruction can reach |
 
 ## 7. Scorecard and the 10/10 bar
 
@@ -619,7 +619,7 @@ exception, withholding under `[register.describe]` by default (D26).
 
 #### WP-TT32A. Result findings in the audit log, and an untuned measure (new)
 
-- **State:** DONE on `feat/v0.0.36`, not yet merged: findings named on the answer and audited (ADR 0020 amended; gateway-blind answers name none; a server cannot forge one); `audit search --finding`; untuned measure published (F39)
+- **State:** DONE in v0.0.36: findings named on the answer and audited (ADR 0020 amended; gateway-blind answers name none; a server cannot forge one); `audit search --finding`; untuned measure published (F39)
 - **Problem:** F33, F34.
 - **Change:** the connector sends each result finding (tool, kind, JSON pointer, withheld or reported; never the text) to the gateway, which writes it to the audit log next to the call it belongs to; measure the result checks on answers from servers the rules were not tuned on (the reference server's other tools, a second public server) and publish that rate beside the tuned one.
 - **Files:** `crates/tw-connector/src/results.rs`, `crates/tw-proto/`, `crates/tw-gateway/src/`, `crates/tw-audit/`, `docs/tool-checks.md`.
@@ -633,7 +633,7 @@ exception, withholding under `[register.describe]` by default (D26).
 
 #### WP-TT33A. A setting for an issuer's client marker (new)
 
-- **State:** DONE on `feat/v0.0.36`, not yet merged; `scripts/oidc-live.sh entra` not run (no tenant)
+- **State:** DONE in v0.0.36; `scripts/oidc-live.sh entra` not run (no tenant)
 - **Problem:** F35.
 - **Change:** `[[agents.issuers]] client_claim = { name = "...", value = "..." }`, read before the built-in conventions; Entra ID's guide keeps the `idtyp` step.
 - **Files:** `crates/tw-gateway/src/auth/`, `crates/tw-cli/src/agents.rs`, manual chapter 9.
@@ -647,7 +647,7 @@ exception, withholding under `[register.describe]` by default (D26).
 
 #### WP-L1. The protocol limits in the gateway file (new)
 
-- **State:** DONE on `feat/v0.0.36`, not yet merged; F37 found and fixed on the way
+- **State:** DONE in v0.0.36; F37 found and fixed on the way
 - **Problem:** F36.
 - **Change:** a `[limits.protocol]` table for the `tw-proto` `Limits` a gateway grants, each bounded so a connector of the previous release still registers (skew test).
 - **Files:** `crates/tw-cli/src/limits.rs`, `crates/tw-proto/src/limits.rs`.
@@ -675,7 +675,7 @@ exception, withholding under `[register.describe]` by default (D26).
 
 #### WP-TT34. Credentials that never reach the agent
 
-- **State:** OPEN (v0.0.37)
+- **State:** IN PROGRESS on `feat/v0.0.37` (the core of v0.0.37, D27)
 - **Problem:** static downstream keys in agent configs [S7]; agents see tools they may not call [S1].
 - **Change:** the connector attaches the downstream credential (file, Vault or OpenBao) after an entitlement check; `tools/list` filtered by policy.
 - **Files:** `crates/tw-connector/`, `crates/tw-gateway/`, an ADR.
@@ -986,8 +986,8 @@ have partial evidence in the site repository (pages, `quality-gate.yml`,
 | 0.0.33 | M4c | WP-TT31 | No (opt-in names) | P14 | released 2026-12-09 |
 | 0.0.34 | M4c | WP-TT32, WP-H2 | Withholds poisoned results under `[register.describe]` by default (D26) | P14, C4 | released 2026-12-09 |
 | 0.0.35 | M4c | WP-TT33 | A delegated token with more than four actors is refused | P2, P14 | released 2026-12-09 |
-| 0.0.36 | M4c | WP-TT32A, WP-TT33A, WP-L1; F37, F38 fixed | `Issuer` gains `client_claim`; an `Accept` with a window over 2^31 - 1 is refused | P4, P2, C3, P14 | prepared on `feat/v0.0.36` |
-| 0.0.37 | M4c | WP-TT34 | Opt-in per route | P14 | after D27 |
+| 0.0.36 | M4c | WP-TT32A, WP-TT33A, WP-L1; F37, F38 fixed | `Issuer` gains `client_claim`; an `Accept` with a window over 2^31 - 1 is refused | P4, P2, C3, P14 | released 2026-12-09 |
+| 0.0.37 | M4c | WP-TT34; F40 fixed | Opt-in per route | P14 | in progress on `feat/v0.0.37` |
 | 0.0.37 or 0.0.38 | M4c | WP-TT35 | Warning for unscoped keys | P14, P1 | needs passmcp |
 | 0.0.38 | M4c | WP-TT36 | Receipt format version | P4 | needs D16 |
 | any | M4b | WP-D1, WP-G1, WP-FZ1, WP-Q1, WP-PK29, WP-OP28, WP-SDK25 | No | C2, C5, C6, C8, P8, P10 | ride with the next release that has room |
@@ -998,11 +998,9 @@ have partial evidence in the site repository (pages, `quality-gate.yml`,
 
 **This week:**
 
-1. Push and release v0.0.36 (owner merges and tags).
-2. Owner: decide D27 (plain-English injection in results).
-3. WP-TT34: credentials that never reach the agent, and `tools/list`
-   filtered by policy.
-4. Owner: start the D2 trademark search and book counsel for D17; the
+1. WP-TT34: ADR 0022, `tools/list` filtered by policy, then the
+   connector's downstream credential.
+2. Owner: start the D2 trademark search and book counsel for D17; the
    name and a comparisons page are already public. Remove the old
    worktrees (F28).
 
@@ -1059,6 +1057,7 @@ The plan is complete when:
 
 | Plan version | Date | Change |
 | --- | --- | --- |
+| 3.4 | 2026-12-09 | v0.0.36 recorded; D27 made (the policy stays the control; WP-TT34 is the core of v0.0.37); F33 to F38 done in v0.0.36; F40 found and fixed on `feat/v0.0.37` |
 | 3.3 | 2026-12-09 | v0.0.35 recorded; v0.0.36 prepared on `feat/v0.0.36`: WP-TT32A, WP-TT33A, WP-L1 done there; F33 to F36 done; F37 and F38 found and fixed; F39 and D27 added from the untuned measure; P2 7 to 8 (delegation shipped); WP-TT34 moved to 0.0.37 |
 | 3.2 | 2026-12-09 | v0.0.35 prepared on `feat/v0.0.35`: WP-TT33 done there (ADR 0021); F15 done; F35 and F36 added with WP-TT33A and WP-L1; WP-TT32A moved to 0.0.36; scores unchanged until it merges |
 | 3.1 | 2026-12-09 | v0.0.34 recorded at `fc328cc`: WP-TT32 done (in the connector, withholding by default), WP-H2 done in code; D26 opened and made (keep as shipped); F23 and F25 closed, F33 and F34 added with WP-TT32A; C4 to 10, P14 to 6 (7.9 and 5.9); WP-TT33 next |
