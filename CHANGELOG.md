@@ -7,6 +7,43 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.37]
+
+### Added
+
+- Tool lists filtered by the policy (ADR 0022): on paths named in the
+  policy's `filter_lists`, an agent's `tools/list` holds only the tools
+  the policy lets it call, each decided as a call to it with the
+  caller's token, provider, evidence and risk. JSON and event-stream
+  answers keep their form, other messages and the cursor. A list the
+  gateway cannot read there is withheld with `TW-P009`. Off unless set.
+- `[target.credential]` in the connector's file: the key an HTTP target
+  wants, from a file or a KV version 2 secret in Vault or OpenBao, read
+  again every `refresh_secs` (60) and set on every request to the
+  target in place of any copy the agent sent. It never crosses the
+  tunnel, and is never logged or put in an answer (ADR 0022).
+- `tunnelward_connector::Credential` and `Forward::with_credential`;
+  `tunnelward_policy::Policy::filter_lists` and
+  `PolicyEngine::filters_lists` (false by default);
+  `tunnelward_gateway::https_get_with`.
+- `scripts/identity-e2e.sh vault` and `openbao` also read, rotate and
+  check a KV secret as `[target.credential]`.
+
+### Changed
+
+- `tunnelward_policy::Policy` has a new field, `filter_lists`: code that
+  builds one adds `filter_lists: Vec::new()`, or uses
+  `..Policy::deny_by_default()`.
+
+### Fixed
+
+- The Kubernetes test read the latest release from the GitHub API
+  without a token and failed with 403 when the runner's address had
+  spent its hourly allowance; it reads the release page's redirect
+  instead.
+- The README's table of contents and the release preflight's em-dash
+  check no longer hold the character itself.
+
 ## [0.0.36]
 
 ### Added
