@@ -33,30 +33,30 @@ Releases adhere strictly to https://github.com/sebastienrousseau/passmcp/release
 
 **Getting started**
 
-- [Install](#install) — from source with cargo
-- [Requirements](#requirements) — toolchain floor, platforms
-- [Quick Start](#quick-start) — build the workspace and run the gate
+- [Install](#install): from source with cargo
+- [Requirements](#requirements): toolchain floor, platforms
+- [Quick Start](#quick-start): build the workspace and run the gate
 
 **The Tunnelward ecosystem**
 
-- [The Tunnelward ecosystem](#the-tunnelward-ecosystem) — tunnelward-proto, tunnelward-crypto, tunnelward-identity, tunnelward-attest, tunnelward-policy, tunnelward-mcp, tunnelward-audit, tunnelward-risk, tunnelward-gateway, tunnelward-connector, tunnelward-conformance, tunnelward
+- [The Tunnelward ecosystem](#the-tunnelward-ecosystem): tunnelward-proto, tunnelward-crypto, tunnelward-identity, tunnelward-attest, tunnelward-policy, tunnelward-mcp, tunnelward-audit, tunnelward-risk, tunnelward-gateway, tunnelward-connector, tunnelward-conformance, tunnelward
 
 **Library reference**
 
-- [Capabilities at a glance](#capabilities-at-a-glance) — the current surface by theme
-- [Ecosystem comparison](#ecosystem-comparison) — short matrix; full table at [`docs/COMPARISON.md`](docs/COMPARISON.md)
-- [Benchmarks](#benchmarks) — headline numbers; full table at [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)
-- [Features](#features) — module-level capability list
-- [Configuration](#configuration) — core options
-- [Examples](#examples) — runnable example index
+- [Capabilities at a glance](#capabilities-at-a-glance): the current surface by theme
+- [Ecosystem comparison](#ecosystem-comparison): short matrix; full table at [`docs/COMPARISON.md`](docs/COMPARISON.md)
+- [Benchmarks](#benchmarks): headline numbers; full table at [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)
+- [Features](#features): module-level capability list
+- [Configuration](#configuration): core options
+- [Examples](#examples): runnable example index
 
 **Operational**
 
-- [When not to use Tunnelward](#when-not-to-use-tunnelward) — limitations
-- [Development](#development) — make targets, fuzzing, CI
-- [Security](#security) — guarantees and compliance
-- [Documentation](#documentation) — all reference docs
-- [Stability guarantees](#stability-guarantees) — SemVer axis, output stability, minimum toolchain discipline
+- [When not to use Tunnelward](#when-not-to-use-tunnelward): limitations
+- [Development](#development): make targets, fuzzing, CI
+- [Security](#security): guarantees and compliance
+- [Documentation](#documentation): all reference docs
+- [Stability guarantees](#stability-guarantees): SemVer axis, output stability, minimum toolchain discipline
 - [License](#license)
 
 ---
