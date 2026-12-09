@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 use tunnelward_mcp::inspect::Kind;
 
-use super::{ResultChecks, Screen, calls, replace_all, rewrite};
+use super::{ResultChecks, Screen, WITHHELD_ID, calls, replace_all, rewrite};
 use crate::{Action, Checks};
 
 fn call(id: u32, tool: &str) -> Value {
@@ -41,7 +41,7 @@ fn a_poisoned_result_is_withheld_without_its_text_and_reported_with_it() {
     let (id, error) = &errors[0];
     assert_eq!(*id, json!(2));
     assert_eq!(error["error"]["code"], -32001);
-    assert_eq!(error["error"]["data"]["tw_error"], "TW-C011");
+    assert_eq!(error["error"]["data"]["tw_error"], WITHHELD_ID);
     let message = error["error"]["message"].as_str().unwrap_or_default();
     assert!(
         message.contains("instructions at /content/0/text"),
