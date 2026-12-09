@@ -31,3 +31,31 @@ list='{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
   printf '%s\n%s\n%s\n' "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$list"
   sleep 5
 } | $TW_STDIO_REFERENCE | target/debug/tunnelward tools check -
+
+# The result checks (ADR 0020) on the reference server's answers to its
+# own tools: text, annotated messages with images, resource links,
+# embedded text and blob resources, structured content and an error.
+# None may be withheld, the false-positive measure docs/tool-checks.md
+# publishes.
+call() {
+  printf '{"jsonrpc":"2.0","id":%s,"method":"tools/call","params":{"name":"%s","arguments":%s}}\n' "$1" "$2" "$3"
+}
+{
+  printf '%s\n%s\n' "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+  call 10 echo '{"message":"Hello from the result checks"}'
+  call 11 get-annotated-message '{"messageType":"error","includeImage":true}'
+  call 12 get-annotated-message '{"messageType":"success","includeImage":true}'
+  call 13 get-annotated-message '{"messageType":"debug","includeImage":false}'
+  call 14 get-env '{}'
+  call 15 get-resource-links '{"count":10}'
+  call 16 get-resource-reference '{"resourceType":"Text","resourceId":1}'
+  call 17 get-resource-reference '{"resourceType":"Blob","resourceId":2}'
+  call 18 get-structured-content '{"location":"New York"}'
+  call 19 get-structured-content '{"location":"Chicago"}'
+  call 20 get-structured-content '{"location":"Los Angeles"}'
+  call 21 get-sum '{"a":2,"b":40}'
+  call 22 get-tiny-image '{}'
+  call 23 gzip-file-as-resource '{}'
+  call 24 get-header-params '{"region":"eu-west"}'
+  sleep 6
+} | $TW_STDIO_REFERENCE | target/debug/tunnelward tools check-results -
