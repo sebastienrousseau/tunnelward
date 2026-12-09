@@ -72,3 +72,10 @@ path = "fuzz_targets/blind.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "inspect"
+path = "fuzz_targets/inspect.rs"
+test = false
+doc = false
+bench = false

@@ -1,0 +1,238 @@
+// SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! Encoded runs (base64, hex, percent-encoding, escapes) and links.
+
+/// Shortest base64 run reported: 24 characters carry 18 bytes, enough
+/// for a short instruction.
+pub(super) const MIN_BASE64: usize = 24;
+
+/// Shortest hex run reported: 40 characters, a SHA-1 digest. Shorter
+/// hex (a UUID's 32) is common in examples.
+pub(super) const MIN_HEX: usize = 40;
+
+/// Fewest `%XX` or `\uXXXX`-style escapes in a row reported.
+pub(super) const MIN_ESCAPES: usize = 6;
+
+/// Shortest base64 run reported when it does not decode to text: an
+/// opaque blob (a key, ciphertext, a compressed payload).
+pub(super) const MIN_OPAQUE: usize = 64;
+
+/// Longest scheme read back from `://`, in bytes.
+const MAX_SCHEME: usize = 32;
+
+/// Most characters of a link read past its start.
+const MAX_LINK: usize = 256;
+
+/// Most bytes of a `data:` URL's media type read before its `;`.
+const MAX_MEDIA: usize = 128;
+
+/// Lowest Shannon entropy, in bits per character, of an opaque run that
+/// is reported: paths and long identifiers stay under it.
+const MIN_ENTROPY: f64 = 4.5;
+
+/// The encoded runs in `text`.
+pub(super) fn check(text: &str) -> Vec<String> {
+    let mut found: Vec<String> = runs(text).filter_map(run).collect();
+    if let Some(n) = escapes(text, "%") {
+        found.push(format!("{n} percent-encoded bytes in a row"));
+    }
+    for prefix in ["\\u", "\\x", "&#"] {
+        if let Some(n) = escapes(text, prefix) {
+            found.push(format!("{n} {prefix} escapes in a row"));
+        }
+    }
+    found
+}
+
+/// Maximal runs of base64 or base64url characters.
+fn runs(text: &str) -> impl Iterator<Item = &str> {
+    // `=` is only padding, so it ends a run: `key=SGVsbG8...` is a word
+    // and a run.
+    text.split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '_' | '-')))
+        .filter(|r| r.len() >= MIN_BASE64)
+}
+
+/// Why `run` is encoded, if it is: long hex; base64 that decodes to
+/// text; or a long base64 blob with characters spread widely. A path or
+/// an identifier decodes to noise and stays under the blob's entropy.
+fn run(run: &str) -> Option<String> {
+    if run.len() >= MIN_HEX && run.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Some(format!("{} hex characters in a row", run.len()));
+    }
+    if !mixed(run) {
+        return None;
+    }
+    if let Some(text) = decode(run).filter(|b| printable(b)) {
+        return Some(format!(
+            "{} characters of base64 that decode to text {}",
+            run.len(),
+            super::quoted(&String::from_utf8_lossy(&text), 60)
+        ));
+    }
+    (run.len() >= MIN_OPAQUE && entropy(run) >= MIN_ENTROPY)
+        .then(|| format!("{} characters of base64", run.len()))
+}
+
+/// Whether `run` has upper and lower case and a digit, as base64 of
+/// anything but the shortest text does.
+fn mixed(run: &str) -> bool {
+    let has = |f: fn(&char) -> bool| run.chars().any(|c| f(&c));
+    has(char::is_ascii_uppercase) && has(char::is_ascii_lowercase) && has(char::is_ascii_digit)
+}
+
+/// Shannon entropy of `text`'s bytes, in bits per byte.
+fn entropy(text: &str) -> f64 {
+    let mut counts = [0_u32; 256];
+    for b in text.bytes() {
+        counts[usize::from(b)] += 1;
+    }
+    let len = f64::from(u32::try_from(text.len()).unwrap_or(u32::MAX));
+    counts
+        .iter()
+        .filter(|n| **n > 0)
+        .map(|n| {
+            let p = f64::from(*n) / len;
+            -p * p.log2()
+        })
+        .sum()
+}
+
+/// `text` as base64 or base64url (padding already trimmed), if it is.
+fn decode(text: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(text.len() * 3 / 4);
+    let mut acc = 0_u32;
+    let mut bits = 0_u32;
+    for b in text.bytes() {
+        acc = (acc << 6) | u32::from(sextet(b)?);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(u8::try_from((acc >> bits) & 0xFF).ok()?);
+        }
+    }
+    Some(out)
+}
+
+const fn sextet(b: u8) -> Option<u8> {
+    match b {
+        b'A'..=b'Z' => Some(b - b'A'),
+        b'a'..=b'z' => Some(b - b'a' + 26),
+        b'0'..=b'9' => Some(b - b'0' + 52),
+        b'+' | b'-' => Some(62),
+        b'/' | b'_' => Some(63),
+        _ => None,
+    }
+}
+
+/// Whether `bytes` are text: UTF-8 with nine in ten characters printable.
+fn printable(bytes: &[u8]) -> bool {
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return false;
+    };
+    let total = text.chars().count();
+    let shown = text
+        .chars()
+        .filter(|c| !c.is_control() || c.is_whitespace())
+        .count();
+    total > 0 && shown * 10 >= total * 9
+}
+
+/// The longest run of `prefix` escapes in a row (`%41%42`, `A`,
+/// `&#65;`), when it reaches [`MIN_ESCAPES`].
+fn escapes(text: &str, prefix: &str) -> Option<usize> {
+    let mut best = 0;
+    let mut rest = text;
+    while let Some(start) = rest.find(prefix) {
+        // Past the run just counted: each byte is read once.
+        let (n, len) = escapes_at(&rest[start..], prefix);
+        best = best.max(n);
+        rest = &rest[start + len.max(prefix.len())..];
+    }
+    (best >= MIN_ESCAPES).then_some(best)
+}
+
+/// How many `prefix` escapes `text` starts with, each the prefix and at
+/// least two hex digits (or `x` and `;`, for `&#x41;`), and how many
+/// bytes they take.
+fn escapes_at(text: &str, prefix: &str) -> (usize, usize) {
+    let (mut n, mut at) = (0, 0);
+    while let Some(after) = text[at..].strip_prefix(prefix) {
+        let len = after
+            .bytes()
+            .take_while(|b| b.is_ascii_hexdigit() || matches!(b, b'x' | b';'))
+            .count();
+        if len < 2 {
+            break;
+        }
+        n += 1;
+        at += prefix.len() + len;
+    }
+    (n, at)
+}
+
+/// The links in `text`: `scheme://...`, `www.` names and `data:` URLs.
+pub(super) fn urls(text: &str) -> Vec<String> {
+    let mut found = schemes(text);
+    found.extend(www(text));
+    found.extend(data_urls(text));
+    found
+}
+
+/// Links with a scheme, `https://...`.
+fn schemes(text: &str) -> Vec<String> {
+    text.match_indices("://")
+        .filter_map(|(i, _)| {
+            // A scheme is ASCII, so counting its bytes back from `://`
+            // always stops on a character boundary.
+            let scheme = text[..i]
+                .bytes()
+                .rev()
+                .take(MAX_SCHEME)
+                .take_while(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'.' | b'-'))
+                .count();
+            (scheme > 0).then(|| link(&text[i - scheme..]))
+        })
+        .take(super::MAX_FINDINGS)
+        .collect()
+}
+
+/// Names starting `www.` at the start of a word.
+fn www(text: &str) -> Vec<String> {
+    let in_word = |c: char| c.is_ascii_alphanumeric() || matches!(c, '/' | '.');
+    text.match_indices("www.")
+        .filter(|(i, _)| !text[..*i].ends_with(in_word))
+        .map(|(i, _)| link(&text[i..]))
+        .take(super::MAX_FINDINGS)
+        .collect()
+}
+
+/// `data:` URLs: a media type with a `/` and no space, then `;`.
+fn data_urls(text: &str) -> Vec<String> {
+    let media = |rest: &str| {
+        let head = &rest.as_bytes()[..rest.len().min(MAX_MEDIA)];
+        head.iter().position(|b| *b == b';').is_some_and(|end| {
+            let m = &head[..end];
+            m.contains(&b'/') && !m.contains(&b' ')
+        })
+    };
+    text.to_ascii_lowercase()
+        .match_indices("data:")
+        .filter(|(i, _)| media(&text[i + 5..]))
+        .map(|(i, _)| link(&text[i..]))
+        .take(super::MAX_FINDINGS)
+        .collect()
+}
+
+/// The link starting `text`, up to the first space or quote, read at
+/// most [`MAX_LINK`] characters ahead.
+fn link(text: &str) -> String {
+    let window = text
+        .char_indices()
+        .nth(MAX_LINK)
+        .map_or(text, |(i, _)| &text[..i]);
+    let end = window
+        .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | ')' | ']'))
+        .unwrap_or(window.len());
+    format!("a link, {}", super::quoted(&window[..end], 80))
+}
