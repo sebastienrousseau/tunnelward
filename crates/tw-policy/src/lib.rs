@@ -53,12 +53,14 @@ impl Evidence {
     }
 }
 
-/// Whom a token's subject (`sub`) names (ADR 0021).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+/// Whom a token's subject (`sub`) names (ADR 0021). The default is
+/// [`SubjectKind::Client`], which no tool that acts for a user accepts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum SubjectKind {
     /// A person, signed in at the authorisation server.
     User,
     /// A client acting for itself: a client-credentials token.
+    #[default]
     Client,
 }
 

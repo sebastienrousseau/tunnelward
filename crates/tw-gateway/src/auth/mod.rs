@@ -105,6 +105,8 @@ pub struct Caller {
     /// The claims beyond the registered ones checked here, such as
     /// `groups`.
     pub claims: serde_json::Map<String, serde_json::Value>,
+    /// Whom `sub` names (ADR 0021).
+    pub subject_kind: tunnelward_policy::SubjectKind,
 }
 
 impl AgentAuth {
@@ -129,6 +131,7 @@ impl AgentAuth {
     pub(crate) fn token(&self, raw: &str, now: SystemTime) -> Result<Caller, String> {
         let claims = self.verified(raw, now)?;
         Ok(Caller {
+            subject_kind: claims.subject_kind(),
             client_id: claims.client(),
             subject: claims.sub,
             claims: claims.other,

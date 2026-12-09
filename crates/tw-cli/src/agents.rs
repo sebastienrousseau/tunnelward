@@ -318,6 +318,11 @@ mod tests {
         let now = std::time::SystemTime::now();
         let caller = checked.auth.bearer(&bearer(&var("TW_OIDC_TOKEN")?)?, now)?;
         assert_eq!(caller.client_id, Some(var("TW_OIDC_CLIENT")?));
+        assert_eq!(
+            caller.subject_kind,
+            tunnelward_policy::SubjectKind::Client,
+            "a client-credentials token names the client, not a user (ADR 0021)"
+        );
         if let Ok(unscoped) = std::env::var("TW_OIDC_TOKEN_UNSCOPED") {
             let refused = checked.auth.bearer(&bearer(&unscoped)?, now);
             assert!(refused.is_err(), "a token without the scope");
