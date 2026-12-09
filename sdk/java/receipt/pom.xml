@@ -13,7 +13,7 @@ JDK alone (javac, jar, javadoc), since the SDK depends on nothing.
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.github.sebastienrousseau</groupId>
   <artifactId>tunnelward-receipt</artifactId>
-  <version>0.0.34</version>
+  <version>0.0.35</version>
   <packaging>jar</packaging>
   <name>Tunnelward receipt verifier</name>
   <description>Checks Tunnelward call receipts offline: composite Ed25519 and ML-DSA-65 signatures, with the JDK alone</description>

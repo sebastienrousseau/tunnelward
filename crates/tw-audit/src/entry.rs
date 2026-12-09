@@ -40,6 +40,18 @@ pub struct RequestEntry {
     /// The OAuth client its token names.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub client_id: Option<String>,
+    /// The token's `sub`, as a pseudonym (field `sub`), when the request
+    /// carried a valid token.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    /// Whom `sub` names: `user` or `client`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject_kind: Option<String>,
+    /// Who acted for the subject (RFC 8693 `act`), current actor first,
+    /// as pseudonyms (field `sub`, so one identity links whether it is
+    /// the subject or an actor).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actors: Vec<String>,
     /// The AI provider the gateway saw, as `provider/agent`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,

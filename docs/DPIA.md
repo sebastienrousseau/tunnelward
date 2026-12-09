@@ -31,6 +31,7 @@ action or connector registration:
 | Caller's IP address | HMAC-SHA-256 pseudonym under the operator's key | Pseudonymised |
 | Caller's certificate | Pseudonym of its SHA-256 | Pseudonymised |
 | OAuth client (`client_id`) | As the token names it | Rarely; it names software |
+| Token subject (`subject`) and who acted for it (`actors`, RFC 8693 `act`) | Pseudonyms (field `sub`, so one identity links as subject or actor); `subject_kind` says `user` or `client` | Pseudonymised |
 | Approver or operator (`actor`) | The ID token's `sub` | Yes, an identifier |
 | Host, path, method, `User-Agent`, MCP session id | As sent; no query string | Possibly, if a path or agent string names a person |
 | Tool arguments, request and response bodies | SHA-256 digests only | No content is kept |

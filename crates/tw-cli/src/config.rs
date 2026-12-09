@@ -66,6 +66,9 @@
 //! [attestation]                 # optional: routes that admit only
 //!                               # attested connectors (see attest.rs)
 //!
+//! [limits]                      # optional: ingress limits and rates
+//!                               # (see limits.rs)
+//!
 //! [risk]                        # optional: the risk score (see observe.rs)
 //!
 //! [telemetry]                   # optional: OTLP spans (see observe.rs)
@@ -85,7 +88,10 @@ use tunnelward_proto::{ALPNS, is_route, is_spiffe_id};
 
 mod assemble;
 
-use assemble::{state_and_policy, watched, with_agents, with_ingress, with_providers, with_state};
+use assemble::{
+    state_and_policy, watched, with_agents, with_connectors, with_ingress, with_providers,
+    with_state,
+};
 
 /// The whole file.
 #[derive(Debug, Deserialize)]
@@ -110,6 +116,8 @@ pub(crate) struct File {
     attestation: Option<crate::attest::Section>,
     risk: Option<crate::observe::RiskSection>,
     telemetry: Option<crate::observe::TelemetrySection>,
+    #[serde(default)]
+    limits: crate::limits::Section,
 }
 
 impl File {
@@ -448,6 +456,7 @@ pub(crate) fn check(path: &Path, file: File) -> Result<Checked, Problems> {
         .and_then(|p| crate::providers::check(base, p, &mut problems));
     let sections = state_and_policy(base, &file, &mut problems);
     let audit = (file.audit.as_ref()).and_then(|a| crate::audit::check(base, a, &mut problems));
+    crate::limits::check(&file.limits, &mut problems);
     let (Some((tls, ingress_tls)), true) = (tls, problems.is_empty()) else {
         return Err(problems);
     };
@@ -461,8 +470,7 @@ pub(crate) fn check(path: &Path, file: File) -> Result<Checked, Problems> {
     let extras = with_state(&mut gateway, sections);
     let key_sets = [key_sets, signer_keys, extras.keys].concat();
     with_ingress(&mut gateway.ingress, ingress_tls, trusted, cors, &file);
-    gateway.lease_secs = file.connectors.lease_secs.unwrap_or(gateway.lease_secs);
-    gateway.unique_tool_names = (file.connectors.unique_tool_names).unwrap_or(true);
+    with_connectors(&mut gateway, &file);
     let watched = watched(path, base, &file);
     let reload_every = std::time::Duration::from_secs(file.tls.reload_secs.unwrap_or(10).max(1));
     Ok(Checked {

@@ -41,6 +41,12 @@ pub struct RequestInfo {
     pub client_id: Option<String>,
     /// The token's `sub`, once [`crate::AgentAuth`] has checked it.
     pub subject: Option<String>,
+    /// Whom the token's `sub` names, once [`crate::AgentAuth`] has
+    /// checked it.
+    pub subject_kind: Option<tunnelward_policy::SubjectKind>,
+    /// Who acts for the subject when the token is delegated (RFC 8693
+    /// `act`), current actor first; empty otherwise.
+    pub actors: Vec<String>,
     /// The provider whose published ranges hold the client address
     /// (FR-12, network-level evidence only).
     pub provider: Option<crate::ProviderTag>,

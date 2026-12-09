@@ -9,7 +9,9 @@
 //! matches allows the call; otherwise the policy's default applies.
 //! Before any rule, the D6 baseline applies: every call needs at least a
 //! provider-range match or a valid token, and a tool marked high impact
-//! needs cryptographic evidence.
+//! needs cryptographic evidence. A tool marked as acting for a user
+//! needs a token whose subject is a user, not a client acting for itself
+//! (ADR 0021).
 //!
 //! The engine is behind [`PolicyEngine`], so another one (Cedar, once its
 //! dependencies are audited) can stand in without the gateway changing.
@@ -51,11 +53,48 @@ impl Evidence {
     }
 }
 
+/// Whom a token's subject (`sub`) names (ADR 0021). The default is
+/// [`SubjectKind::Client`], which no tool that acts for a user accepts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum SubjectKind {
+    /// A person, signed in at the authorisation server.
+    User,
+    /// A client acting for itself: a client-credentials token.
+    #[default]
+    Client,
+}
+
+impl SubjectKind {
+    /// The kind named `name`: `user` or `client`.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        match name {
+            "user" => Some(Self::User),
+            "client" => Some(Self::Client),
+            _ => None,
+        }
+    }
+
+    /// The kind's name, as [`SubjectKind::named`] reads it.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::User => "user",
+            Self::Client => "client",
+        }
+    }
+}
+
 /// One call, as the gateway sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Call<'a> {
     /// The agent's `client_id` from a valid token, if it presented one.
     pub agent: Option<&'a str>,
+    /// Who acts for the subject, when the token is delegated (RFC 8693
+    /// `act`): the current actor's `sub`, else its `client_id`.
+    pub actor: Option<&'a str>,
+    /// Whom the token's subject names; `None` without a token.
+    pub subject_kind: Option<SubjectKind>,
     /// The provider the request was tagged with, if any.
     pub provider: Option<&'a str>,
     /// The request path.
@@ -92,6 +131,9 @@ pub struct Rule {
     /// Agents' `client_id`s; a call with no token matches only an empty
     /// list or `*`.
     pub agents: Vec<String>,
+    /// Actors of a delegated token (RFC 8693 `act`); a call that is not
+    /// delegated matches only an empty list or `*`.
+    pub actors: Vec<String>,
     /// Provider tags.
     pub providers: Vec<String>,
     /// Paths: each covers itself and everything under it.
@@ -117,6 +159,7 @@ impl Rule {
         Self {
             effect,
             agents: Vec::new(),
+            actors: Vec::new(),
             providers: Vec::new(),
             paths: Vec::new(),
             methods: Vec::new(),
@@ -137,6 +180,7 @@ impl Rule {
     /// ones the rule names.
     fn names(&self, call: &Call<'_>) -> bool {
         any_of(&self.agents, call.agent, glob)
+            && any_of(&self.actors, call.actor, glob)
             && any_of(&self.providers, call.provider, glob)
             && any_of(&self.paths, Some(call.path), covers)
             && any_of(&self.methods, Some(call.method), glob)
@@ -222,6 +266,10 @@ pub struct Policy {
     /// Tools marked high impact (patterns as in [`Rule`]): they need
     /// cryptographic evidence and an idempotency key.
     pub high_impact: Vec<String>,
+    /// Tools that act for a user (patterns as in [`Rule`]): a call to one
+    /// needs a token whose subject is a user, whatever the rules and the
+    /// baseline say. A client-credentials token, or no token, is denied.
+    pub user_tools: Vec<String>,
     /// Apply the D6 baseline before the rules.
     pub baseline: bool,
     /// Paths in shadow mode (each covers itself and everything under
@@ -239,6 +287,7 @@ impl Policy {
             rules: Vec::new(),
             default: Effect::Forbid,
             high_impact: Vec::new(),
+            user_tools: Vec::new(),
             baseline: true,
             shadow: Vec::new(),
         }
@@ -247,6 +296,18 @@ impl Policy {
     fn is_high_impact(&self, call: &Call<'_>) -> bool {
         call.tool
             .is_some_and(|t| self.high_impact.iter().any(|p| glob(p, t)))
+    }
+
+    /// Why `call`, to a tool that acts for a user, has no user to act
+    /// for, if it has none.
+    fn without_a_user(&self, call: &Call<'_>) -> Option<String> {
+        let for_a_user = call
+            .tool
+            .is_some_and(|t| self.user_tools.iter().any(|p| glob(p, t)));
+        (for_a_user && call.subject_kind != Some(SubjectKind::User)).then(|| {
+            let kind = call.subject_kind.map_or("no token", SubjectKind::name);
+            format!("the tool acts for a user and the call's subject is {kind} (ADR 0021)")
+        })
     }
 
     /// The D6 baseline: why `call` falls short of it, if it does.
@@ -271,7 +332,9 @@ impl Policy {
 impl PolicyEngine for Policy {
     fn decide(&self, call: &Call<'_>) -> Decision {
         let high_impact = self.is_high_impact(call);
-        if let Some(why) = self.below_baseline(call, high_impact) {
+        if let Some(why) =
+            (self.without_a_user(call)).or_else(|| self.below_baseline(call, high_impact))
+        {
             return Decision::Deny(why);
         }
         let matching = |effect| {

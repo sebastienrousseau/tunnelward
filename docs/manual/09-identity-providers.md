@@ -17,10 +17,15 @@ How the gateway reads the claims each provider uses:
 | :--- | :--- | :--- | :--- |
 | Scopes | `scope` | `scp`, space-separated | `scp`, an array |
 | Agent (client) | `azp` | `appid` (v1 tokens) | `cid` |
+| A client acting for itself | `preferred_username` `service-account-<client>` | `idtyp` `app` (an optional claim to add) | `sub` is the client id |
 | Signature | RS256 | RS256 | RS256 |
 
 `scope` is read first when a token has it; `scp` only when it does not.
-The client claim is what tool policy matches as `agent`.
+The client claim is what tool policy matches as `agent`. The next row
+is how the gateway tells a client-credentials token from a user's, for
+`user_tools` (chapter 5); Keycloak's is checked live, the others by unit
+tests. A provider that marks clients none of these ways has them read
+as users.
 
 **Tested:**
 
@@ -90,6 +95,11 @@ A v1.0 token's `scp` holds the scope's own name (`mcp`). Tokens for
 an application, rather than a user, carry `roles` instead of `scp`;
 the gateway does not read `roles` as scopes, so leave `scopes` empty
 for those and decide what they may call in tool policy, by `agent`.
+
+An application's token reads as a client only with the `idtyp` claim:
+under **Token configuration**, add the optional claim `idtyp` to access
+tokens. Without it, the gateway reads it as a user's, and `user_tools`
+does not stop it.
 
 ## Okta
 

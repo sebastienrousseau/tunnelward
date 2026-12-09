@@ -33,6 +33,14 @@ sections a gateway needs:
   `console_searches`, how many console searches may run at once (2 by
   default, chapter 7).
 
+**`[limits]`** ([`limits.rs`](../../crates/tw-cli/src/limits.rs))
+sets the ingress limits: URL and body sizes, the request and idle
+timeouts, registrations a minute, the token bucket per client address
+(`[limits.per_address]`, 50 a second with bursts of 100 by default),
+and, when set, one per OAuth client (`[limits.per_client]`: a token's
+`client_id`, else its `sub`; 429 TW-I014 over it). Without the section
+every limit keeps its default.
+
 Optional sections, each documented in the file it names: `[agents]`
 and `[policy]` (chapter 5), `[approval]` (chapter 5), `[audit]`
 (chapter 6), `[enrolment]` (chapter 4), `[attestation]` (admission by

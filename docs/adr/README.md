@@ -28,3 +28,4 @@ never rewritten once accepted; a new record supersedes it.
 | [0018](0018-dotnet-sdk-crypto.md) | The .NET SDK takes ML-DSA and ML-KEM from the platform and writes the 25519 halves | Accepted, implemented in 0.0.27 |
 | [0019](0019-tool-checks-and-unique-names.md) | Tool checks at registration, and a tool name on one route only | Accepted, implemented in 0.0.33 |
 | [0020](0020-result-checks.md) | The tool checks on tool results | Accepted, implemented in 0.0.34 |
+| [0021](0021-delegated-identity-and-client-limits.md) | Delegated identity and a rate per OAuth client | Accepted, implemented in 0.0.35 |

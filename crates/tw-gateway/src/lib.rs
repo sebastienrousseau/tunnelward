@@ -64,7 +64,7 @@ pub use admin::{
     AdminAction, AdminConfig, AdminRequest, CONSOLE_SEARCHES, Connection, Inventory, Redaction, Tls,
 };
 pub use approval::Approvals;
-pub use auth::{AgentAuth, Caller, Issuer, KeyError, KeySet, TokenRule};
+pub use auth::{AgentAuth, Caller, Issuer, KeyError, KeySet, MAX_DELEGATION, TokenRule};
 pub use botauth::{BotAuth, BotAuthError, OnInvalid, Signer};
 pub use cidr::{Cidr, CidrError};
 pub use client_addr::ClientAddr;
@@ -131,6 +131,9 @@ struct Inner {
     ingress_tls: std::sync::RwLock<Option<TlsAcceptor>>,
     registry: Registry,
     limiter: ratelimit::IngressLimit,
+    /// Requests per OAuth client, when [`IngressConfig::client_rate_limit`]
+    /// is set.
+    clients: Option<ratelimit::IngressLimit<String>>,
     /// Registration attempts per source address.
     registrations: ratelimit::Limiter,
     next_request: std::sync::atomic::AtomicU64,
@@ -157,6 +160,8 @@ impl Gateway {
         let acceptor = std::sync::RwLock::new(TlsAcceptor::from(config.tls.clone()));
         let ingress_tls = std::sync::RwLock::new(config.ingress.tls.clone().map(TlsAcceptor::from));
         let limiter = ratelimit::IngressLimit::new(config.ingress.rate_limit);
+        let clients = (config.ingress.client_rate_limit)
+            .map(|limit| ratelimit::IngressLimit::keyed(limit, "client:"));
         let registrations = ratelimit::Limiter::per_minute(config.limits.registrations_per_minute);
         let policy = std::sync::RwLock::new(config.ingress.policy.clone());
         let admission = std::sync::RwLock::new(config.attestation.clone());
@@ -167,6 +172,7 @@ impl Gateway {
                 ingress_tls,
                 registry: Registry::default(),
                 limiter,
+                clients,
                 registrations,
                 next_request: std::sync::atomic::AtomicU64::new(0),
                 ready: std::sync::atomic::AtomicBool::new(false),

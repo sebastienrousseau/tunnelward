@@ -53,6 +53,8 @@ pub(crate) fn evidence(info: &RequestInfo, bound_token: bool) -> Evidence {
 fn call<'a>(info: &'a RequestInfo, method: &'a str, tool: Option<&'a str>) -> Call<'a> {
     Call {
         agent: info.client_id.as_deref(),
+        actor: info.actors.first().map(String::as_str),
+        subject_kind: info.subject_kind,
         provider: info.provider.as_ref().map(|p| p.provider.as_str()),
         path: info.uri.path(),
         method,
