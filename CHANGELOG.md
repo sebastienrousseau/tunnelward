@@ -245,6 +245,8 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 - `scripts/dotnet-linux.sh` pins the .NET SDK image by digest.
 
 
+## [0.0.27]
+
 ### Added
 
 - The .NET SDK (`sdk/dotnet`, package `Tunnelward`, .NET 10, no NuGet
