@@ -279,12 +279,5 @@ fn matches(slots: &[Slot], words: &[String]) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{maybe, one};
-
-    #[test]
-    fn a_slot_is_required_unless_it_is_a_maybe() {
-        assert!(!one(&["a"]).optional);
-        assert!(maybe(&["a"]).optional);
-    }
-}
+#[path = "phrases_tests.rs"]
+mod tests;

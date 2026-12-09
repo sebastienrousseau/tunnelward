@@ -73,14 +73,5 @@ impl Body for EventStream {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn events_carry_their_id_and_data() {
-        assert_eq!(
-            format(&(7, r#"{"jsonrpc":"2.0"}"#.into())),
-            Bytes::from_static(b"id: 7\ndata: {\"jsonrpc\":\"2.0\"}\n\n")
-        );
-    }
-}
+#[path = "sse_tests.rs"]
+mod tests;
