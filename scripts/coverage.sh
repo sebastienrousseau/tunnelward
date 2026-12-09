@@ -9,7 +9,8 @@
 # Measured with the compiler's own instrumentation (-C instrument-coverage)
 # and llvm-profdata and llvm-cov from the llvm-tools rustup component, so
 # no third-party tool is involved. The workspace tests run as `cargo
-# test` runs them, examples included, in target/coverage. Test code,
+# test` runs them, examples included, in target/coverage. Test code
+# (tests/, and unit tests in src/ named tests.rs or *_tests.rs),
 # examples, benches, xtask and the unpublished benchmark crate are not
 # measured.
 set -euo pipefail
@@ -45,7 +46,7 @@ done < <(cargo test --workspace --locked --no-run --message-format=json 2>/dev/n
 
 "$tools/llvm-profdata" merge -sparse "$out"/prof/*.profraw -o "$out/merged.profdata"
 "$tools/llvm-cov" export -summary-only -instr-profile="$out/merged.profdata" \
-  -ignore-filename-regex='(/\.cargo/|/rustc/|/rustlib/|/tests/|/examples/|/benches/|crates/xtask/|crates/tw-bench/)' \
+  -ignore-filename-regex='(/\.cargo/|/rustc/|/rustlib/|/tests/|/src/(.+/)?([a-z_]+_)?tests\.rs$|/examples/|/benches/|crates/xtask/|crates/tw-bench/)' \
   "${objects[@]:1}" |
   jq -r '.data[0].files[] | "\(.filename) \(.summary.lines.count) \(.summary.lines.covered)"' |
   sed -E 's#^.*/crates/([^/]+)/[^ ]* #\1 #' |

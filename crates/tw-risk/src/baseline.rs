@@ -84,11 +84,13 @@ impl Inner {
     /// only step that scans.
     fn history(&mut self, subject: &str, max: usize) -> &mut History {
         self.clock = self.clock.wrapping_add(1);
-        if !self.subjects.contains_key(subject) && self.subjects.len() >= max.max(1) {
+        let full = !self.subjects.contains_key(subject) && self.subjects.len() >= max.max(1);
+        let oldest = full.then(|| {
             let oldest = self.subjects.iter().min_by_key(|(_, h)| h.seen);
-            if let Some(old) = oldest.map(|(k, _)| k.clone()) {
-                self.subjects.remove(&old);
-            }
+            oldest.map(|(k, _)| k.clone())
+        });
+        if let Some(old) = oldest.flatten() {
+            self.subjects.remove(&old);
         }
         let history = self.subjects.entry(subject.to_owned()).or_default();
         history.seen = self.clock;

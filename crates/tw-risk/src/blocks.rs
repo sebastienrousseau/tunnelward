@@ -20,11 +20,13 @@ impl Blocks {
         let mut map = self.until.lock().unwrap_or_else(PoisonError::into_inner);
         let now = Instant::now();
         map.retain(|_, end| *end > now);
-        if !map.contains_key(&key) && map.len() >= max.max(1) {
+        let full = !map.contains_key(&key) && map.len() >= max.max(1);
+        let soonest = full.then(|| {
             let soonest = map.iter().min_by_key(|(_, end)| **end);
-            if let Some(k) = soonest.map(|(k, _)| k.clone()) {
-                map.remove(&k);
-            }
+            soonest.map(|(k, _)| k.clone())
+        });
+        if let Some(k) = soonest.flatten() {
+            map.remove(&k);
         }
         map.insert(key, until);
     }

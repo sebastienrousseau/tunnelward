@@ -131,11 +131,7 @@ pub fn start_refusing(refusals: u32) -> std::io::Result<(PathBuf, Feed)> {
                 std::future::ready(Ok::<_, Infallible>(response))
             });
             let builder = hyper::server::conn::http2::Builder::new(TokioExecutor::new());
-            tokio::spawn(async move {
-                let _done = builder
-                    .serve_connection(TokioIo::new(stream), service)
-                    .await;
-            });
+            tokio::spawn(builder.serve_connection(TokioIo::new(stream), service));
         }
     });
     Ok((path, feed))

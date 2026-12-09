@@ -78,3 +78,45 @@ async fn a_missing_socket_is_a_connect_error() {
         Some(WorkloadError::Connect(_))
     ));
 }
+
+#[tokio::test]
+async fn a_second_stream_is_told_the_agent_is_unavailable() -> Res<()> {
+    let path = agent(vec![message(pki::CONNECTOR_ID, pki::CONNECTOR)]).await?;
+    let _first = fetch_x509(&path).await?;
+    assert!(matches!(
+        fetch_x509(&path).await.err(),
+        Some(WorkloadError::Status { code: 14, .. })
+    ));
+    Ok(())
+}
+
+/// The agent's `grpc-status` for a POST to `path`, with or without the
+/// `workload.spiffe.io` header our client always sends.
+async fn raw_status(socket: &std::path::Path, path: &str, header: bool) -> Res<Option<String>> {
+    use http_body_util::Full;
+    use hyper_util::rt::{TokioExecutor, TokioIo};
+    let stream = tokio::net::UnixStream::connect(socket).await?;
+    let (mut sender, conn) =
+        hyper::client::conn::http2::handshake(TokioExecutor::new(), TokioIo::new(stream)).await?;
+    tokio::spawn(conn);
+    let mut request = http::Request::post(format!("http://localhost{path}"))
+        .header("content-type", "application/grpc");
+    if header {
+        request = request.header("workload.spiffe.io", "true");
+    }
+    let body = Full::new(bytes::Bytes::from_static(&[0, 0, 0, 0, 0]));
+    let response = sender.send_request(request.body(body)?).await?;
+    let code = response.headers().get("grpc-status");
+    Ok(code.map(|v| v.to_str().unwrap_or_default().to_owned()))
+}
+
+#[tokio::test]
+async fn the_agent_refuses_a_request_without_the_workload_header() -> Res<()> {
+    let (path, _feed) = agent::start()?;
+    let fetch = "/SpiffeWorkloadAPI/FetchX509SVID";
+    assert_eq!(raw_status(&path, fetch, true).await?, None);
+    assert_eq!(raw_status(&path, fetch, false).await?.as_deref(), Some("3"));
+    let other = "/SpiffeWorkloadAPI/FetchJWTSVID";
+    assert_eq!(raw_status(&path, other, true).await?.as_deref(), Some("3"));
+    Ok(())
+}
