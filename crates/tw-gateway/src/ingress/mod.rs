@@ -359,6 +359,7 @@ impl Ingress {
         info: &mut RequestInfo,
     ) -> Result<(), Refusal> {
         let bound = self.authorise(request, info).await?;
+        self.limit_client(info).await?;
         let config = &self.gateway.inner.config;
         if let Some(bot_auth) = &config.ingress.bot_auth {
             crate::botauth::identify(&self.gateway, bot_auth, request, info).await?;
@@ -366,6 +367,31 @@ impl Ingress {
         info.evidence = crate::policy::evidence(info, bound);
         crate::mismatch::from_user_agent(info);
         Ok(())
+    }
+
+    /// Counts the request against its OAuth client's budget (G13): the
+    /// token's `client_id`, else its `sub`. A request with no token, or a
+    /// gateway with no per-client limit, is not counted.
+    async fn limit_client(&self, info: &RequestInfo) -> Result<(), Refusal> {
+        let inner = &self.gateway.inner;
+        let (Some(limit), Some(client)) = (
+            &inner.clients,
+            info.client_id.as_ref().or(info.subject.as_ref()),
+        ) else {
+            return Ok(());
+        };
+        let state = inner.config.state.as_ref();
+        limit
+            .check(state, client.clone(), Instant::now())
+            .await
+            .map_err(|wait| Refusal {
+                retry_after: Some(wait),
+                ..Refusal::new(
+                    "TW-I014",
+                    StatusCode::TOO_MANY_REQUESTS,
+                    "the client is over its rate limit",
+                )
+            })
     }
 
     /// Checks that cost nothing: URL length, declared body size, rate.

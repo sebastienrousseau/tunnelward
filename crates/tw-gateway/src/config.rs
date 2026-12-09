@@ -96,8 +96,12 @@ pub struct IngressConfig {
     pub request_timeout: Duration,
     /// Longest an idle client connection stays open.
     pub idle_timeout: Duration,
-    /// Per-client-address limits (429 above them).
+    /// Per-client-address limits (429 above them, TW-I004).
     pub rate_limit: RateLimit,
+    /// Per-OAuth-client limits, counted by the `client_id` of a valid
+    /// token, else its `sub` (429 above them, TW-I014). `None`, the
+    /// default, counts nothing per client.
+    pub client_rate_limit: Option<RateLimit>,
     /// The gateway's name in `Via`.
     pub via_name: String,
     /// Also send `X-Forwarded-For`, `-Proto` and `-Host`.
@@ -146,6 +150,7 @@ impl Default for IngressConfig {
             request_timeout: Duration::from_secs(60),
             idle_timeout: Duration::from_secs(60),
             rate_limit: RateLimit::default(),
+            client_rate_limit: None,
             via_name: "tunnelward".to_owned(),
             legacy_forwarded: true,
             observers: Vec::new(),

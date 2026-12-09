@@ -177,8 +177,9 @@ by default). 413, before any of the body is read.
 
 ### TW-I004
 
-**Rate limited.** The client's address is over its token-bucket rate.
-429 with `Retry-After`.
+**Rate limited.** The client's address is over its token-bucket rate
+(`[limits.per_address]`: 50 a second, bursts of 100, by default). 429
+with `Retry-After`.
 
 ### TW-I005
 
@@ -259,6 +260,15 @@ subject (OAuth client, else address) or MCP session a canary ended
 within `block_secs`. 403; the connector never sees it, and observers
 were alerted. A legitimate agent never touches a canary: treat it as an
 incident.
+
+### TW-I014
+
+**Client rate limited.** `[limits.per_client]` is set and the OAuth
+client the token names (`client_id`, else `azp`, `cid` or `appid`;
+without one, the token's `sub`) is over its token-bucket rate, whatever
+address it calls from. 429 with `Retry-After`. Other clients keep their
+budgets; a request without a token is counted only by address
+(TW-I004).
 
 ## Policy (`TW-P`)
 

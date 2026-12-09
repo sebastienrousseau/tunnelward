@@ -26,6 +26,15 @@ pub(super) fn with_ingress(
     ingress.cors = cors;
 }
 
+/// The connector lease, whether a tool name may be served on one route
+/// set only, and the `[limits]`, as the file sets them. After
+/// [`with_state`], which sets how many gateways share a limit.
+pub(super) fn with_connectors(gateway: &mut Config, file: &File) {
+    gateway.lease_secs = file.connectors.lease_secs.unwrap_or(gateway.lease_secs);
+    gateway.unique_tool_names = file.connectors.unique_tool_names.unwrap_or(true);
+    crate::limits::apply(&file.limits, gateway);
+}
+
 /// Turns agent authorisation on when `[agents]` was given, saying
 /// whether the ingress asks for client certificates; returns the key
 /// sets to fetch and how often.
