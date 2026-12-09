@@ -66,8 +66,15 @@ fn a_credential_names_one_source_and_a_valid_header() -> Res<()> {
 
 #[test]
 fn a_vault_secret_is_read_from_its_kv_v2_path() -> Res<()> {
-    let text = "[vault]\naddr = \"https://vault.example:8200/\"\npath = \"/payments/api\"\nfield = \"token\"";
-    let source = check(Path::new("."), &part(text)?)?;
+    // Its own CA, so the test does not depend on the host's bundle.
+    let dir = dir("kv")?;
+    std::fs::write(
+        dir.join("ca.pem"),
+        tunnelward_testpki::pem("CERTIFICATE", tunnelward_testpki::CA),
+    )?;
+    let text = "[vault]\naddr = \"https://vault.example:8200/\"\npath = \"/payments/api\"\n\
+                field = \"token\"\nca = \"ca.pem\"";
+    let source = check(&dir, &part(text)?)?;
     let From::Vault(secret) = source.from else {
         return Err("not Vault".into());
     };
