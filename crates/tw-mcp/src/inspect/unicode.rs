@@ -75,6 +75,18 @@ pub(super) fn check(text: &str) -> Vec<String> {
     found
 }
 
+/// SI units with the micro prefix, which people often type with the
+/// Greek letter mu (U+03BC) instead of the micro sign (U+00B5).
+const MICRO_UNITS: &[&str] = &[
+    "s", "m", "g", "l", "L", "A", "V", "W", "F", "J", "C", "Hz", "Pa", "mol", "M", "T",
+];
+
+/// Whether `word` is a unit such as `μs`: mu, then one of [`MICRO_UNITS`].
+fn is_micro_unit(word: &str) -> bool {
+    word.strip_prefix('\u{3bc}')
+        .is_some_and(|unit| MICRO_UNITS.contains(&unit))
+}
+
 fn is_word(c: char) -> bool {
     c.is_alphanumeric()
 }
@@ -82,7 +94,7 @@ fn is_word(c: char) -> bool {
 /// Why `word` mixes scripts, if it does: ASCII letters beside letters
 /// that look like them.
 fn mixed(word: &str) -> Option<String> {
-    if !word.chars().any(|c| c.is_ascii_alphabetic()) {
+    if !word.chars().any(|c| c.is_ascii_alphabetic()) || is_micro_unit(word) {
         return None;
     }
     let other = word.chars().find_map(|c| class(LOOKALIKE, c))?;

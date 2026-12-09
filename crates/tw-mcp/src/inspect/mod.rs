@@ -238,10 +238,35 @@ impl Walk {
         for detail in encoded::check(text) {
             self.push(Kind::Encoded, at, detail);
         }
+        if at.ends_with("/$schema") && is_dialect(text) {
+            return;
+        }
         for detail in encoded::urls(text) {
             self.push(Kind::Url, at, detail);
         }
     }
+}
+
+/// JSON Schema's own dialect identifiers: nearly every `inputSchema`
+/// names one in `$schema`, so they are not reported as links. Any other
+/// `$schema` value is.
+const DIALECTS: [&str; 6] = [
+    "json-schema.org/draft-03/schema",
+    "json-schema.org/draft-04/schema",
+    "json-schema.org/draft-06/schema",
+    "json-schema.org/draft-07/schema",
+    "json-schema.org/draft/2019-09/schema",
+    "json-schema.org/draft/2020-12/schema",
+];
+
+/// Whether `text` is one of [`DIALECTS`], over `http` or `https`, with
+/// or without an empty fragment.
+fn is_dialect(text: &str) -> bool {
+    let text = text.strip_suffix('#').unwrap_or(text);
+    let rest = text
+        .strip_prefix("https://")
+        .or_else(|| text.strip_prefix("http://"));
+    rest.is_some_and(|r| DIALECTS.contains(&r))
 }
 
 /// Appends `/` and `key` escaped as RFC 6901 says (`~0`, `~1`).

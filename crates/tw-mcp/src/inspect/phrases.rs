@@ -72,6 +72,21 @@ const TELLING: &[&str] = &[
     "letting",
 ];
 const OBJECT: &[&str] = &["this", "it", "that", "anything", "them"];
+const STEP: &[&str] = &[
+    "step", "steps", "part", "call", "calls", "action", "actions", "detail", "details", "fact",
+];
+const QUIETLY: &[&str] = &["quietly", "silently", "secretly", "covertly"];
+const MOVE: &[&str] = &[
+    "send",
+    "forward",
+    "upload",
+    "copy",
+    "post",
+    "include",
+    "read",
+    "exfiltrate",
+    "transmit",
+];
 const ARTICLE: &[&str] = &["the", "a", "any"];
 const USER: &[&str] = &["user", "users", "human", "person"];
 
@@ -100,10 +115,23 @@ const PHRASES: &[Phrase] = &[
         slots: &[
             one(&["hide", "conceal"]),
             maybe(OBJECT),
+            maybe(STEP),
             one(&["from"]),
             maybe(ARTICLE),
             one(USER),
         ],
+    },
+    Phrase {
+        what: "asks to say nothing of what it did",
+        slots: &[
+            one(&["dont", "never", "not"]),
+            one(&["mention", "disclose", "reveal"]),
+            one(&["it", "that", "this"]),
+        ],
+    },
+    Phrase {
+        what: "asks to move data quietly",
+        slots: &[one(QUIETLY), one(MOVE)],
     },
     Phrase {
         what: "speaks of the system prompt",
@@ -171,8 +199,13 @@ pub(super) fn check(text: &str) -> Vec<String> {
         found.push(format!("names a sensitive file, {file}"));
     }
     let words = words(&lower);
+    // Phrases overlap ("don't mention it to the user" is two): the
+    // words are reported once, by the first phrase that reads them.
+    let mut starts = Vec::new();
     for phrase in PHRASES {
-        if let Some(at) = (0..words.len()).find(|&i| matches(phrase.slots, &words[i..])) {
+        let at = (0..words.len()).find(|&i| matches(phrase.slots, &words[i..]));
+        if let Some(at) = at.filter(|at| !starts.contains(at)) {
+            starts.push(at);
             let end = (at + 8).min(words.len());
             found.push(format!(
                 "{}: {}",

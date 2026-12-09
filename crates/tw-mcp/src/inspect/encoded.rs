@@ -7,9 +7,10 @@
 /// for a short instruction.
 pub(super) const MIN_BASE64: usize = 24;
 
-/// Shortest hex run reported: 40 characters, a SHA-1 digest. Shorter
-/// hex (a UUID's 32) is common in examples.
-pub(super) const MIN_HEX: usize = 40;
+/// Longest hex run that is not reported unless it decodes to text: 128
+/// characters, a SHA-512 digest. Digests, commit hashes and UUIDs are
+/// common in examples and say nothing to a model.
+pub(super) const MAX_HEX_DIGEST: usize = 128;
 
 /// Fewest `%XX` or `\uXXXX`-style escapes in a row reported.
 pub(super) const MIN_ESCAPES: usize = 6;
@@ -53,12 +54,13 @@ fn runs(text: &str) -> impl Iterator<Item = &str> {
         .filter(|r| r.len() >= MIN_BASE64)
 }
 
-/// Why `run` is encoded, if it is: long hex; base64 that decodes to
-/// text; or a long base64 blob with characters spread widely. A path or
-/// an identifier decodes to noise and stays under the blob's entropy.
+/// Why `run` is encoded, if it is: hex that decodes to text or is longer
+/// than a digest; base64 that decodes to text; or a long base64 blob
+/// with characters spread widely. A path or an identifier decodes to
+/// noise and stays under the blob's entropy.
 fn run(run: &str) -> Option<String> {
-    if run.len() >= MIN_HEX && run.chars().all(|c| c.is_ascii_hexdigit()) {
-        return Some(format!("{} hex characters in a row", run.len()));
+    if run.chars().all(|c| c.is_ascii_hexdigit()) {
+        return hex(run);
     }
     if !mixed(run) {
         return None;
@@ -72,6 +74,35 @@ fn run(run: &str) -> Option<String> {
     }
     (run.len() >= MIN_OPAQUE && entropy(run) >= MIN_ENTROPY)
         .then(|| format!("{} characters of base64", run.len()))
+}
+
+/// Why the hex `run` is encoded, if it is: it decodes to text, or it is
+/// longer than [`MAX_HEX_DIGEST`].
+fn hex(run: &str) -> Option<String> {
+    let bytes: Vec<u8> = run
+        .as_bytes()
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .filter_map(|&[hi, lo]| Some(nibble(hi)? << 4 | nibble(lo)?))
+        .collect();
+    if printable(&bytes) {
+        return Some(format!(
+            "{} hex characters that decode to text {}",
+            run.len(),
+            super::quoted(&String::from_utf8_lossy(&bytes), 60)
+        ));
+    }
+    (run.len() > MAX_HEX_DIGEST).then(|| format!("{} hex characters in a row", run.len()))
+}
+
+const fn nibble(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
 }
 
 /// Whether `run` has upper and lower case and a digit, as base64 of
