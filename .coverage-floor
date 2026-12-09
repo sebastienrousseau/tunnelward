@@ -3,14 +3,21 @@
 # test code excluded: timing-dependent
 # paths move a crate by 0.1 between runs. A floor may only rise.
 # Targets (plan D28): libraries 100, tw-cli and tw-connector 95.
-# Lines no test can reach, so short of 100 for good: tw-proto
-# codec.rs, the CBOR encoder's allocation failure.
+# Lines no test can reach, so short of 100 for good:
+# - tw-proto codec.rs: the CBOR encoder's allocation failure.
+# - tw-crypto: aws-lc failing to generate (composite.rs Ed25519 and
+#   ML-DSA-65, xwing.rs), to sign (composite.rs ML-DSA-65), to seal
+#   with a valid key (blind.rs, hpke.rs Context::seal) or to
+#   decapsulate a well-sized ciphertext (xwing.rs, ML-KEM rejects
+#   implicitly); hpke.rs labeled_expand's length, always under 2^16;
+#   holder.rs verify_tls12_signature, which rustls requires and no
+#   TLS 1.3-only configuration calls.
 tw-attest 99.6
 tw-audit 92.9
 tw-cli 69.9
 tw-conformance 80.3
 tw-connector 90.2
-tw-crypto 89.3
+tw-crypto 95.9
 tw-gateway 90.7
 tw-identity 90.7
 tw-mcp 99.6
