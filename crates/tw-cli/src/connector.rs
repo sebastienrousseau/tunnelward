@@ -63,7 +63,7 @@ use tunnelward_crypto::rustls::RootCertStore;
 use tunnelward_crypto::rustls::pki_types::ServerName;
 use tunnelward_crypto::{KeyExchange, RotatingIdentity, client_config_rotating};
 use tunnelward_proto::{
-    ALPN, ConnectorId, Limits, PROTOCOL_VERSION, Register, is_domain, is_route, is_spiffe_id,
+    ALPNS, ConnectorId, Limits, PROTOCOL_VERSION, Register, is_domain, is_route, is_spiffe_id,
 };
 
 use crate::config::{Problems, identity, resolve, roots};
@@ -306,7 +306,7 @@ pub(crate) fn check(path: &Path, file: &File) -> Result<Checked, Problems> {
 /// The connector's configuration, presenting `identity` at each
 /// handshake.
 fn config(checked: Checked, identity: Arc<RotatingIdentity>) -> Result<ConnectorConfig, String> {
-    let tls = client_config_rotating(checked.roots, identity, KeyExchange::default(), &[ALPN])
+    let tls = client_config_rotating(checked.roots, identity, KeyExchange::default(), &ALPNS)
         .map_err(|e| format!("[identity]: {e}"))?;
     let session = Session {
         gateway: checked.address,

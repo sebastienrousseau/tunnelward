@@ -15,7 +15,7 @@ use tunnelward_proto::io::{ReadError, WriteError};
 pub enum Error {
     /// The TCP connection or TLS handshake failed.
     Connect(io::Error),
-    /// The gateway did not agree to ALPN `tw/1`.
+    /// The gateway agreed to neither ALPN `tw/2` nor `tw/1`.
     Alpn,
     /// Registration took longer than the configured timeout.
     Timeout,
@@ -62,7 +62,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Connect(e) => write!(f, "cannot reach the gateway: {e}"),
-            Self::Alpn => f.write_str("the gateway did not agree to protocol tw/1"),
+            Self::Alpn => f.write_str("the gateway agreed to neither protocol tw/2 nor tw/1"),
             Self::Timeout => f.write_str("registration timed out"),
             Self::Write(e) => e.fmt(f),
             Self::Read(e) => e.fmt(f),

@@ -231,6 +231,7 @@ fn the_server_must_be_the_one_the_connector_reports() -> Res<()> {
         name: "payments".into(),
         version: "1.2.0".into(),
         tools_digest: [0; 32],
+        tools: Vec::new(),
     };
     assert!(
         admission

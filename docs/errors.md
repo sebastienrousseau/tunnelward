@@ -329,8 +329,8 @@ backoff.
 
 ### TW-C002
 
-**No `tw/1`.** The gateway did not agree to ALPN `tw/1`: the address is
-not a Tunnelward connector listener.
+**No common protocol.** The gateway agreed to neither ALPN `tw/2` nor
+`tw/1`: the address is not a Tunnelward connector listener.
 
 ### TW-C003
 

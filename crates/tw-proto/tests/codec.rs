@@ -5,7 +5,8 @@
 
 use tunnelward_proto::{
     Accept, ConnectorId, DecodeError, Decoded, EncodeError, Frame, LENGTH_PREFIX_LEN, Limits,
-    McpDescriptor, PROTOCOL_VERSION, Register, Reject, RejectCode, StreamLimits, decode, encode,
+    MAX_MCP_TOOLS, McpDescriptor, PROTOCOL_VERSION, Register, Reject, RejectCode, StreamLimits,
+    ToolDigest, decode, encode, tools_digest_input,
 };
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -36,6 +37,7 @@ fn register() -> Register {
             name: "payments".into(),
             version: "1.4.0".into(),
             tools_digest: [9; 32],
+            tools: Vec::new(),
         }),
         attestation: Some(vec![0xde, 0xad]),
         capacity: 64,
@@ -80,7 +82,7 @@ fn every_frame_kind_round_trips() -> TestResult {
         assert_eq!(
             decode(&bytes, &limits)?,
             Decoded::Frame {
-                frame,
+                frame: Box::new(frame),
                 consumed: bytes.len()
             }
         );
@@ -100,7 +102,7 @@ fn catch_all_and_no_domains_are_valid() -> TestResult {
     assert_eq!(
         decode(&bytes, &limits)?,
         Decoded::Frame {
-            frame,
+            frame: Box::new(frame),
             consumed: bytes.len()
         }
     );
@@ -135,7 +137,7 @@ fn a_second_frame_in_the_buffer_is_left_alone() -> TestResult {
     assert_eq!(
         decode(&two, &limits)?,
         Decoded::Frame {
-            frame: Frame::Register(register()),
+            frame: Box::new(Frame::Register(register())),
             consumed: one.len()
         }
     );
@@ -287,9 +289,73 @@ fn broken_claims() -> Vec<Register> {
         },
         Register {
             domains: many("d", 17),
-            ..ok
+            ..ok.clone()
         },
+        with_tools(&ok, &["b", "a"]),
+        with_tools(&ok, &["a", "a"]),
+        with_tools(&ok, &["a", "bad\u{7}"]),
+        with_tools(&ok, &[""]),
+        with_tools(
+            &ok,
+            &(0..=MAX_MCP_TOOLS)
+                .map(|i| format!("t{i:05}"))
+                .collect::<Vec<_>>()
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+        ),
     ]
+}
+
+/// `ok` with its server listing tools named `names`, in that order.
+fn with_tools(ok: &Register, names: &[&str]) -> Register {
+    let mut r = ok.clone();
+    if let Some(mcp) = r.mcp.as_mut() {
+        mcp.tools = names
+            .iter()
+            .map(|n| ToolDigest {
+                name: (*n).to_owned(),
+                digest: [1; 32],
+            })
+            .collect();
+    }
+    r
+}
+
+#[test]
+fn tool_names_round_trip_and_an_empty_list_is_not_sent() -> TestResult {
+    let limits = Limits::default();
+    let listed = Frame::Register(with_tools(&register(), &["balance", "transfer"]));
+    let bytes = encode(&listed, &limits)?;
+    assert!(matches!(decode(&bytes, &limits)?, Decoded::Frame { frame, .. } if *frame == listed));
+    // A `tw/1` gateway refuses unknown fields: with no tools, the frame
+    // is the one protocol 1 sends.
+    let plain = encode(&Frame::Register(register()), &limits)?;
+    // The key is CBOR text of 5 bytes, 0x65 then "tools" ("tools_digest"
+    // is 0x6c then its 12 bytes).
+    let key = b"\x65tools";
+    assert!(!plain.windows(6).any(|w| w == key));
+    assert!(bytes.windows(6).any(|w| w == key));
+    Ok(())
+}
+
+#[test]
+fn the_digest_input_is_length_prefixed_names_and_digests() {
+    let tools = [
+        ToolDigest {
+            name: "ab".into(),
+            digest: [7; 32],
+        },
+        ToolDigest {
+            name: "c".into(),
+            digest: [8; 32],
+        },
+    ];
+    let mut want = vec![0, 0, 0, 2, b'a', b'b'];
+    want.extend([7; 32]);
+    want.extend([0, 0, 0, 1, b'c']);
+    want.extend([8; 32]);
+    assert_eq!(tools_digest_input(&tools), want);
 }
 
 fn broken_registers() -> impl Iterator<Item = (Register, RejectCode)> {

@@ -19,6 +19,8 @@ pub const MAX_ROUTE_SEGMENTS: usize = 8;
 pub const MAX_SEGMENT_LEN: usize = 63;
 /// Longest MCP server name, in bytes.
 pub const MAX_MCP_NAME_LEN: usize = 128;
+/// Most tools in [`McpDescriptor::tools`](crate::McpDescriptor::tools).
+pub const MAX_MCP_TOOLS: usize = 1024;
 /// Longest MCP server version, in bytes.
 pub const MAX_MCP_VERSION_LEN: usize = 64;
 /// Longest domain name, in bytes (RFC 1035, without the trailing dot).
@@ -107,6 +109,19 @@ fn validate_mcp(m: &McpDescriptor) -> Result<(), Invalid> {
     check(
         is_text(&m.version, MAX_MCP_VERSION_LEN),
         "mcp.version is not valid",
+    )?;
+    check(
+        m.tools.len() <= MAX_MCP_TOOLS,
+        "mcp.tools has too many tools",
+    )?;
+    check(
+        m.tools.iter().all(|t| is_text(&t.name, MAX_MCP_NAME_LEN)),
+        "mcp.tools has a tool name that is not valid",
+    )?;
+    // Strictly ascending: canonical, so no name twice.
+    check(
+        m.tools.windows(2).all(|w| w[0].name < w[1].name),
+        "mcp.tools is not in name order, or names a tool twice",
     )
 }
 

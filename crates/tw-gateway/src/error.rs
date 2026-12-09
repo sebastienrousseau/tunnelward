@@ -15,7 +15,8 @@ use tunnelward_proto::io::{ReadError, WriteError};
 pub enum AdmitError {
     /// The TLS handshake failed.
     Tls(io::Error),
-    /// The connector did not negotiate ALPN `tw/1`; the connection was closed.
+    /// The connector negotiated neither ALPN `tw/2` nor `tw/1`; the
+    /// connection was closed.
     Alpn,
     /// No register frame arrived within the registration timeout.
     Timeout,
@@ -33,7 +34,7 @@ impl fmt::Display for AdmitError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Tls(e) => write!(f, "TLS handshake failed: {e}"),
-            Self::Alpn => f.write_str("connector did not negotiate tw/1"),
+            Self::Alpn => f.write_str("connector negotiated neither tw/2 nor tw/1"),
             Self::Timeout => f.write_str("no registration within the timeout"),
             Self::Read(e) => e.fmt(f),
             Self::Rejected(code) => write!(f, "registration rejected: {code:?}"),

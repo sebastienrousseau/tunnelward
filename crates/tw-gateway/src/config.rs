@@ -16,7 +16,8 @@ use crate::{Cidr, LongestFirst, ProxyObserver, RateLimit, RouteResolver};
 #[derive(Debug, Clone)]
 pub struct Config {
     /// TLS for the connector listener: from `tunnelward_crypto::server_config`
-    /// with client certificates required and ALPN `tw/1`.
+    /// with client certificates required and ALPN `tw/2` and `tw/1`
+    /// ([`tunnelward_proto::ALPNS`]).
     pub tls: Arc<ServerConfig>,
     /// Frame, HTTP/2 and queue limits.
     pub limits: Limits,
@@ -56,6 +57,12 @@ pub struct Config {
     /// (FR-5, ADR 0009), replaceable at runtime with
     /// [`crate::Gateway::set_admission`]. None by default.
     pub attestation: Option<Arc<tunnelward_attest::Admission>>,
+    /// Whether a tool name, compared by its key (`get-user` and
+    /// `Get_User` share one), may be served on one route set only
+    /// (ADR 0019): a registration listing a tool that another route
+    /// serves with another definition is refused. Only `tw/2`
+    /// connectors list their tools. On by default.
+    pub unique_tool_names: bool,
 }
 
 /// The identities allowed to claim one route (FR-3). Any other identity
@@ -158,7 +165,8 @@ impl Default for IngressConfig {
 impl Config {
     /// Defaults: [`Limits::default`], 1 h lease with 30 s to drain, 10 s registration
     /// timeout, 2 s `max_wait`, routes kept for 2 h, [`LongestFirst`], every
-    /// source address allowed, no configured route owners.
+    /// source address allowed, no configured route owners, unique tool
+    /// names.
     #[must_use]
     pub fn new(tls: Arc<ServerConfig>) -> Self {
         Self {
@@ -177,6 +185,7 @@ impl Config {
             state: Arc::new(crate::InMemory::default()),
             audit: None,
             attestation: None,
+            unique_tool_names: true,
         }
     }
 }

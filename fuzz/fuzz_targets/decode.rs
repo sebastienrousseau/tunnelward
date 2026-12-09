@@ -16,7 +16,7 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     assert!(consumed <= data.len());
-    let again = encode(&frame, &limits).expect("a decoded frame re-encodes");
+    let again = encode(&*frame, &limits).expect("a decoded frame re-encodes");
     let back = decode(&again, &limits).expect("a re-encoded frame decodes");
     assert_eq!(back, Decoded::Frame { frame, consumed: again.len() });
 });

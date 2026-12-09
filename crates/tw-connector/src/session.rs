@@ -18,7 +18,7 @@ use tokio_rustls::client::TlsStream;
 use tunnelward_crypto::rustls::ClientConfig;
 use tunnelward_crypto::rustls::pki_types::ServerName;
 use tunnelward_proto::io::{read_frame, write_frame};
-use tunnelward_proto::{ALPN, Accept, Frame, Limits, Register};
+use tunnelward_proto::{ALPN, ALPNS, Accept, Frame, Limits, Register};
 
 use crate::Error;
 
@@ -29,8 +29,9 @@ pub struct Config {
     pub gateway: String,
     /// The name the gateway's certificate must carry.
     pub server_name: ServerName<'static>,
-    /// TLS configuration from `tunnelward_crypto::client_config`, offering ALPN
-    /// `tw/1` and presenting the connector's certificate.
+    /// TLS configuration from `tunnelward_crypto::client_config`, offering
+    /// [`ALPNS`] (`tw/2`, then `tw/1`) and presenting the connector's
+    /// certificate.
     pub tls: Arc<ClientConfig>,
     /// What to register.
     pub register: Register,
@@ -82,10 +83,8 @@ async fn register_inner(config: &Config) -> Result<Registered, Error> {
         .connect(config.server_name.clone(), tcp)
         .await
         .map_err(Error::Connect)?;
-    if stream.get_ref().1.alpn_protocol() != Some(ALPN) {
-        return Err(Error::Alpn);
-    }
-    let frame = Frame::Register(claim(config).await?);
+    let tw1 = only_tw1(stream.get_ref().1.alpn_protocol())?;
+    let frame = Frame::Register(claim(config, tw1).await?);
     write_frame(&mut stream, &frame, &config.limits)
         .await
         .map_err(Error::Write)?;
@@ -103,13 +102,26 @@ async fn register_inner(config: &Config) -> Result<Registered, Error> {
     }
 }
 
+/// Whether the gateway chose `tw/1` (rather than `tw/2`); an error when
+/// it chose neither.
+fn only_tw1(alpn: Option<&[u8]>) -> Result<bool, Error> {
+    match alpn {
+        Some(p) if ALPNS.contains(&p) => Ok(p == ALPN),
+        _ => Err(Error::Alpn),
+    }
+}
+
 /// The register frame to send: `config.register`, with the pinned
 /// server's descriptor and the attestation file's contents when there
-/// are.
-async fn claim(config: &Config) -> Result<Register, Error> {
+/// are. On `tw/1` it lists no tools: a `tw/1` gateway refuses a field
+/// it does not know.
+async fn claim(config: &Config, tw1: bool) -> Result<Register, Error> {
     let mut claim = config.register.clone();
     if let Some(pinned) = &config.pinned {
         claim.mcp = Some(pinned.descriptor());
+    }
+    if let Some(mcp) = claim.mcp.as_mut().filter(|_| tw1) {
+        mcp.tools.clear();
     }
     if let Some(path) = &config.attestation_file {
         let max = config.limits.max_frame_len;

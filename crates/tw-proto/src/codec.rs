@@ -20,8 +20,9 @@ use crate::validate::{Invalid, validate};
 pub enum Decoded {
     /// A whole frame, and how many bytes of the buffer it used.
     Frame {
-        /// The frame.
-        frame: Frame,
+        /// The frame, boxed: a register frame is far larger than the
+        /// other variant.
+        frame: Box<Frame>,
         /// Bytes of the buffer the frame used, prefix included.
         consumed: usize,
     },
@@ -147,7 +148,7 @@ pub fn decode(buf: &[u8], limits: &Limits) -> Result<Decoded, DecodeError> {
             let frame = parse_body(body)?;
             validate(&frame, limits).map_err(DecodeError::Invalid)?;
             Ok(Decoded::Frame {
-                frame,
+                frame: Box::new(frame),
                 consumed: LENGTH_PREFIX_LEN + body.len(),
             })
         }

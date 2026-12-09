@@ -236,7 +236,7 @@ mod tests {
     use tunnelward_crypto::{ClientAuth, KeyExchange, server_config};
     use tunnelward_gateway::{Config, Enrolment, Gateway, Tokens};
     use tunnelward_identity::enrol::Ca;
-    use tunnelward_proto::ALPN;
+    use tunnelward_proto::ALPNS;
     use tunnelward_testpki as pki;
 
     type Res = Result<(), Box<dyn std::error::Error + Send + Sync>>;
@@ -259,7 +259,7 @@ mod tests {
             id(),
             ClientAuth::Required(pki::roots(pki::CA)?),
             KeyExchange::default(),
-            &[ALPN],
+            &ALPNS,
         )?;
         let mut config = Config::new(Arc::new(connectors));
         let ingress = server_config(

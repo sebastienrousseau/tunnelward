@@ -36,7 +36,7 @@ use aws_lc_rs::digest::{SHA256, digest};
 use serde_json::{Value, json};
 use tokio::sync::watch;
 use tunnelward_mcp::inspect::{Finding, inspect_tool, name_key, quoted_name};
-use tunnelward_proto::McpDescriptor;
+use tunnelward_proto::{McpDescriptor, ToolDigest, tools_digest_input};
 
 use crate::Checks;
 
@@ -153,19 +153,22 @@ impl Described {
     /// The register frame's descriptor.
     #[must_use]
     pub fn descriptor(&self) -> McpDescriptor {
-        let mut all = Vec::new();
-        for (name, d) in &self.tools {
-            let len = u32::try_from(name.len()).unwrap_or(u32::MAX);
-            all.extend_from_slice(&len.to_be_bytes());
-            all.extend_from_slice(name.as_bytes());
-            all.extend_from_slice(d);
-        }
+        // A BTreeMap iterates in name order, as the digest needs.
+        let tools: Vec<ToolDigest> = self
+            .tools
+            .iter()
+            .map(|(name, d)| ToolDigest {
+                name: name.clone(),
+                digest: *d,
+            })
+            .collect();
         let mut tools_digest = [0; 32];
-        tools_digest.copy_from_slice(digest(&SHA256, &all).as_ref());
+        tools_digest.copy_from_slice(digest(&SHA256, &tools_digest_input(&tools)).as_ref());
         McpDescriptor {
             name: self.name.clone(),
             version: self.version.clone(),
             tools_digest,
+            tools,
         }
     }
 

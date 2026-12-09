@@ -15,8 +15,18 @@ use crate::limits::StreamLimits;
 /// The protocol version this crate speaks.
 pub const PROTOCOL_VERSION: u16 = 1;
 
-/// The TLS ALPN identifier for a connector connection.
+/// The TLS ALPN identifier of protocol 1 for a connector connection.
 pub const ALPN: &[u8] = b"tw/1";
+
+/// The TLS ALPN identifier of protocol 2: protocol 1, and a connector
+/// may list its server's tools in [`McpDescriptor::tools`] (ADR 0019).
+/// A gateway that speaks only `tw/1` refuses that field, so a connector
+/// sends it only when the gateway chose `tw/2`.
+pub const ALPN_V2: &[u8] = b"tw/2";
+
+/// What connectors and gateways offer, newest first: two peers of
+/// different releases meet on the newest protocol both speak.
+pub const ALPNS: [&[u8]; 2] = [ALPN_V2, ALPN];
 
 /// A connector process's identifier, stable for the life of the process.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -30,9 +40,41 @@ pub struct McpDescriptor {
     pub name: String,
     /// The server's version, as in its MCP `initialize` result.
     pub version: String,
-    /// SHA-256 of the server's tool list, so a change of tools is visible.
+    /// SHA-256 of the server's tool list, so a change of tools is visible:
+    /// SHA-256 of [`tools_digest_input`] over every tool.
     #[serde(with = "serde_bytes")]
     pub tools_digest: [u8; 32],
+    /// Each tool's name and digest, in name order, on `tw/2` (ADR 0019).
+    /// The gateway checks it against `tools_digest`, then knows the
+    /// names a route serves. Empty, and not sent, on `tw/1`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tools: Vec<ToolDigest>,
+}
+
+/// One tool in [`McpDescriptor::tools`].
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ToolDigest {
+    /// The tool's name, as the server gave it.
+    pub name: String,
+    /// SHA-256 of the tool's JSON, keys sorted, no whitespace (ADR 0017).
+    #[serde(with = "serde_bytes")]
+    pub digest: [u8; 32],
+}
+
+/// The bytes [`McpDescriptor::tools_digest`] is the SHA-256 of: for each
+/// tool in name order, its name's length (big-endian `u32`), its name,
+/// and its digest (ADR 0017). `tools` must be in name order.
+#[must_use]
+pub fn tools_digest_input(tools: &[ToolDigest]) -> Vec<u8> {
+    let mut all = Vec::with_capacity(tools.iter().map(|t| 36 + t.name.len()).sum());
+    for tool in tools {
+        let len = u32::try_from(tool.name.len()).unwrap_or(u32::MAX);
+        all.extend_from_slice(&len.to_be_bytes());
+        all.extend_from_slice(tool.name.as_bytes());
+        all.extend_from_slice(&tool.digest);
+    }
+    all
 }
 
 /// A connector asks to serve routes.

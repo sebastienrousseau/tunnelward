@@ -33,6 +33,8 @@
 //! [connectors]
 //! allow = ["10.1.0.0/16"]       # empty: any source
 //! lease_secs = 3600
+//! unique_tool_names = true      # a tool name on one route set only
+//!                               # (ADR 0019; tw/2 connectors list them)
 //!
 //! [[connectors.owners]]         # optional (FR-3); unlisted routes belong
 //! route = "mcp/payments"        # to whichever identity holds them
@@ -79,7 +81,7 @@ use tunnelward_crypto::rustls::pki_types::pem::PemObject;
 use tunnelward_crypto::rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use tunnelward_crypto::{ClientAuth, Identity, KeyExchange, server_config};
 use tunnelward_gateway::{AdminConfig, Cidr, Config, CorsRule, RouteOwner};
-use tunnelward_proto::{ALPN, is_route, is_spiffe_id};
+use tunnelward_proto::{ALPNS, is_route, is_spiffe_id};
 
 mod assemble;
 
@@ -196,6 +198,7 @@ struct Connectors {
     #[serde(default)]
     allow: Vec<String>,
     lease_secs: Option<u32>,
+    unique_tool_names: Option<bool>,
     #[serde(default)]
     owners: Vec<OwnerPart>,
 }
@@ -323,7 +326,7 @@ fn cidrs(field: &str, values: &[String], problems: &mut Problems) -> Vec<Cidr> {
         .collect()
 }
 
-/// The connector listener's TLS: mutual, `tw/1` only, trusting
+/// The connector listener's TLS: mutual, `tw/2` and `tw/1`, trusting
 /// `client_ca` and the enrolment CA when there is one.
 fn connector_tls(
     base: &Path,
@@ -338,7 +341,7 @@ fn connector_tls(
             .map_err(|e| format!("[enrolment] ca_cert: {e}"))?;
     }
     let auth = ClientAuth::Required(Arc::new(trusted));
-    server_config(id, auth, KeyExchange::default(), &[ALPN]).map_err(|e| format!("[tls]: {e}"))
+    server_config(id, auth, KeyExchange::default(), &ALPNS).map_err(|e| format!("[tls]: {e}"))
 }
 
 /// The ingress TLS, when both a certificate and a key are given.
@@ -458,9 +461,8 @@ pub(crate) fn check(path: &Path, file: File) -> Result<Checked, Problems> {
     let extras = with_state(&mut gateway, sections);
     let key_sets = [key_sets, signer_keys, extras.keys].concat();
     with_ingress(&mut gateway.ingress, ingress_tls, trusted, cors, &file);
-    if let Some(secs) = file.connectors.lease_secs {
-        gateway.lease_secs = secs;
-    }
+    gateway.lease_secs = file.connectors.lease_secs.unwrap_or(gateway.lease_secs);
+    gateway.unique_tool_names = (file.connectors.unique_tool_names).unwrap_or(true);
     let watched = watched(path, base, &file);
     let reload_every = std::time::Duration::from_secs(file.tls.reload_secs.unwrap_or(10).max(1));
     Ok(Checked {

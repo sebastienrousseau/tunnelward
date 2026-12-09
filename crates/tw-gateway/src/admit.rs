@@ -15,7 +15,7 @@ use tokio::time::timeout;
 use tokio_rustls::server::TlsStream;
 use tunnelward_proto::io::{ReadError, read_frame, write_frame};
 use tunnelward_proto::{
-    ALPN, Accept, ConnectorId, Frame, MAX_REASON_LEN, Register, Reject, RejectCode,
+    ALPNS, Accept, ConnectorId, Frame, MAX_REASON_LEN, Register, Reject, RejectCode,
 };
 
 use crate::attempt::{Attempt, Verdict};
@@ -105,7 +105,13 @@ impl Gateway {
         IO: AsyncRead + AsyncWrite + Unpin,
     {
         let mut tls = self.acceptor().accept(io).await.map_err(AdmitError::Tls)?;
-        if tls.get_ref().1.alpn_protocol() != Some(ALPN) {
+        // `tw/2` or `tw/1`: a `tw/1` connector sends no tool names.
+        if !tls
+            .get_ref()
+            .1
+            .alpn_protocol()
+            .is_some_and(|p| ALPNS.contains(&p))
+        {
             return Err(AdmitError::Alpn);
         }
         let cert = tls.get_ref().1.peer_certificates().and_then(<[_]>::first);
@@ -140,10 +146,12 @@ impl Gateway {
         }
         let attested = self.attest(&register)?;
         let config = &self.inner.config;
+        tools_match(&register)?;
         let rules = Rules {
             max_domains: config.limits.max_domains,
             max_routes_per_identity: config.limits.max_routes_per_identity,
             owners: &config.route_owners,
+            unique_tool_names: config.unique_tool_names,
         };
         let reservation = self.inner.registry.reserve(&register, &rules)?;
         Ok((register, reservation, attested))
@@ -253,6 +261,23 @@ fn printable(text: &str) -> String {
         out.push(c);
     }
     out
+}
+
+/// Refuses a tool list (`tw/2`) that is not the one `tools_digest`
+/// commits to: the names the gateway keeps must be the tools the
+/// connector reported (ADR 0019).
+fn tools_match(register: &Register) -> Result<(), (RejectCode, String)> {
+    let Some(mcp) = register.mcp.as_ref().filter(|m| !m.tools.is_empty()) else {
+        return Ok(());
+    };
+    let input = tunnelward_proto::tools_digest_input(&mcp.tools);
+    let computed = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, &input);
+    if computed.as_ref() == mcp.tools_digest {
+        Ok(())
+    } else {
+        let reason = "mcp.tools does not match mcp.tools_digest".to_owned();
+        Err((RejectCode::Invalid, reason))
+    }
 }
 
 #[cfg(test)]
