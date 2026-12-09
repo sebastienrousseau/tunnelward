@@ -29,8 +29,10 @@ pub struct Query {
     pub request_id: Option<String>,
     /// `forwarded`, `refused` or `answered`.
     pub decision: Option<String>,
-    /// A tool any of the request's calls named.
+    /// A tool any of the request's calls, or its result findings, named.
     pub tool: Option<String>,
+    /// The kind of a result finding, such as `instructions`.
+    pub finding: Option<String>,
     /// The OAuth client, exactly.
     pub client_id: Option<String>,
     /// A path prefix.
@@ -62,6 +64,7 @@ impl Query {
         self.request_id.is_some()
             || self.decision.is_some()
             || self.tool.is_some()
+            || self.finding.is_some()
             || self.client_id.is_some()
             || self.path.is_some()
             || self.error.is_some()
@@ -84,6 +87,8 @@ impl Query {
             self.min_risk
                 .is_none_or(|min| entry.risk.is_some_and(|r| r >= min)),
             self.tool.as_deref().is_none_or(|t| calls_tool(entry, t)),
+            (self.finding.as_deref())
+                .is_none_or(|k| entry.result_findings.iter().any(|f| f.kind == k)),
         ];
         checks.into_iter().all(|ok| ok)
     }
@@ -204,6 +209,7 @@ fn same(want: Option<&str>, have: Option<&str>) -> bool {
 
 fn calls_tool(entry: &RequestEntry, tool: &str) -> bool {
     entry.calls.iter().any(|c| c.tool.as_deref() == Some(tool))
+        || entry.result_findings.iter().any(|f| f.tool == tool)
 }
 
 /// An entry line's `seq`, `time` and entry; `None` for checkpoints, gaps

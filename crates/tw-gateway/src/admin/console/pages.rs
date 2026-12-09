@@ -145,6 +145,7 @@ pub(super) fn form(query: &str) -> String {
         input(query, "request", "Request id", "text", None),
         decision(query),
         input(query, "tool", "Tool", "text", None),
+        input(query, "finding", "Result finding", "text", Some("A kind, such as instructions")),
         input(query, "client", "OAuth client", "text", None),
         input(query, "path", "Path prefix", "text", None),
         input(query, "error", "Error id", "text", Some("An id from docs/errors.md")),

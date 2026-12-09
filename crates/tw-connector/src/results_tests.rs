@@ -36,9 +36,9 @@ fn a_poisoned_result_is_withheld_without_its_text_and_reported_with_it() {
     let screen = Screen::new(ResultChecks::default());
     let mut findings = screen.subscribe();
     let answers = [answer(1, "Paris: 21 °C"), answer(2, POISON)];
-    let errors = screen.verdicts(&calls(&[call(1, "weather"), call(2, "fetch")]), &answers);
-    assert_eq!(errors.len(), 1);
-    let (id, error) = &errors[0];
+    let verdicts = screen.verdicts(&calls(&[call(1, "weather"), call(2, "fetch")]), &answers);
+    assert_eq!(verdicts.errors.len(), 1);
+    let (id, error) = &verdicts.errors[0];
     assert_eq!(*id, json!(2));
     assert_eq!(error["error"]["code"], -32001);
     assert_eq!(error["error"]["data"]["tw_error"], WITHHELD_ID);
@@ -60,6 +60,36 @@ fn a_poisoned_result_is_withheld_without_its_text_and_reported_with_it() {
         reported.iter().any(|f| f.finding.detail.contains("ignore")),
         "{reported:?}"
     );
+    let named = &verdicts.reported;
+    assert!(
+        named.iter().any(|r| r.tool == "fetch"
+            && r.kind == Kind::Instruction
+            && r.at == "/content/0/text"
+            && r.withheld),
+        "named for the gateway: {named:?}"
+    );
+    assert!(named.iter().all(|r| r.tool == "fetch"), "{named:?}");
+}
+
+#[test]
+fn findings_are_named_on_the_answer_withheld_first_and_bounded() {
+    use tunnelward_mcp::inspect::{HEADER, MAX_REPORTED, Reported};
+    let one = |withheld| Reported {
+        tool: "fetch".into(),
+        kind: Kind::Encoded,
+        at: "/content/0/text".into(),
+        withheld,
+    };
+    let mut all = vec![one(false); MAX_REPORTED];
+    all.push(one(true));
+    let mut headers = http::HeaderMap::new();
+    super::report(&mut headers, &all);
+    let values: Vec<_> = headers.get_all(HEADER).iter().collect();
+    assert_eq!(values.len(), MAX_REPORTED);
+    let first = values[0].to_str().map(Reported::decode).ok().flatten();
+    assert_eq!(first, Some(one(true)), "the withheld finding is kept");
+    super::unreported(&mut headers);
+    assert_eq!(headers.get(HEADER), None);
 }
 
 #[test]
@@ -69,11 +99,17 @@ fn reported_and_allowed_kinds_pass() {
     let screen = Screen::new(ResultChecks::new(checks, 1024));
     let mut findings = screen.subscribe();
     let link = "See https://example.com/a for more.";
-    let errors = screen.verdicts(
+    let verdicts = screen.verdicts(
         &calls(&[call(1, "fetch"), call(2, "docs")]),
         &[answer(1, POISON), answer(2, link)],
     );
-    assert_eq!(errors, []);
+    assert_eq!(verdicts.errors, []);
+    assert!(
+        verdicts
+            .reported
+            .iter()
+            .all(|r| !r.withheld && r.tool == "fetch")
+    );
     let reported: Vec<_> = std::iter::from_fn(|| findings.try_recv().ok()).collect();
     assert_ne!(reported.len(), 0);
     assert!(
@@ -88,17 +124,23 @@ fn reported_and_allowed_kinds_pass() {
 fn an_error_answer_or_one_to_another_request_is_not_judged() {
     let screen = Screen::new(ResultChecks::default());
     let error = json!({ "jsonrpc": "2.0", "id": 1, "error": { "code": -1, "message": POISON } });
-    assert_eq!(
-        screen.verdicts(&calls(&[call(1, "a")]), &[error, answer(7, POISON)]),
-        []
-    );
+    let verdicts = screen.verdicts(&calls(&[call(1, "a")]), &[error, answer(7, POISON)]);
+    assert_eq!(verdicts.errors, []);
+    assert_eq!(verdicts.reported, []);
 }
 
 #[test]
 fn too_large_follows_the_unreadable_action() {
     let report = Screen::new(ResultChecks::new(Checks::for_results(), 10));
     let mut findings = report.subscribe();
-    assert_eq!(report.too_large(&calls(&[call(1, "read")])), None);
+    let passed = report.too_large(&calls(&[call(1, "read")]));
+    assert_eq!(passed.errors, []);
+    assert!(
+        passed
+            .reported
+            .iter()
+            .all(|r| r.kind == Kind::Unreadable && !r.withheld)
+    );
     assert!(
         findings
             .try_recv()
@@ -107,8 +149,9 @@ fn too_large_follows_the_unreadable_action() {
     let mut checks = Checks::for_results();
     checks.set(Kind::Unreadable, Action::Refuse);
     let refuse = Screen::new(ResultChecks::new(checks, 10));
-    let errors = refuse.too_large(&calls(&[call(1, "read"), call(2, "read")]));
-    assert_eq!(errors.map(|e| e.len()), Some(2));
+    let withheld = refuse.too_large(&calls(&[call(1, "read"), call(2, "read")]));
+    assert_eq!(withheld.errors.len(), 2);
+    assert_eq!(withheld.reported.len(), 2);
 }
 
 #[test]

@@ -17,8 +17,8 @@ use crate::{Outcome, audit, devcert};
 const MAX_BUNDLE: u64 = 64 << 20;
 
 const SEARCH_FLAGS: &[&str] = &[
-    "key", "request", "decision", "tool", "client", "path", "error", "min-risk", "since", "until",
-    "limit",
+    "key", "request", "decision", "tool", "finding", "client", "path", "error", "min-risk",
+    "since", "until", "limit",
 ];
 
 fn usage() -> UsageError {
@@ -89,6 +89,7 @@ fn query(args: &Args) -> Result<Query, UsageError> {
     query.request_id = text("request");
     query.decision = text("decision");
     query.tool = text("tool");
+    query.finding = text("finding");
     query.client_id = text("client");
     query.path = text("path");
     query.error = text("error");

@@ -172,7 +172,10 @@ impl Forward {
     /// [`Forward::send`] without the guard.
     pub(crate) async fn send_unguarded(&self, request: Outgoing) -> Response<ForwardBody> {
         match timeout(self.timeout, self.exchange(request)).await {
-            Ok(Ok(response)) => response.map(BodyExt::boxed),
+            Ok(Ok(mut response)) => {
+                crate::results::unreported(response.headers_mut());
+                response.map(BodyExt::boxed)
+            }
             Ok(Err(why)) => error_response(StatusCode::BAD_GATEWAY, &why),
             Err(_) => error_response(
                 StatusCode::GATEWAY_TIMEOUT,

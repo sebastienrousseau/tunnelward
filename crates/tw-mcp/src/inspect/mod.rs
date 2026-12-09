@@ -45,6 +45,7 @@
 mod encoded;
 mod names;
 mod phrases;
+mod reported;
 mod results;
 mod unicode;
 
@@ -53,6 +54,7 @@ use std::fmt::{self, Write as _};
 use serde_json::Value;
 
 pub use names::{MAX_NAME, name_key};
+pub use reported::{HEADER, MAX_FIELD, MAX_REPORTED, Reported};
 pub use results::inspect_result;
 
 /// Most findings reported for one value; the rest are dropped.

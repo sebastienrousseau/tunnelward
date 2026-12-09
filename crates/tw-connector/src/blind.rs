@@ -115,6 +115,7 @@ impl Blind {
                 "the answer is over the blind-mode limit",
             );
         };
+        crate::results::unreported(&mut parts.headers);
         match seal_answer(&body, key) {
             Ok(sealed) => {
                 parts

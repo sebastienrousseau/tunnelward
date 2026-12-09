@@ -122,6 +122,7 @@ fn unmapped(entry: &RequestEntry) -> Value {
         "would_deny": entry.would_deny,
         "risk": entry.risk,
         "risk_signals": entry.risk_signals,
+        "result_findings": entry.result_findings,
     })
 }
 

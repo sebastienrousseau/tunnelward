@@ -21,7 +21,7 @@ use serde_json::Value;
 
 use crate::blind::{full, rebuilt};
 use crate::forward::{Forward, ForwardBody, Outgoing, error_response};
-use crate::results::{self, Call};
+use crate::results::{self, Call, Verdicts};
 use crate::tools::{self, Asked, Pinned};
 
 /// Sends `request` through `forward`, checking guarded answers.
@@ -92,13 +92,16 @@ async fn checked(
     if let Err(stop) = pinned.check(&guarded.asked, &answers) {
         return json(&tools::refusal(&guarded.asked, &stop, guarded.batch));
     }
-    let errors = (pinned.screen()).map_or_else(Vec::new, |s| s.verdicts(&guarded.calls, &answers));
-    if errors.is_empty() {
+    let verdicts =
+        (pinned.screen()).map_or_else(Verdicts::default, |s| s.verdicts(&guarded.calls, &answers));
+    let mut parts = parts;
+    results::report(&mut parts.headers, &verdicts.reported);
+    if verdicts.errors.is_empty() {
         return Response::from_parts(parts, full(body));
     }
-    let mut parts = parts;
     parts.headers.remove(CONTENT_LENGTH);
-    Response::from_parts(parts, full(results::rewrite(event_stream, &body, &errors)))
+    let body = results::rewrite(event_stream, &body, &verdicts.errors);
+    Response::from_parts(parts, full(body))
 }
 
 /// The answer's body read whole, within the guard's limit; or the
@@ -135,12 +138,16 @@ fn too_large(
     prefix: Bytes,
     rest: ForwardBody,
 ) -> Response<ForwardBody> {
-    let errors = pinned.screen().and_then(|s| s.too_large(&guarded.calls));
-    match errors {
-        Some(mut errors) if errors.len() == 1 && !guarded.batch => json(&errors.remove(0)),
-        Some(errors) => json(&Value::Array(errors)),
-        None => Response::from_parts(parts, Prefixed::new(prefix, rest).boxed()),
-    }
+    let verdicts =
+        (pinned.screen()).map_or_else(Verdicts::default, |s| s.too_large(&guarded.calls));
+    let mut errors: Vec<Value> = verdicts.errors.into_iter().map(|(_, e)| e).collect();
+    let mut response = match errors.len() {
+        0 => Response::from_parts(parts, Prefixed::new(prefix, rest).boxed()),
+        1 if !guarded.batch => json(&errors.remove(0)),
+        _ => json(&Value::Array(errors)),
+    };
+    results::report(response.headers_mut(), &verdicts.reported);
+    response
 }
 
 /// A body read up to a limit.

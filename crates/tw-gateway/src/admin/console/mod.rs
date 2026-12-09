@@ -100,6 +100,7 @@ fn query(text: &str) -> Result<Query, ()> {
         ("request", &mut query.request_id),
         ("decision", &mut query.decision),
         ("tool", &mut query.tool),
+        ("finding", &mut query.finding),
         ("client", &mut query.client_id),
         ("path", &mut query.path),
         ("error", &mut query.error),

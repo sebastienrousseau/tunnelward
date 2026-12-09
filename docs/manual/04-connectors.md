@@ -193,7 +193,9 @@ read: a web page, an email, an issue. With `[register.describe]`, the
 connector reads every `tools/call` result before it goes back
 (ADR 0020). A result with hidden Unicode or text addressed to the model
 is withheld: the agent gets error TW-C011, naming the kind and where,
-never the text, and the connector prints the finding as a warning.
+never the text, and the connector prints the finding as a warning. The
+gateway writes each finding, the tool, kind and where but not the text,
+to the audit log (chapter 6); on a gateway-blind route it learns none.
 
 ```toml
 [register.describe.results]  # these are the defaults; kinds left out are "allow"

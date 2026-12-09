@@ -38,6 +38,7 @@ use http_body_util::combinators::BoxBody;
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::Incoming;
 use serde_json::Value;
+use tunnelward_mcp::inspect::Reported;
 
 use session::Session;
 use sse::EventStream;
@@ -311,8 +312,10 @@ impl StdioBridge {
         if let Some(refused) = self.guard(&messages, &answers, batch) {
             return Ok(refused);
         }
-        let answers = self.screened(&messages, answers);
-        Ok(reply(&answers, batch, opened.then_some(id.as_str())))
+        let (answers, reported) = self.screened(&messages, answers);
+        let mut response = reply(&answers, batch, opened.then_some(id.as_str()));
+        crate::results::report(response.headers_mut(), &reported);
+        Ok(response)
     }
 
     /// With a pinned server, the guard's errors when `answers` show a
@@ -330,11 +333,11 @@ impl StdioBridge {
     }
 
     /// `answers` with the results the result checks withhold replaced
-    /// (ADR 0020).
-    fn screened(&self, messages: &[Value], answers: Vec<Value>) -> Vec<Value> {
+    /// (ADR 0020), and the findings to report.
+    fn screened(&self, messages: &[Value], answers: Vec<Value>) -> (Vec<Value>, Vec<Reported>) {
         match &self.pinned {
-            Some(pinned) => pinned.screen_answers(messages, answers),
-            None => answers,
+            Some(pinned) => pinned.screened(messages, answers),
+            None => (answers, Vec::new()),
         }
     }
 
