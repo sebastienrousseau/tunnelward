@@ -41,7 +41,10 @@ install` staged under `DESTDIR`, then `make uninstall`),
 semver-checks` against crates.io, so it needs the network and `cargo
 install cargo-semver-checks --locked`), `scripts/complexity.sh` and
 `scripts/deps-baseline.sh` (no third-party crate beyond
-`.dependency-baseline`). CI runs this
+`.dependency-baseline`) and `scripts/coverage.sh` (each crate's line
+coverage at or above its floor in `.coverage-floor`, measured with the
+compiler's own instrumentation and the `llvm-tools` rustup component,
+which it adds if missing; a floor may only rise). CI runs this
 command and nothing else on Linux x86_64, so passing it locally means
 that job passes; the test job adds macOS, Windows and Linux aarch64.
 

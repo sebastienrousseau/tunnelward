@@ -1,0 +1,17 @@
+# Line coverage floor per crate, in percent, read by scripts/coverage.sh.
+# Each is 0.2 below the value measured on 2026-12-09: timing-dependent
+# paths move a crate by 0.1 between runs. A floor may only rise.
+# Targets (plan D28): libraries 100, tw-cli and tw-connector 95.
+tw-attest 95.0
+tw-audit 93.9
+tw-cli 73.8
+tw-conformance 81.5
+tw-connector 91.9
+tw-crypto 92.1
+tw-gateway 91.7
+tw-identity 92.6
+tw-mcp 97.1
+tw-policy 96.4
+tw-proto 92.8
+tw-risk 98.3
+tw-testpki 96.2
