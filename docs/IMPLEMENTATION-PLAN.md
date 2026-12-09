@@ -7,40 +7,45 @@
 | --- | --- |
 | Status | Accepted |
 | As of | 2026-12-09 |
-| Baseline | `sebastienrousseau/tunnelward` at `9d83fa3`, release v0.0.33 |
+| Baseline | `sebastienrousseau/tunnelward` at `fc328cc`, release v0.0.34 |
 | Scope | The tunnelward workspace (gateway, connector, CLI, SDKs, operator, Helm chart, packages) and the tunnelward.com website (`sebastienrousseau/tunnelward.github.io`), which ships at the same version |
 | Owner | Sebastien Rousseau |
 | Next review | 2027-01-08, or at the v0.0.35 release if sooner |
-| Plan version | 3 (history in section 15) |
+| Plan version | 3.1 (history in section 15) |
 | View | https://claude.ai/artifact/WWVaqCWXWztSwSCxqQk5Zw |
 
 ## 1. Status
 
 ### Status on 2026-12-09
 
-v0.0.33 is released: tool checks at registration (ADR 0019), protocol
-`tw/2` carrying tool names and digests, one tool name per route set,
-and `tunnelward tools check`, with measured rates in
-`docs/tool-checks.md`. Eight releases (v0.0.26 to v0.0.33) shipped
-since the last full rewrite of this plan, closing most of milestone
-M4b; the repository has no open alert, issue or pull request. Next is
-v0.0.34, the same checks on tool results, on `feat/v0.0.34`.
+v0.0.34 is released: the connector reads every `tools/call` result
+and withholds one carrying hidden Unicode or text addressed to the
+model (ADR 0020, error TW-C011), with rates measured on three corpora
+in `docs/tool-checks.md`; encoded text is now decoded and read for the
+same phrases; the lost 0.0.27 CHANGELOG section is back and the gate
+checks every version has one. WP-TT32 is done and WP-H2 is done in
+code. Two things differ from what this plan said: the checks run in
+the connector, not the gateway, and they withhold by default where
+the plan said report (D26, open). The repository has no open alert,
+issue or pull request. Next is v0.0.35, delegated identity and
+per-identity limits (WP-TT33), on `feat/v0.0.35`.
 
 | Measure | Value | How it was measured |
 | --- | --- | --- |
-| Release | v0.0.33, published 2026-12-09T09:06Z, title `tunnelward 0.0.33`, 21 assets; tag signed (ECDSA key `YW6A305m...`) | `gh release view v0.0.33 --json name,tagName,publishedAt,assets`; `git tag -v v0.0.33`, 2026-12-09 |
-| Default branch | `9d83fa3` (PR #52); CI, CodeQL and Scorecard green | `gh run list -b main -L 6`, 2026-12-09 |
+| Release | v0.0.34, published 2026-12-09T11:34Z, title `tunnelward 0.0.34`, 21 assets, every one in the checksums block; tag `tunnelward v0.0.34` signed (ECDSA key `YW6A305m...`); 14 of 14 release jobs passed | `gh release view v0.0.34 --json name,publishedAt,assets,body`; `git tag -v v0.0.34`; `gh run view` of the Release run, 2026-12-09 |
+| Default branch | `fc328cc` (PR #53); CI, CodeQL and Scorecard green | `gh run list --branch main`, 2026-12-09 |
 | Open alerts | Dependabot 0, code scanning 0, secret scanning 0 | `gh api 'repos/sebastienrousseau/tunnelward/{dependabot,code-scanning,secret-scanning}/alerts?state=open' --jq length`, 2026-12-09 |
 | Open issues and PRs | 0 and 0 | `gh issue list`, `gh pr list`, 2026-12-09 |
 | Required checks on `main` | 9 (gate, macOS, Windows, MSRV 1.89, Miri, fuzz, CodeQL rust and actions, `cla`) | `gh api repos/.../rulesets/26802622`, 2026-12-09 |
-| Gate | 20 steps; passing at v0.0.33 is CLAIMED (release session), not rerun here | `STEPS` in `crates/xtask/src/main.rs` (READ) |
+| Gate | 20 steps, all passing on `feat/v0.0.34` with the version bump in the tree; PR #53 passed 25 of 25 checks | `cargo xtask ci`, `gh pr checks 53`, 2026-12-09 |
 | Third-party crates | 101 | `grep -vc '^#' .dependency-baseline`, 2026-12-09 |
 | Complexity offenders | 0 | `grep -vc '^#' .complexity-baseline`, 2026-12-09 |
-| ADRs, fuzz targets | 19 ADRs; 8 fuzz targets | `ls docs/adr`, `ls fuzz/fuzz_targets`, 2026-12-09 |
-| Registries at 0.0.33 | crates.io `tunnelward` 0.0.33 (125 downloads); NuGet `Tunnelward` 0.0.33; Maven Central `tunnelward-receipt` 0.0.33; AUR `tunnelward-bin` 0.0.33-1 | crates.io, NuGet flat container, `repo1.maven.org` metadata, AUR RPC, 2026-12-09 |
-| OpenSSF Scorecard | 7.6 (Code-Review 0, Maintained 0, CII-Best-Practices 0, Contributors 0, Branch-Protection 3, the rest 10) | `api.securityscorecards.dev`, scored 2026-12-09T08:56Z |
-| tunnelward.com | HTTP 200 from Cloudflare, HSTS preload; site `VERSION` 0.0.33, built with `ssg` 0.0.77 | `curl -sI https://tunnelward.com`; `VERSION`, `mise.toml` in the site repo, 2026-12-09 |
-| Category average | 7.6 (repository standard, C1 to C8); 5.8 (product, P1 to P14) | section 7, scored 2026-12-09 |
+| ADRs, fuzz targets | 20 ADRs; 8 fuzz targets (`inspect` now also reads results) | `ls docs/adr`, `ls fuzz/fuzz_targets`, 2026-12-09 |
+| Registries at 0.0.34 | crates.io: all 12 published crates at 0.0.34 (`tunnelward` 125 downloads); NuGet `Tunnelward` 0.0.34; Maven Central `tunnelward-blind`, `-receipt`, `-testcontainers` 0.0.34; AUR `tunnelward-bin` 0.0.34-1; GHCR image and chart tagged 0.0.34 | crates.io API, NuGet flat container, `repo1.maven.org` metadata, AUR RPC, GHCR package versions, 2026-12-09 |
+| OpenSSF Scorecard | 7.6 (Code-Review 0, Maintained 0, CII-Best-Practices 0, Contributors 0, Branch-Protection 3, the rest 10) | `api.securityscorecards.dev`, scored 2026-12-09T11:25Z |
+| tunnelward.com | HTTP 200; serves 0.0.34 (site PR #15 as `30b7c77`, Cloudflare deploy green); built with `ssg` 0.0.77 | `curl https://tunnelward.com/about/`; site `gh run list`, 2026-12-09 |
+| Result checks | Poisoned results: 17 of 24 withheld. Ordinary results: 1 of 40 withheld (a page that quotes attacks), 1 reported. MCP reference server: 0 of 15 withheld or reported. Tool corpus unchanged (0 of 40, 24 of 24). All on corpora the rules were tuned on | `cargo test -p tunnelward-mcp --test results_corpus` and `--test corpus`; `docs/tool-checks.md`, 2026-12-09 |
+| Category average | 7.9 (repository standard, C1 to C8); 5.9 (product, P1 to P14) | section 7, scored 2026-12-09 |
 
 | Milestone or work item | State | Evidence | What is left |
 | --- | --- | --- | --- |
@@ -50,9 +55,9 @@ v0.0.34, the same checks on tool results, on `feat/v0.0.34`.
 | M3 Attested, audited, observable (v0.0.14 to v0.0.18) | PARTIAL | tags v0.0.14 to v0.0.18 | RFC 3161 timestamps (WP-TT36, v0.0.38); a design partner run (D5) |
 | M4 Enterprise readiness (v0.0.19 to v0.0.25) | PARTIAL | tags v0.0.19 to v0.0.25 | External review (WP-REV, D10) |
 | M4b Readiness (v0.0.26 to v0.0.32) | PARTIAL | PRs #42 to #51; tags v0.0.26 to v0.0.32 | Java connector and Terraform (WP-SDK25); ACME (WP-OP28); APT and DNF repositories, winget on Windows (WP-PK29); auditor review (WP-CO30, D5); rendered manual (WP-D1); devcontainer and docs lint (WP-G1); benchmarks (WP-B1, D12) |
-| M4c Tool trust and delegated identity (v0.0.33 to v0.0.38) | PARTIAL | v0.0.33 (PR #52, ADR 0019) | WP-TT32 (v0.0.34) to WP-TT36 (v0.0.38) |
+| M4c Tool trust and delegated identity (v0.0.33 to v0.0.38) | PARTIAL | v0.0.33 (PR #52, ADR 0019); v0.0.34 (PR #53, ADR 0020) | WP-TT32A (result findings audited, an untuned measure); WP-TT33 (v0.0.35) to WP-TT36 (v0.0.38) |
 | M5 Differentiators | OPEN | `ROADMAP.md` "Later" | Whole milestone |
-| MW Website (tunnelward.com) | PARTIAL | site repo first commit 2026-12-06; live on Workers; at 0.0.33 via site PR #14 | Trademark search (D2), legal review (D17), claims register, Trust Center, interactive proofs, launch gates |
+| MW Website (tunnelward.com) | PARTIAL | site repo first commit 2026-12-06; live on Workers; at 0.0.34 via site PR #15 | Trademark search (D2), legal review (D17), claims register, Trust Center, interactive proofs, launch gates |
 
 Open requirements from the original specification (every other G, FR
 and NFR row is DONE; full register in plan version 2.1):
@@ -73,13 +78,16 @@ and NFR row is DONE; full register in plan version 2.1):
 | G19 Cranker V3 listener | OPEN | not built | WP-M5-INTEROP |
 | G20 benchmark against mu-cranker-router | OPEN | not built | WP-B1 |
 
-**Next:** v0.0.34 on `feat/v0.0.34` (worktree
-`tunnelward-0.0.34`, at `9d83fa3` with no commits yet): run the
-`tunnelward_mcp::inspect` checks on `tools/call` results (WP-TT32), and
-restore the lost 0.0.27 CHANGELOG section (WP-H2, F25).
+**Next:** v0.0.35 on `feat/v0.0.35` (worktree `tunnelward-0.0.35`,
+from `fc328cc`; this plan update is its first commit): delegated
+identity and per-identity limits (WP-TT33), with result findings
+written to the audit log (WP-TT32A) if it fits. D26 decides whether
+result checks keep withholding by default.
 
 ### Earlier status
 
+- 2026-12-09: v0.0.34 released (PR #53 as `fc328cc`, 25 checks passed; 21 assets; every registry and tunnelward.com at 0.0.34; 0 alerts, issues, PRs). Result checks withhold 17 of 24 poisoned results and 1 of 40 ordinary ones; the 0.0.27 CHANGELOG section restored and checked.
+- 2026-12-09: v0.0.33 status (plan 3): v0.0.33 released, v0.0.34 next on `feat/v0.0.34`.
 - 2026-12-09: v0.0.33 released (PR #52 as `9d83fa3`, 35 checks passed; 21 assets; crates.io, NuGet, Maven Central, AUR and tunnelward.com at 0.0.33; 0 alerts, issues, PRs).
 - 2026-12-09: v0.0.33 prepared at `123dcfd`; 0 false refusals in 56 ordinary tools and 24 of 24 poisoned tools refused, on corpora the rules were tuned on; serde 1.0.229 (yanked) excluded.
 - 2026-12-09: v0.0.32 released (PR #51 as `983890d`); first release published from CI to crates.io, NuGet, Maven Central and the AUR; rpms signed by CI subkey `518C1563`.
@@ -103,6 +111,7 @@ In the order they should be made.
 
 | ID | Question | Options | Recommendation | Blocks |
 | --- | --- | --- | --- | --- |
+| D26 | Should result checks withhold by default? v0.0.34 shipped them on wherever `[register.describe]` is set, refusing hidden Unicode and instructions, against this plan's "report by default" for M4c | Keep as shipped; report by default from v0.0.35 (refuse only when set); off by default | Keep as shipped: `[register.describe]` is already an opt-in to tool checks, `enabled = false` restores 0.0.33, and a reported-only injection still reaches the model. Revisit if a user hits a false withhold (1 of 40 on the tuned corpus) | WP-TT32A, the M4c default rule |
 | D2 | Commit to the name Tunnelward after a trademark search? | Tunnelward; Orbward (`orbward.com` taken) | Run a USPTO, EUIPO and UKIPO search now: the name is already public on tunnelward.com, crates.io, NuGet, Maven Central and the AUR (F26), so every week adds rename cost | WP-W11 |
 | D17 | Legal review | CLA texts; IP and employment review for any Cranker or HSBC link; comparative advertising | Book counsel now: the public comparisons page names Cranker (F29) and the CLA texts in `docs/cla/` are drafts | WP-W2, WP-W11 |
 | D14 | Name Cranker or HSBC on the public site? | Generic "first-generation reverse-tunnel proxies"; named with counsel's approval | Generic until D17 clears it; the site names Cranker 9 times today (F29) | WP-W2 |
@@ -141,20 +150,20 @@ In the order they should be made.
   and serve AI agents with no inbound port, hybrid post-quantum TLS on
   every hop, per-tool policy, deterministic tool checks and an audit
   log anyone can verify offline.
-- **Where it stands:** 7.6 on the repository standard and 5.8 on the
+- **Where it stands:** 7.9 on the repository standard and 5.9 on the
   product categories, against a target of 10; held back most by
   compliance (P7, 3), the enterprise console (P11, 3) and, on the
-  repository side, supply chain (C7), packaging (C5) and community
-  (C8), each 7.
-- **What changes:** finish tool trust (results in v0.0.34, delegated
-  identity, credential injection, attested tool sets, connector-signed
-  answers by v0.0.38); make D2, D17 and D10, which code cannot replace;
+  repository side, documentation (C2), packaging (C5), supply chain
+  (C7) and community (C8), each 7.
+- **What changes:** finish tool trust (results shipped in v0.0.34;
+  delegated identity, credential injection, attested tool sets,
+  connector-signed answers by v0.0.38); make D2, D17 and D10, which code cannot replace;
   render the manual and add ClusterFuzzLite and a coverage gate.
 - **Why now:** tool poisoning and injection through results are the
   published MCP attacks (`docs/tool-checks.md`, research S1 to S8); the
   name and product are already public on five registries and a live
   site, so the trademark and legal gaps grow with each release.
-- **Cost:** five product releases to v0.0.38. Eight releases shipped
+- **Cost:** four product releases to v0.0.38. Nine releases shipped
   on 2026-12-08 and 2026-12-09 (`gh release list`), so a release every
   one to three days is the recent pace (INFERRED; it rests on one
   maintainer). D2, D10, D17 and D5 depend on outside people and set
@@ -239,16 +248,18 @@ Findings F1 to F24 keep their IDs from plan 2; their state is updated.
 | F20 | LOW | P11 | Read-only console since v0.0.32; no console for the control plane (SSO, RBAC) | CHANGELOG 0.0.32 | READ | WP-CO30 |
 | F21 | MEDIUM | P7 | Compliance mapping v1 not reviewed by an auditor | `docs/compliance/MAPPING.md` | READ | WP-CO30 |
 | F22 | LOW | P5 | No skew test, SLOs or runbooks. DONE in v0.0.26 and v0.0.30 | `scripts/skew.sh`, `docs/runbooks/` | READ | WP-OP28 |
-| F23 | MEDIUM | P14 | Tool metadata and results unchecked. Metadata DONE in v0.0.33; results still unchecked | THREAT-MODEL "Injection through results: Planned (v0.0.34)" | READ | WP-TT32 |
+| F23 | MEDIUM | P14 | Tool metadata and results unchecked. DONE: metadata in v0.0.33, results in v0.0.34 | THREAT-MODEL results row "Built"; ADR 0020; `results_corpus.rs` | VERIFIED | WP-TT32 |
 | F24 | LOW | P2 | WRONG-PREMISE: the specification had ingress as `tower` Services; it is a hyper Service under D9 | D9 | READ | none: G10 DROPPED |
-| F25 | MEDIUM | C4 | `CHANGELOG.md` has no `## [0.0.27]` section: v0.0.28 renamed it, so 0.0.27's .NET SDK and version-check entries sit under 0.0.28 | `git show v0.0.27:CHANGELOG.md` vs `v0.0.28` | VERIFIED | WP-H2 |
+| F25 | MEDIUM | C4 | `CHANGELOG.md` had no `## [0.0.27]` section (lost in `90934c4`). DONE in v0.0.34: restored, and `scripts/docs-check.sh` fails on any missing version section | `4065086`; the check failed before the fix | VERIFIED | WP-H2 |
 | F26 | HIGH | W | The name is public on tunnelward.com, crates.io, NuGet, Maven Central and the AUR with no trademark search on record (D2) | registry APIs; no search in any plan or doc | READ | WP-W11 |
 | F27 | MEDIUM | C6 | Fuzz targets run in the repository's own `fuzz.yml`, not ClusterFuzzLite as `~/Code/AGENTS.md` 6.1 requires | `ls .clusterfuzzlite` fails | VERIFIED | WP-FZ1 |
-| F28 | LOW | C8 | `git pull` over SSH (Secretive agent) hangs in the main checkout, so local `main` can lag `origin`; work runs from worktrees, and seven old ones (`tunnelward-0.0.27` to `-0.0.33`) plus one prunable remain. Local `main` equals `9d83fa3` today | `git worktree list`; the hang itself not reproduced here | CLAIMED | WP-H2 |
+| F28 | LOW | C8 | `git pull` over SSH (Secretive agent) was reported to hang in the main checkout; on 2026-12-09 `git pull --ff-only` there reached `fc328cc` without a hang. Seven old worktrees (`tunnelward-0.0.27` to `-0.0.34`, no `-0.0.30`) plus one prunable remain | `git worktree list`, 2026-12-09; the hang not reproduced | CLAIMED | WP-H2 |
 | F29 | MEDIUM | W | The public comparisons page names Cranker 9 times before D14 and D17 are decided | `grep -ci cranker _posts/comparisons.md` | VERIFIED | WP-W2 |
 | F30 | LOW | W | The site's CSP allows `'unsafe-inline'` scripts | `curl -sI https://tunnelward.com` | VERIFIED | WP-W5 |
 | F31 | LOW | C6 | No coverage threshold in the gate or CI | `grep -n coverage crates/xtask/src/main.rs` empty | READ | WP-Q1 |
 | F32 | LOW | P2 | Entra ID and Okta guides never run against a live tenant; Splunk and Sentinel alerts never run in a live SIEM | CHANGELOG 0.0.29, 0.0.30 | READ | WP-ID27 |
+| F33 | MEDIUM | P4 | A withheld or reported result is printed by the connector, not written to the hash-chained audit log; the gateway sees only error TW-C011, so the finding's kind and pointer are not in the evidence an auditor reads | `crates/tw-connector/src/results.rs` broadcasts findings; no audit write (`grep audit` empty) | READ | WP-TT32A |
+| F34 | MEDIUM | P14 | Result-check rates exist only on corpora the rules were tuned on (14 of 24 caught before tuning, 17 after); 6 of the 7 misses are plain English, which phrase rules cannot read | `docs/tool-checks.md`; `results_corpus.rs` | VERIFIED | WP-TT32A |
 
 ## 7. Scorecard and the 10/10 bar
 
@@ -260,16 +271,16 @@ but none was run for this plan. A score resting on trust instead of a
 gate caps at 8.
 
 **How the averages are computed:** the mean of the listed scores,
-rounded to one decimal. C1 to C8: (8 + 7 + 9 + 8 + 7 + 8 + 7 + 7) / 8
-= 61 / 8 = 7.625, so 7.6. P1 to P14: (7 + 7 + 6 + 8 + 6 + 6 + 3 + 5 +
-6 + 7 + 3 + 7 + 5 + 5) / 14 = 81 / 14 = 5.79, so 5.8.
+rounded to one decimal. C1 to C8: (8 + 7 + 9 + 10 + 7 + 8 + 7 + 7) / 8
+= 63 / 8 = 7.875, so 7.9. P1 to P14: (7 + 7 + 6 + 8 + 6 + 6 + 3 + 5 +
+6 + 7 + 3 + 7 + 5 + 6) / 14 = 82 / 14 = 5.86, so 5.9.
 
 | # | Category | Score | Evidence for the score | Gate that holds it |
 | --- | --- | --- | --- | --- |
 | C1 | Identity and README | 8 | Template README with demo, install, quick start, "When not to use", security, stability, licence; versions checked | `scripts/readme-check.sh`, `scripts/version-check.sh` in the gate |
 | C2 | Documentation | 7 | `docs/` root, DEVELOPMENT, ARCHITECTURE, 19 ADRs, 10-chapter manual, two migration guides, offline link check; manual not rendered (F4) | `scripts/docs-check.sh` in the gate |
 | C3 | Build and install UX | 9 | `GNUmakefile` with `PREFIX` and `DESTDIR`, generated man page and completions, install smoke test, quickstart run by the gate | `scripts/install-smoke.sh`, `scripts/quickstart.py` |
-| C4 | Releases and binaries | 8 | Signed tags, tag-triggered release, preflight, musl static, SBOM, SLSA Build Level 3, reproduced on a second runner, OpenVEX, trusted publishing; a CHANGELOG section lost (F25) | `release.yml`, `scripts/release-preflight.sh` |
+| C4 | Releases and binaries | 10 | Signed tags, tag-triggered release, preflight, musl static, SBOM, SLSA Build Level 3, reproduced on a second runner, OpenVEX, trusted publishing; every version has its CHANGELOG section, checked by the gate (F25 fixed), which meets the C4 bar | `release.yml`, `scripts/release-preflight.sh`, `scripts/docs-check.sh` |
 | C5 | Packaging and distribution | 7 | deb, rpm (signed), AUR, Nix, winget, Homebrew, GHCR image, Helm, NuGet, Maven Central, `docs/PACKAGING.md`; no APT or DNF repository, no distro submission (F7) | `packages` CI job |
 | C6 | Quality gates in CI | 8 | 20-step gate, macOS, Windows, MSRV, Miri, Kani, fuzz replay, CodeQL, semver checks; no coverage threshold (F31), no ClusterFuzzLite (F27) | 9 required checks |
 | C7 | Supply chain and security | 7 | cargo-deny, cargo-vet, baseline 101, pinned actions, REUSE, signers checked; Scorecard 7.6 with Best Practices 0 (F18) | gate, Scorecard workflow |
@@ -287,7 +298,7 @@ rounded to one decimal. C1 to C8: (8 + 7 + 9 + 8 + 7 + 8 + 7 + 7) / 8
 | P11 | Enterprise console | 3 | Read-only console with automated WCAG 2.2 AA checks; control plane has an API only (F20) | `a11y` job |
 | P12 | Licensing and commercial clarity | 7 | D8 applied; licence boundary and REUSE in the gate; CLA texts await counsel (D17) | `scripts/licence-boundary.sh` |
 | P13 | Performance | 5 | p50 125 to 160 us; NFR-2 met; p99 and scaling unmeasured (F13) | none: benchmarks not in CI |
-| P14 | Tool trust | 5 | Rug-pull pins (v0.0.23), registration checks with measured rates on tuned corpora, one name per route set (v0.0.33); results, delegation, credential injection and attested tool sets not built | `cargo test -p tunnelward-mcp --test corpus`, `stdio-reference` job |
+| P14 | Tool trust | 6 | Rug-pull pins (v0.0.23), registration checks and one name per route set (v0.0.33), result checks on every transport including gateway-blind routes (v0.0.34), rates measured on tuned corpora (F34); delegation, credential injection and attested tool sets not built | `--test corpus`, `--test results_corpus`, `stdio-reference` job, fuzz replay |
 | W1 to W4 | Website performance, accessibility, SEO, conversion | n/a | Site live; its checks not run here; excluded | site `quality-gate.yml` (READ) |
 
 ### C1 to C8. Repository standard: the 10/10 bar
@@ -345,6 +356,7 @@ as required checks, plus the claims check (WP-W2).
 
 | Date | Average | Change and reason |
 | --- | --- | --- |
+| 2026-12-09 (v0.0.34) | 7.9 (C1 to C8); 5.9 (P1 to P14) | C4 +2 (CHANGELOG section restored, checked by the gate: the C4 bar); P14 +1 (result checks) |
 | 2026-12-09 | 7.6 (C1 to C8); 5.8 (P1 to P14) | C2 +1 (architecture, link check), C3 +4 (install contract, quickstart), C5 +3 (packages), C8 +2 (community files); P2, P4, P5, P8, P9, P10, P11 up from M4b; P14 added; F25 holds C4 at 8 |
 | 2026-11-29 | 6.4 (C1 to C8); 5.1 (P1 to P13) | First scoring on the REPO-STANDARD rubric |
 
@@ -357,6 +369,7 @@ as required checks, plus the claims check (WP-W2).
 | Scorecard Maintained | 0 | 0 until 90 days old (created 2026-11-07) | Time: 2027-02-05 |
 | Scorecard CII-Best-Practices | 0 | 0 | The owner registers the project at bestpractices.dev (WP-SC26) |
 | P1, P2, P4, P7, P11 at 9 or 10 | 3 to 8 | 8 | External review (D10), design partner (D5), auditor, paying customers |
+| Plain-English injection in results | 6 of 24 poisoned results pass | Phrase rules cannot read intent | Nothing deterministic; WP-TT34's credential isolation and WP-TT35's attested sets limit what a misled agent can do |
 | Name | public, unsearched | at risk | A trademark search (D2) |
 | Bus factor | 1 | 1 | A second maintainer before v0.1.0 |
 
@@ -392,6 +405,7 @@ one table with their evidence; their full text is in plan version 2.1.
 | WP-DX29 | Developer experience and the install contract | DONE | v0.0.26 (man page, completions, `GNUmakefile`), v0.0.31 (quickstart run by the gate, `examples/`); five-user timing DROPPED (D24); TLA+ moved to WP-M5-FORMAL |
 | WP-TT31 | Tool-metadata checks and name normalisation | DONE | v0.0.33, PR #52, ADR 0019, `docs/tool-checks.md`; shipped as `[register.describe.checks]` with refuse, report or allow per kind instead of the planned `[routes.tool_checks] mode` |
 | WP-W1 | Site repository, stack and DNS | DONE | site repo created 2026-12-06, served by Cloudflare Workers (`wrangler.jsonc`), HTTP 200 on 2026-12-09 |
+| WP-TT32 | Checks on tool results | DONE | v0.0.34, PR #53, ADR 0020, `docs/tool-checks.md`. Shipped differently from the plan: in the connector (`crates/tw-connector/src/results.rs`), not the gateway, so gateway-blind routes are checked before sealing; `[register.describe.results]` per connector instead of per route; withholds hidden Unicode and instructions by default (D26); findings printed, not audited (F33, WP-TT32A) |
 
 ### Milestone M4 (v0.0.19 to v0.0.25): enterprise readiness
 
@@ -544,7 +558,7 @@ callers.
 
 #### WP-H2. Repository hygiene for v0.0.34 (new)
 
-- **State:** NEXT (`feat/v0.0.34`)
+- **State:** PARTIAL. Code DONE in v0.0.34 (`4065086`: section restored; `scripts/docs-check.sh` checks one section per version from the workspace version down to 0.0.1). Left to the owner: remove the old worktrees; the SSH hang did not recur on 2026-12-09.
 - **Problem:** F25 (lost `## [0.0.27]` section), F28 (stale worktrees, SSH pull hang).
 - **Change:** split the 0.0.27 entries back under `## [0.0.27]` from `git show v0.0.27:CHANGELOG.md`; add a gate check that every `v0.0.N` tag has a CHANGELOG heading; the owner removes the seven old worktrees and diagnoses the SSH hang (fetch over HTTPS with `gh` as a fallback).
 - **Files:** `CHANGELOG.md`, `scripts/version-check.sh`.
@@ -589,25 +603,26 @@ callers.
 From the review of the MCP security research (S1 to S8): enforcement
 belongs outside the model, so each package is a deterministic check at
 the gateway or connector. Each ships with its default off or reporting,
-so no caller breaks without opting in.
+so no caller breaks without opting in; v0.0.34's result checks are the
+exception, withholding under `[register.describe]` by default (D26).
 
-#### WP-TT32. Checks on tool results
+#### WP-TT32A. Result findings in the audit log, and an untuned measure (new)
 
-- **State:** NEXT (v0.0.34, `feat/v0.0.34` at `9d83fa3`, no commits yet)
-- **Problem:** F23; THREAT-MODEL "Injection through results: Planned (v0.0.34)"; ADR 0019 line 91 "Tool results are not checked yet".
-- **Change:** run the `tunnelward_mcp::inspect` kinds (hidden Unicode, instructions, encoded text, links) on `tools/call` answers for routes that are not gateway-blind, bounded like the registration checks; refuse, report or allow per kind and per route; each finding audited with the tool name and JSON pointer; measure on ordinary results (the reference server's answers) and on poisoned results, and publish both rates in `docs/tool-checks.md` with the same caveats; a fuzz target for result inspection.
-- **Files:** `crates/tw-mcp/src/inspect/`, `crates/tw-gateway/src/answers.rs`, `crates/tw-gateway/src/policy.rs`, `crates/tw-mcp/tests/corpus/`, `fuzz/fuzz_targets/`, `docs/tool-checks.md`, an ADR or an ADR 0019 successor.
-- **Interface:** a per-route result-check setting with refuse, report or allow per kind (exact key decided in the ADR); a JSON-RPC error code for a refused answer.
-- **Test first:** a `tools/call` answer carrying `<IMPORTANT>` and a zero-width joiner reaches the agent unchanged today.
-- **Done when:** that answer is refused under refuse and audited under report; the ordinary-result corpus shows no refusal; rates published; a gateway-blind route is documented as unchecked.
-- **Gate:** `cargo test -p tunnelward-mcp --test corpus`, the `stdio-reference` job, the fuzz replay.
-- **Breaking:** none by default (report until set).
-- **Rollback:** set every kind to allow.
-- **Effort:** M · **Depends on:** WP-TT31 · **Owner:** Sebastien Rousseau
+- **State:** OPEN (v0.0.35 if it fits)
+- **Problem:** F33, F34.
+- **Change:** the connector sends each result finding (tool, kind, JSON pointer, withheld or reported; never the text) to the gateway, which writes it to the audit log next to the call it belongs to; measure the result checks on answers from servers the rules were not tuned on (the reference server's other tools, a second public server) and publish that rate beside the tuned one.
+- **Files:** `crates/tw-connector/src/results.rs`, `crates/tw-proto/`, `crates/tw-gateway/src/`, `crates/tw-audit/`, `docs/tool-checks.md`.
+- **Interface:** an audit record kind for a result finding; a protocol message or answer header carrying it (decided in an ADR 0020 amendment).
+- **Test first:** a withheld result leaves no audit record naming its kind today.
+- **Done when:** `tunnelward audit search` finds the finding by tool and kind, and `docs/tool-checks.md` shows an untuned rate.
+- **Gate:** `tw-gateway/tests/audit.rs`, `cargo test -p tunnelward-mcp --test results_corpus`.
+- **Breaking:** none; a gateway that does not know the record ignores it (skew test).
+- **Rollback:** stop sending findings.
+- **Effort:** S to M · **Depends on:** WP-TT32 · **Owner:** Sebastien Rousseau
 
 #### WP-TT33. Delegated identity and per-identity limits
 
-- **State:** OPEN (v0.0.35)
+- **State:** NEXT (v0.0.35, `feat/v0.0.35`)
 - **Problem:** F15; G13; delegation confusion [S6]; denial of wallet [S8].
 - **Change:** read RFC 8693 `act` chains, check the subject token's audience, bound delegation depth; mark tokens user or non-user and refuse user-scoped tools to non-user tokens; both identities in provenance and audit; token buckets per OAuth client and session.
 - **Files:** `crates/tw-gateway/src/auth/`, `crates/tw-gateway/src/ratelimit.rs`, `crates/tw-audit/`.
@@ -930,8 +945,8 @@ have partial evidence in the site repository (pages, `quality-gate.yml`,
 | Release | Milestone | Work packages | Breaking | Categories lifted | Target |
 | --- | --- | --- | --- | --- | --- |
 | 0.0.33 | M4c | WP-TT31 | No (opt-in names) | P14 | released 2026-12-09 |
-| 0.0.34 | M4c | WP-TT32, WP-H2 | No (report by default) | P14, C4 | next |
-| 0.0.35 | M4c | WP-TT33 | No (limits off by default) | P2, P14 | after 0.0.34 |
+| 0.0.34 | M4c | WP-TT32, WP-H2 | Withholds poisoned results under `[register.describe]` by default (D26) | P14, C4 | released 2026-12-09 |
+| 0.0.35 | M4c | WP-TT33, WP-TT32A | No (limits off by default) | P2, P4, P14 | next |
 | 0.0.36 | M4c | WP-TT34 | Opt-in per route | P14 | after 0.0.35 |
 | 0.0.37 | M4c | WP-TT35 | Warning for unscoped keys | P14, P1 | needs passmcp |
 | 0.0.38 | M4c | WP-TT36 | Receipt format version | P4 | needs D16 |
@@ -943,22 +958,23 @@ have partial evidence in the site repository (pages, `quality-gate.yml`,
 
 **This week:**
 
-1. v0.0.34 result checks (WP-TT32): write the failing test (an answer
-   with `<IMPORTANT>` and a zero-width joiner reaches the agent), run
-   `inspect` on `tools/call` answers in `answers.rs`, then build the
-   ordinary and poisoned result corpora and publish both rates in
-   `docs/tool-checks.md`.
-2. Restore the 0.0.27 CHANGELOG section and add the tag-to-heading
-   check (WP-H2).
-3. Owner: start the D2 trademark search and book counsel for D17; the
-   name and a comparisons page are already public.
+1. Owner: decide D26 (result checks withhold by default, or report).
+2. v0.0.35 (WP-TT33): write the failing tests (a client-credentials
+   token calls a user-scoped tool and is allowed; a client over a
+   budget is not refused), then read RFC 8693 `act` chains and add
+   per-client buckets.
+3. WP-TT32A: carry result findings into the audit log, and measure on
+   servers the rules were not tuned on.
+4. Owner: start the D2 trademark search and book counsel for D17; the
+   name and a comparisons page are already public. Remove the old
+   worktrees (F28).
 
 ## 12. Risks
 
 | Risk | Likelihood | Impact | Mitigation | Trigger to act |
 | --- | --- | --- | --- | --- |
 | Name conflict found after five registries and a live site use it | Unknown | High | Search now (D2); Orbward fallback | Search result |
-| Result checks refuse ordinary answers (code, base64 payloads, links) | High | Medium | Report by default; per-kind and per-route settings; publish the rate on untuned results | False refusals in the reference corpus |
+| Result checks withhold ordinary answers (pages that quote attacks, encoded payloads) | Medium | Medium | Measured: 1 of 40 ordinary results and 0 of 15 reference answers withheld; per-kind settings and `enabled = false`; TW-C011 names the kind and pointer; an untuned measure (WP-TT32A) | A user reports a false withhold |
 | Release pace outruns review: eight releases in two days, one maintainer | Medium | High | The 20-step gate, skew tests, ClusterFuzzLite (WP-FZ1), the external review (D10) | A regression found after release |
 | Solo-maintainer bus factor scares enterprise buyers | High | High | Design partner, external review, public roadmap, second maintainer before v0.1.0 | A buyer asks in due diligence |
 | Cloudflare or agentgateway ships attestation-gated outbound MCP first | Medium | High | Lead on self-hosting, PQ, tool checks, offline audit; integrate with agentgateway (D4) | A competitor announcement |
@@ -996,8 +1012,8 @@ The plan is complete when:
 
 ## 15. Sources and plan history
 
-- Repository: https://github.com/sebastienrousseau/tunnelward at `9d83fa3` (read 2026-12-09).
-- Website repository: https://github.com/sebastienrousseau/tunnelward.github.io at `ba7a111` (read 2026-12-09).
+- Repository: https://github.com/sebastienrousseau/tunnelward at `fc328cc` (read 2026-12-09).
+- Website repository: https://github.com/sebastienrousseau/tunnelward.github.io at `30b7c77` (read 2026-12-09).
 - Previous plan (plan 2.1, artifact version `1796808091-2d87`): https://claude.ai/artifact/WWVaqCWXWztSwSCxqQk5Zw (read 2026-12-09).
 - OpenSSF Scorecard: https://api.securityscorecards.dev/projects/github.com/sebastienrousseau/tunnelward (2026-12-09).
 - Registries: https://crates.io/crates/tunnelward, https://www.nuget.org/packages/Tunnelward, https://repo1.maven.org/maven2/io/github/sebastienrousseau/, https://aur.archlinux.org/packages/tunnelward-bin (2026-12-09).
@@ -1006,6 +1022,7 @@ The plan is complete when:
 
 | Plan version | Date | Change |
 | --- | --- | --- |
+| 3.1 | 2026-12-09 | v0.0.34 recorded at `fc328cc`: WP-TT32 done (in the connector, withholding by default), WP-H2 done in code; D26 opened; F23 and F25 closed, F33 and F34 added with WP-TT32A; C4 to 10, P14 to 6 (7.9 and 5.9); WP-TT33 next |
 | 3 | 2026-12-09 | First repository copy (`docs/IMPLEMENTATION-PLAN.md`, closing AGENTS.md 13.1); rewritten from evidence at `9d83fa3`: v0.0.26 to v0.0.33 recorded, decisions D13 and D23 to D25 made, findings F25 to F32 added, re-scored (7.6 and 5.8, P14 added), MW unblocked, open decisions reordered, earlier status compressed |
 | 2.1 | 2026-12-07 | Status re-verified at `9a0f82e`; v0.0.25 and PR #42 recorded; dated status paragraphs appended through 2026-12-09 |
 | 2 | 2026-11-29 | Rewritten to the implementation-plan template; website plan merged as milestone MW; first REPO-STANDARD scoring |
