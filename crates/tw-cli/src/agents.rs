@@ -19,6 +19,9 @@
 //! [[agents.issuers]]
 //! issuer = "https://auth.example.org"   # exactly as in the tokens' iss
 //! jwks_uri = "https://auth.example.org/.well-known/jwks.json"   # or jwks = "keys.json"
+//! client_claim = { name = "token_use", value = "client" }  # optional: the claim
+//!                                       # marking its client-credentials tokens,
+//!                                       # beside the conventions it knows (ADR 0021)
 //!
 //! [[agents.paths]]                      # optional (FR-13): what a path demands
 //! path = "/mcp/payments"                # this path and everything under it
@@ -33,7 +36,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use tunnelward_crypto::rustls::RootCertStore;
-use tunnelward_gateway::{AgentAuth, Issuer, KeySet, TokenRule};
+use tunnelward_gateway::{AgentAuth, ClientClaim, Issuer, KeySet, TokenRule};
 
 use crate::config::{Problems, resolve, roots};
 
@@ -103,6 +106,29 @@ struct IssuerPart {
     issuer: String,
     jwks_uri: Option<String>,
     jwks: Option<PathBuf>,
+    client_claim: Option<MarkerPart>,
+}
+
+/// `client_claim = { name, value }`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MarkerPart {
+    name: String,
+    value: String,
+}
+
+/// The issuer's client marker, or why it is not one.
+fn marker(part: &IssuerPart) -> Result<Option<ClientClaim>, String> {
+    let Some(m) = &part.client_claim else {
+        return Ok(None);
+    };
+    if m.name.is_empty() || m.value.is_empty() {
+        return Err("client_claim: give a name and a value".to_owned());
+    }
+    Ok(Some(ClientClaim {
+        name: m.name.clone(),
+        value: m.value.clone(),
+    }))
 }
 
 /// The checked section: the gateway's setting and the key sets that
@@ -173,10 +199,11 @@ fn issuer(
         (None, Some(file)) => fixed(&resolve(base, file)),
         (Some(url), None) => fetched_from(base, agents, url).inspect(|k| fetched.push(k.clone())),
     };
-    match keys {
-        Ok(keys) => Some(Issuer {
+    match keys.and_then(|keys| Ok((keys, marker(part)?))) {
+        Ok((keys, client_claim)) => Some(Issuer {
             issuer: part.issuer.clone(),
             keys,
+            client_claim,
         }),
         Err(why) => {
             problems.push(format!("{at}: {why}"));

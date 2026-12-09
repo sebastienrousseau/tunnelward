@@ -64,7 +64,9 @@ pub use admin::{
     AdminAction, AdminConfig, AdminRequest, CONSOLE_SEARCHES, Connection, Inventory, Redaction, Tls,
 };
 pub use approval::Approvals;
-pub use auth::{AgentAuth, Caller, Issuer, KeyError, KeySet, MAX_DELEGATION, TokenRule};
+pub use auth::{
+    AgentAuth, Caller, ClientClaim, Issuer, KeyError, KeySet, MAX_DELEGATION, TokenRule,
+};
 pub use botauth::{BotAuth, BotAuthError, OnInvalid, Signer};
 pub use cidr::{Cidr, CidrError};
 pub use client_addr::ClientAddr;

@@ -138,6 +138,7 @@ fn approvals(idp: &Signer, token_url: String) -> Res<Approvals> {
     let issuer = Issuer {
         issuer: IDP.into(),
         keys: Arc::new(keys),
+        client_claim: None,
     };
     let endpoints = (format!("{IDP}/authorize"), token_url);
     let verifier = AgentAuth::new(CLIENT, vec![issuer]);
@@ -163,6 +164,7 @@ fn config(
     let issuer = Issuer {
         issuer: ISSUER.into(),
         keys: Arc::new(keys),
+        client_claim: None,
     };
     let policy = Policy {
         rules: vec![Rule::any(Effect::Permit)],

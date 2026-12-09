@@ -37,7 +37,9 @@ gateway saw, the evidence level, and any claim the evidence does not
 back), what (host, path, the MCP calls in the body), the decision, its
 error id and status, the risk score and its signals, `would_deny` in
 shadow mode, digests of the request and response bodies, and the time
-taken. Each connector registration is an entry of its own: the identity
+taken. When the connector's result checks find something in a tool's
+answer (chapter 4), the entry's `result_findings` lists each: the tool,
+the kind, where, and whether it was withheld, never the text. Each connector registration is an entry of its own: the identity
 its certificate proved, what it claimed, the attestation and the MCP
 server it was admitted with, or why it was refused. Client addresses
 and certificates are kept as keyed-hash pseudonyms, with the
@@ -68,7 +70,8 @@ a log that passes: an entry it prints is one the signed chain backs. It
 prints the newest matches as JSON Lines, newest first, each with its
 `seq`, its time in RFC 3339 and `signed`, false for lines after the
 last checkpoint. Filters, all optional and all required to match:
-`--request`, `--decision`, `--tool`, `--client` (the OAuth client id),
+`--request`, `--decision`, `--tool`, `--finding` (a result finding's
+kind, such as `instructions`), `--client` (the OAuth client id),
 `--path` (a prefix), `--error`, `--min-risk`, `--since` and `--until`.
 `--limit` is 100 by default and 1,000 at most; the count of every match
 goes to standard error.

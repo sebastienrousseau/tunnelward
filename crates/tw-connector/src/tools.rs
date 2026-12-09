@@ -345,11 +345,23 @@ impl Pinned {
     /// they are off.
     #[must_use]
     pub fn screen_answers(&self, requests: &[Value], answers: Vec<Value>) -> Vec<Value> {
+        self.screened(requests, answers).0
+    }
+
+    /// [`Pinned::screen_answers`], with the findings to report.
+    pub(crate) fn screened(
+        &self,
+        requests: &[Value],
+        answers: Vec<Value>,
+    ) -> (Vec<Value>, Vec<tunnelward_mcp::inspect::Reported>) {
         let Some(screen) = self.screen() else {
-            return answers;
+            return (answers, Vec::new());
         };
-        let errors = screen.verdicts(&results::calls(requests), &answers);
-        results::replace_all(answers, &errors)
+        let verdicts = screen.verdicts(&results::calls(requests), &answers);
+        (
+            results::replace_all(answers, &verdicts.errors),
+            verdicts.reported,
+        )
     }
 
     /// The descriptor to register with now.

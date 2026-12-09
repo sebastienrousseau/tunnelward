@@ -109,6 +109,9 @@ fn request(entry: &RequestEntry, seq: u64, time: u64) -> Value {
 fn unmapped(entry: &RequestEntry) -> Value {
     json!({
         "decision": entry.decision,
+        "subject": entry.subject,
+        "subject_kind": entry.subject_kind,
+        "actors": entry.actors,
         "evidence": entry.evidence,
         "provider": entry.provider,
         "mismatches": entry.mismatches,
@@ -122,6 +125,7 @@ fn unmapped(entry: &RequestEntry) -> Value {
         "would_deny": entry.would_deny,
         "risk": entry.risk,
         "risk_signals": entry.risk_signals,
+        "result_findings": entry.result_findings,
     })
 }
 
@@ -229,6 +233,18 @@ mod tests {
         let event = event(&text).unwrap();
         assert_eq!(event["unmapped"]["risk"], 82);
         assert_eq!(event["unmapped"]["risk_signals"][1], "burst");
+    }
+
+    #[test]
+    fn who_a_request_acted_for_and_what_its_result_held_reach_the_siem() {
+        let text = line(
+            r#""kind":"request","request_id":"R3","method":"POST","path":"/mcp","client":"ab","evidence":"declared","decision":"forwarded","status":200,"bytes":10,"elapsed_us":900,"subject":"s1","subject_kind":"user","actors":["a1","a2"],"result_findings":[{"tool":"fetch","kind":"instructions","at":"/content/0/text","withheld":true}]"#,
+        );
+        let unmapped = &event(&text).unwrap()["unmapped"];
+        assert_eq!(unmapped["subject"], "s1");
+        assert_eq!(unmapped["subject_kind"], "user");
+        assert_eq!(unmapped["actors"][1], "a2");
+        assert_eq!(unmapped["result_findings"][0]["kind"], "instructions");
     }
 
     #[test]

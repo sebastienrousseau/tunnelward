@@ -54,7 +54,7 @@ check "workspace version is $version" bash -c "git show $target:Cargo.toml | gre
 check "Helm chart version and appVersion are $version" bash -c "git show $target:deploy/helm/tunnelward/Chart.yaml | grep -qx -e 'version: $version' && git show $target:deploy/helm/tunnelward/Chart.yaml | grep -qx -e 'appVersion: \"$version\"'"
 check "CHANGELOG has a $version section" bash -c "git show $target:CHANGELOG.md | grep -q '^## \[$version\]'"
 check "docs/releases/$tag.md has Highlights" grep -q '^## Highlights' "docs/releases/$tag.md"
-check "Highlights have no em dash" bash -c "! grep -q '—' docs/releases/$tag.md"
+check "Highlights have no em dash" bash -c "! grep -q \"\$(printf '\\342\\200\\224')\" docs/releases/$tag.md"
 
 if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
   echo "== tag $tag"

@@ -14,14 +14,19 @@
 //! the kind and where it was, never the text itself. Every finding, a
 //! withheld one or one reported, is sent to
 //! [`Pinned::result_findings`](crate::Pinned::result_findings) with its
-//! detail, for the operator.
+//! detail, for the operator, and named without it on the answer for the
+//! gateway's audit log ([`tunnelward_mcp::inspect::Reported`]).
+//! Gateway-blind answers name none (ADR 0016).
 
 use std::fmt;
 
 use bytes::Bytes;
+use http::{HeaderMap, HeaderName, HeaderValue};
 use serde_json::{Value, json};
 use tokio::sync::broadcast;
-use tunnelward_mcp::inspect::{Finding, Kind, inspect_result, quoted_name};
+use tunnelward_mcp::inspect::{
+    Finding, HEADER, Kind, MAX_REPORTED, Reported, inspect_result, quoted_name,
+};
 
 use crate::{Action, Checks};
 
@@ -94,6 +99,33 @@ impl fmt::Display for ResultFinding {
 /// A `tools/call` request: its id and the tool it names.
 pub(crate) type Call = (Value, String);
 
+/// What the checks made of one answer: the errors that replace the
+/// withheld results, each with its id, and every finding reported.
+#[derive(Debug, Default)]
+pub(crate) struct Verdicts {
+    pub(crate) errors: Vec<(Value, Value)>,
+    pub(crate) reported: Vec<Reported>,
+}
+
+/// Names `reported` on `headers` for the gateway, withheld findings
+/// first, at most [`MAX_REPORTED`].
+pub(crate) fn report(headers: &mut HeaderMap, reported: &[Reported]) {
+    let name = HeaderName::from_static(HEADER);
+    let withheld = reported.iter().filter(|r| r.withheld);
+    let passed = reported.iter().filter(|r| !r.withheld);
+    for one in withheld.chain(passed).take(MAX_REPORTED) {
+        if let Ok(value) = HeaderValue::from_str(&one.encode()) {
+            headers.append(name.clone(), value);
+        }
+    }
+}
+
+/// Removes any finding header from `headers`: only the connector's own
+/// checks name findings, never the server behind it.
+pub(crate) fn unreported(headers: &mut HeaderMap) {
+    headers.remove(HEADER);
+}
+
 /// The checks and where their findings go.
 #[derive(Debug)]
 pub(crate) struct Screen {
@@ -117,37 +149,49 @@ impl Screen {
         self.findings.subscribe()
     }
 
-    /// The errors that replace the withheld answers among `answers`,
-    /// each with its id.
-    pub(crate) fn verdicts(&self, calls: &[Call], answers: &[Value]) -> Vec<(Value, Value)> {
-        calls
-            .iter()
-            .filter_map(|(id, tool)| {
-                let answer = answers.iter().find(|a| a.get("id") == Some(id))?;
-                let found = inspect_result(answer.get("result")?);
-                self.judge(tool, found)
-                    .map(|why| (id.clone(), withheld(id, &why)))
-            })
-            .collect()
+    /// What the checks make of `answers` to `calls`.
+    pub(crate) fn verdicts(&self, calls: &[Call], answers: &[Value]) -> Verdicts {
+        let mut verdicts = Verdicts::default();
+        for (id, tool) in calls {
+            let Some(result) = answers
+                .iter()
+                .find(|a| a.get("id") == Some(id))
+                .and_then(|a| a.get("result"))
+            else {
+                continue;
+            };
+            let found = inspect_result(result);
+            if let Some(why) = self.judge(tool, found, &mut verdicts.reported) {
+                verdicts.errors.push((id.clone(), withheld(id, &why)));
+            }
+        }
+        verdicts
     }
 
     /// An answer too large to read: what [`Kind::Unreadable`] does to
-    /// it. The errors that replace it, if it is withheld.
-    pub(crate) fn too_large(&self, calls: &[Call]) -> Option<Vec<Value>> {
+    /// it. Its errors are the answers that replace it, if it is
+    /// withheld.
+    pub(crate) fn too_large(&self, calls: &[Call]) -> Verdicts {
         let detail = format!("the answer is over {} bytes", self.max_bytes());
-        let mut errors = Vec::new();
+        let mut verdicts = Verdicts::default();
         for (id, tool) in calls {
             let found = vec![unreadable("", &detail)];
-            if let Some(why) = self.judge(tool, found) {
-                errors.push(withheld(id, &why));
+            if let Some(why) = self.judge(tool, found, &mut verdicts.reported) {
+                verdicts.errors.push((id.clone(), withheld(id, &why)));
             }
         }
-        (!errors.is_empty()).then_some(errors)
+        verdicts
     }
 
-    /// Sends every finding in `found` that is not allowed; the reason
-    /// to withhold the result, if one is refused.
-    fn judge(&self, tool: &str, found: Vec<Finding>) -> Option<String> {
+    /// Sends every finding in `found` that is not allowed, and adds it
+    /// to `reported`; the reason to withhold the result, if one is
+    /// refused.
+    fn judge(
+        &self,
+        tool: &str,
+        found: Vec<Finding>,
+        reported: &mut Vec<Reported>,
+    ) -> Option<String> {
         let mut why: Option<String> = None;
         for finding in found {
             let action = self.checks.checks.action(finding.kind);
@@ -163,6 +207,12 @@ impl Screen {
                 };
                 why = Some(format!("{} at {at}", finding.kind));
             }
+            reported.push(Reported {
+                tool: tool.to_owned(),
+                kind: finding.kind,
+                at: finding.at.clone(),
+                withheld: refused,
+            });
             let _sent = self.findings.send(ResultFinding {
                 tool: tool.to_owned(),
                 finding,

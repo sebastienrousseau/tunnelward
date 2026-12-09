@@ -46,7 +46,7 @@ pub use frame::{
     ALPN, ALPN_V2, ALPNS, Accept, ConnectorId, Frame, McpDescriptor, PROTOCOL_VERSION, Register,
     Reject, ToolDigest, tools_digest_input,
 };
-pub use limits::{LENGTH_PREFIX_LEN, Limits, StreamLimits};
+pub use limits::{LENGTH_PREFIX_LEN, Limits, MAX_WINDOW, StreamLimits};
 pub use validate::{
     CATCH_ALL_ROUTE, Invalid, MAX_DOMAIN_LEN, MAX_MCP_NAME_LEN, MAX_MCP_TOOLS, MAX_MCP_VERSION_LEN,
     MAX_REASON_LEN, MAX_ROUTE_LEN, MAX_ROUTE_SEGMENTS, MAX_SEGMENT_LEN, MAX_SPIFFE_ID_LEN,

@@ -24,6 +24,7 @@ fn auth(signer: &Signer) -> Res<AgentAuth> {
     let issuer = Issuer {
         issuer: ISSUER.into(),
         keys: Arc::new(keys),
+        client_claim: None,
     };
     Ok(AgentAuth::new(RESOURCE, vec![issuer]))
 }

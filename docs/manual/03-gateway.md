@@ -38,8 +38,12 @@ sets the ingress limits: URL and body sizes, the request and idle
 timeouts, registrations a minute, the token bucket per client address
 (`[limits.per_address]`, 50 a second with bursts of 100 by default),
 and, when set, one per OAuth client (`[limits.per_client]`: a token's
-`client_id`, else its `sub`; 429 TW-I014 over it). Without the section
-every limit keeps its default.
+`client_id`, else its `sub`; 429 TW-I014 over it). `[limits.protocol]`
+sets the tunnel's own: frame size before a connector is admitted,
+routes and domains per connector identity, domains served, requests
+waiting per route, the body read for a policy decision, and the HTTP/2
+limits granted to each connector connection (windows at most
+2^31 - 1). Without the section every limit keeps its default.
 
 Optional sections, each documented in the file it names: `[agents]`
 and `[policy]` (chapter 5), `[approval]` (chapter 5), `[audit]`

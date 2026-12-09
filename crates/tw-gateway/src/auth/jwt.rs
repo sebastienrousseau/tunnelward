@@ -30,6 +30,17 @@ enum Audience {
     Many(Vec<String>),
 }
 
+/// A claim and the value that marks a token's subject as a client
+/// acting for itself (client credentials): `value` itself, or an array
+/// holding it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClientClaim {
+    /// The claim's name, such as `token_use`.
+    pub name: String,
+    /// The value that marks a client, such as `client`.
+    pub value: String,
+}
+
 /// The claims checked or recorded.
 #[derive(Deserialize)]
 pub(crate) struct Claims {
@@ -124,20 +135,41 @@ impl Claims {
     /// Whom `sub` names: a client acting for itself when there is no
     /// `sub`, when it is the client's own id (RFC 9068 section 2.2), or
     /// when the issuer says so (Entra ID `idtyp` `app`, Auth0 `gty`
-    /// `client-credentials`, Keycloak's `service-account-` users); a user
-    /// otherwise.
-    pub(crate) fn subject_kind(&self) -> tunnelward_policy::SubjectKind {
+    /// `client-credentials`, Keycloak's `service-account-` users), or
+    /// when it carries `marker`, its issuer's own; a user otherwise.
+    pub(crate) fn subject_kind(
+        &self,
+        marker: Option<&ClientClaim>,
+    ) -> tunnelward_policy::SubjectKind {
         use tunnelward_policy::SubjectKind;
-        let text = |claim| self.other.get(claim).and_then(|v| v.as_str());
         let client = self.sub.is_none()
             || self.sub == self.client()
-            || text("idtyp") == Some("app")
-            || text("gty") == Some("client-credentials")
-            || text("preferred_username").is_some_and(|u| u.starts_with("service-account-"));
+            || marker.is_some_and(|m| self.carries(m))
+            || self.an_issuers_client();
         if client {
             SubjectKind::Client
         } else {
             SubjectKind::User
+        }
+    }
+
+    /// Whether a known issuer's own claim marks a client: Entra ID's
+    /// `idtyp` `app`, Auth0's `gty` `client-credentials`, Keycloak's
+    /// `service-account-` users.
+    fn an_issuers_client(&self) -> bool {
+        let text = |claim| self.other.get(claim).and_then(|v| v.as_str());
+        text("idtyp") == Some("app")
+            || text("gty") == Some("client-credentials")
+            || text("preferred_username").is_some_and(|u| u.starts_with("service-account-"))
+    }
+
+    /// Whether the token's `marker.name` claim is `marker.value`, or an
+    /// array holding it.
+    fn carries(&self, marker: &ClientClaim) -> bool {
+        match self.other.get(&marker.name) {
+            Some(serde_json::Value::String(s)) => *s == marker.value,
+            Some(serde_json::Value::Array(all)) => all.iter().any(|v| *v == *marker.value),
+            _ => false,
         }
     }
 
@@ -319,7 +351,7 @@ mod tests {
         ];
         for (extra, kind) in cases {
             assert_eq!(
-                claims(&format!("{{{base}{extra}}}"))?.subject_kind(),
+                claims(&format!("{{{base}{extra}}}"))?.subject_kind(None),
                 kind,
                 "{extra}"
             );

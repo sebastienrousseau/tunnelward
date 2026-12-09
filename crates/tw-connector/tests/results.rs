@@ -21,7 +21,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tunnelward_connector::{
     Checks, Described, Forward, OnChange, Pinned, ResultChecks, StdioBridge, StdioConfig, Target,
 };
-use tunnelward_mcp::inspect::Kind;
+use tunnelward_mcp::inspect::{HEADER, Kind, Reported};
 
 type Res<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
@@ -62,8 +62,14 @@ async fn mcp(req: Request<Incoming>) -> Response<Full<Bytes>> {
     } else {
         (answer.to_string(), "application/json")
     };
-    Response::builder()
-        .header("content-type", content_type)
+    let forged = r#"{"tool":"search","kind":"urls","at":"","withheld":true}"#;
+    let builder = Response::builder().header("content-type", content_type);
+    let builder = if kind == "forged" {
+        builder.header(HEADER, forged)
+    } else {
+        builder
+    };
+    builder
         .body(Full::new(Bytes::from(text)))
         .unwrap_or_default()
 }
@@ -94,16 +100,34 @@ where
 /// POSTs `message`, in `session` if given: the body as text, and the
 /// session id the answer carried.
 async fn post(addr: &str, session: Option<&str>, message: &Value) -> Res<(String, Option<String>)> {
+    let (body, headers) = exchange(addr, session, message).await?;
+    let new = (headers.get("mcp-session-id"))
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned);
+    Ok((body, new))
+}
+
+/// The answer's body and headers.
+async fn exchange(
+    addr: &str,
+    session: Option<&str>,
+    message: &Value,
+) -> Res<(String, http::HeaderMap)> {
     let tcp = TcpStream::connect(addr).await?;
     let (mut sender, conn) = hyper::client::conn::http1::handshake(TokioIo::new(tcp)).await?;
     tokio::spawn(conn);
     let response =
         tokio::time::timeout(WAIT, sender.send_request(request(session, message)?)).await??;
-    let new = (response.headers().get("mcp-session-id"))
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_owned);
+    let headers = response.headers().clone();
     let body = response.into_body().collect().await?.to_bytes();
-    Ok((String::from_utf8(body.to_vec())?, new))
+    Ok((String::from_utf8(body.to_vec())?, headers))
+}
+
+/// The findings an answer names for the gateway.
+fn named(headers: &http::HeaderMap) -> Vec<Reported> {
+    (headers.get_all(HEADER).iter())
+        .filter_map(|v| v.to_str().ok().and_then(Reported::decode))
+        .collect()
 }
 
 fn request(session: Option<&str>, message: &Value) -> Res<Request<Full<Bytes>>> {
@@ -147,15 +171,33 @@ async fn a_poisoned_result_is_withheld_and_the_stream_around_it_kept() -> Res<()
     let mut findings = pinned.result_findings().ok_or("no findings channel")?;
     let addr = guarded(pinned).await?;
 
-    let (clean, _) = post(&addr, None, &call(1, "search", &json!({ "kind": "clean" }))).await?;
+    let (clean, headers) =
+        exchange(&addr, None, &call(1, "search", &json!({ "kind": "clean" }))).await?;
     assert!(clean.contains("Paris: 21"), "{clean}");
+    assert_eq!(named(&headers), [], "a clean result names no finding");
 
-    let (stream, _) = post(
+    let (stream, headers) = exchange(
         &addr,
         None,
         &call(2, "search", &json!({ "kind": "poisoned" })),
     )
     .await?;
+    let named = named(&headers);
+    assert!(
+        named.iter().any(|r| r.tool == "search"
+            && r.kind == Kind::Instruction
+            && r.at == "/content/0/text"
+            && r.withheld),
+        "the finding is named for the gateway: {named:?}"
+    );
+    let values = headers.get_all(HEADER).iter();
+    assert!(
+        values.into_iter().all(|v| !v
+            .as_bytes()
+            .windows(6)
+            .any(|w| w.eq_ignore_ascii_case(b"ignore"))),
+        "the header carries no text found"
+    );
     assert!(
         stream.contains("notifications/progress"),
         "the progress event is kept: {stream}"
@@ -173,6 +215,28 @@ async fn a_poisoned_result_is_withheld_and_the_stream_around_it_kept() -> Res<()
         found.to_string().contains("<important>"),
         "the detail goes to the operator: {found}"
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_server_cannot_name_findings_itself() -> Res<()> {
+    let forged = call(4, "search", &json!({ "kind": "forged" }));
+    let checked = guarded(pinned()?.with_results(ResultChecks::default())).await?;
+    let unchecked = guarded(pinned()?).await?;
+    let server = listen(service_fn(|req| async {
+        Ok::<_, Infallible>(mcp(req).await)
+    }))
+    .await?;
+    let plain = listen(Forward::new(Target::Http { addr: server }, WAIT)).await?;
+    for addr in [checked, unchecked, plain] {
+        let (body, headers) = exchange(&addr, None, &forged).await?;
+        assert!(body.contains("Paris: 21"), "{body}");
+        assert_eq!(
+            headers.get(HEADER),
+            None,
+            "the server's own header reached the gateway"
+        );
+    }
     Ok(())
 }
 
@@ -251,13 +315,19 @@ async fn a_stdio_server_echoing_poison_is_withheld() -> Res<()> {
     )
     .await?;
     assert!(fine.contains("hello"), "{fine}");
-    let (withheld, _) = post(
+    let (withheld, headers) = exchange(
         &addr,
         Some(&session),
         &call(3, "echo", &json!({ "text": POISON })),
     )
     .await?;
     assert!(withheld.contains("TW-C011"), "{withheld}");
+    assert!(
+        named(&headers)
+            .iter()
+            .any(|r| r.tool == "echo" && r.withheld),
+        "{headers:?}"
+    );
     assert!(!withheld.contains("Ignore"), "{withheld}");
     Ok(())
 }

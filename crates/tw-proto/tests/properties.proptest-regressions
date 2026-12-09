@@ -7,3 +7,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 4ec0275428e57e8a76aa74be24e1987e283356b32f90a9ffb01c8f2a97d25827 # shrinks to bytes = [0, 1, 0, 0]
+cc 81cc6c6d4d8303ecab5ed5768bd5a4815d6ace83f6f8b5e2d4f1549ce0b6edd7 # shrinks to frame = Accept(Accept { lease_secs: 1, limits: StreamLimits { max_concurrent_streams: 1, max_header_list_size: 1, initial_stream_window: 1, initial_connection_window: 2147483648 } })

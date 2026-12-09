@@ -27,6 +27,7 @@ async fn gateway(key: &Signer, per_client: Option<RateLimit>) -> Res<String> {
     let issuer = Issuer {
         issuer: ISSUER.into(),
         keys: Arc::new(keys),
+        client_claim: None,
     };
     let config = ingress_config(|i| {
         i.agent_auth = Some(AgentAuth::new(RESOURCE, vec![issuer]));

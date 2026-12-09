@@ -84,6 +84,7 @@ pub(crate) fn check(
     let issuer = Issuer {
         issuer: section.issuer.clone(),
         keys: keys.clone(),
+        client_claim: None,
     };
     let verifier = AgentAuth::new(section.client_id.clone(), vec![issuer]);
     let endpoints = (

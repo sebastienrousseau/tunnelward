@@ -60,9 +60,11 @@ fn register() -> impl Strategy<Value = Register> {
 
 fn frame() -> impl Strategy<Value = Frame> {
     let nonzero = || 1..=u32::MAX;
+    // Windows are valid up to HTTP/2's maximum (RFC 9113 6.9.1).
+    let window = || 1..=tunnelward_proto::MAX_WINDOW;
     prop_oneof![
         register().prop_map(Frame::Register),
-        (nonzero(), nonzero(), nonzero(), nonzero(), nonzero()).prop_map(
+        (nonzero(), nonzero(), nonzero(), window(), window()).prop_map(
             |(lease_secs, a, b, c, d)| {
                 Frame::Accept(Accept {
                     lease_secs,

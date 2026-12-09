@@ -104,7 +104,7 @@ Commands:
   audit export <log>
                  Write the log's entries as OCSF 1.3.0 events (JSON Lines)
   audit search --key <file.pub>[,...] [--request <id>] [--decision <d>]
-      [--tool <name>] [--client <id>] [--path <prefix>] [--error <id>]
+      [--tool <name>] [--finding <kind>] [--client <id>] [--path <prefix>] [--error <id>]
       [--min-risk <n>] [--since <time>] [--until <time>] [--limit <n>] <log>
                  Verify a log, then print its newest matching entries as
                  JSON Lines (times RFC 3339; --limit 100 by default, 1000 most)

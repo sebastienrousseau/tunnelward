@@ -10,7 +10,8 @@ use std::time::Instant;
 
 use http::HeaderValue;
 use tunnelward_audit::receipt::Receipt;
-use tunnelward_audit::{Call, Entry, Raw, RequestEntry, Sink};
+use tunnelward_audit::{Call, Entry, Raw, RequestEntry, ResultFinding, Sink};
+use tunnelward_mcp::inspect::{HEADER, Reported};
 
 use crate::{ClaimSource, RequestInfo};
 
@@ -33,6 +34,27 @@ pub(crate) struct Trail {
     pub(crate) receipt: Option<String>,
     /// In shadow mode, why the policy would have denied the request.
     pub(crate) would_deny: Option<String>,
+    /// What the connector's result checks found in the answer.
+    pub(crate) result_findings: Vec<ResultFinding>,
+}
+
+/// Takes the result findings a connector named off `headers` (ADR
+/// 0020): the agent never sees them, and the ones that read as
+/// findings go to the trail. Values that do not are dropped.
+pub(crate) fn take_findings(info: &mut RequestInfo, headers: &mut http::HeaderMap) {
+    let http::header::Entry::Occupied(named) = headers.entry(HEADER) else {
+        return;
+    };
+    let (_, values) = named.remove_entry_mult();
+    let reported = values.filter_map(|v| v.to_str().ok().and_then(Reported::decode));
+    info.trail.result_findings = reported
+        .map(|r| ResultFinding {
+            tool: r.tool,
+            kind: r.kind.as_str().to_owned(),
+            at: r.at,
+            withheld: r.withheld,
+        })
+        .collect();
 }
 
 /// How the gateway dealt with a request.
@@ -111,6 +133,9 @@ fn entry(sink: &Sink, info: &RequestInfo, status: u16, decision: Decision) -> Re
     entry.status = status;
     entry.receipt.clone_from(&info.trail.receipt);
     entry.would_deny.clone_from(&info.trail.would_deny);
+    entry
+        .result_findings
+        .clone_from(&info.trail.result_findings);
     if let Some(risk) = &info.risk {
         entry.risk = Some(risk.score);
         entry.risk_signals = risk.signals.iter().map(ToString::to_string).collect();

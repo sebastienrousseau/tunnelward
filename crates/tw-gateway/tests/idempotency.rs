@@ -38,6 +38,7 @@ async fn gateway(
         vec![Issuer {
             issuer: ISSUER.into(),
             keys: Arc::new(keys),
+            client_claim: None,
         }],
     );
     let policy = Policy {

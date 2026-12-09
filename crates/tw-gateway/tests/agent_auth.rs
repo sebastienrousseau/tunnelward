@@ -45,6 +45,7 @@ async fn gateway(signers: &[&Signer], scopes: &[&str]) -> Res<(String, Arc<Clien
         vec![Issuer {
             issuer: ISSUER.into(),
             keys: Arc::new(keys),
+            client_claim: None,
         }],
     );
     auth.scopes = scopes.iter().map(|s| (*s).to_owned()).collect();

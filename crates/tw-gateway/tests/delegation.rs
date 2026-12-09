@@ -13,7 +13,7 @@ use bytes::Bytes;
 use http_body_util::Full;
 use hyper::{Request, StatusCode};
 use tunnelward_connector::register;
-use tunnelward_gateway::{AgentAuth, Issuer, KeySet};
+use tunnelward_gateway::{AgentAuth, ClientClaim, Issuer, KeySet};
 use tunnelward_policy::{Effect, Policy, Rule};
 
 use common::ingress::{h1, ingress_config, start_ingress};
@@ -45,10 +45,21 @@ async fn gateway(
     key: &Signer,
     max_delegation: usize,
 ) -> Res<(String, Arc<tunnelward_audit::Sink>, std::path::PathBuf)> {
+    gateway_marking(name, key, max_delegation, None).await
+}
+
+/// [`gateway`], its issuer marking clients with `client_claim`.
+async fn gateway_marking(
+    name: &str,
+    key: &Signer,
+    max_delegation: usize,
+    client_claim: Option<ClientClaim>,
+) -> Res<(String, Arc<tunnelward_audit::Sink>, std::path::PathBuf)> {
     let keys = KeySet::from_jwks(Signer::jwks(&[key]).as_bytes())?;
     let issuer = Issuer {
         issuer: ISSUER.into(),
         keys: Arc::new(keys),
+        client_claim,
     };
     let mut auth = AgentAuth::new(RESOURCE, vec![issuer]);
     auth.max_delegation = max_delegation;
@@ -163,5 +174,32 @@ async fn a_chain_over_the_limit_is_refused() -> Res<()> {
     assert_eq!(status, StatusCode::UNAUTHORIZED, "TW-I008");
     let one = token(&key, r#","sub":"alice","act":{"sub":"a"}"#)?;
     assert_eq!(call(&ingress, &one, "read_inbox").await?.0, StatusCode::OK);
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_issuers_own_client_marker_is_read() -> Res<()> {
+    let key = Signer::es256("k1")?;
+    let claim = ClientClaim {
+        name: "token_use".into(),
+        value: "client".into(),
+    };
+    let (ingress, _sink, _) = gateway_marking("delegation-marker", &key, 4, Some(claim)).await?;
+    let marked = token(&key, r#","sub":"svc-42","token_use":"client""#)?;
+    let (status, error) = call(&ingress, &marked, "send_email").await?;
+    assert_eq!(status, StatusCode::OK, "a JSON-RPC answer");
+    let error = error.ok_or("a client marked by the issuer's claim sent email")?;
+    assert!(error.contains("subject is client"), "{error}");
+    let listed = token(&key, r#","sub":"svc-43","token_use":["access","client"]"#)?;
+    assert!(
+        call(&ingress, &listed, "send_email").await?.1.is_some(),
+        "an array holding it"
+    );
+    let user = token(&key, r#","sub":"alice","token_use":"access""#)?;
+    assert_eq!(
+        call(&ingress, &user, "send_email").await?,
+        (StatusCode::OK, None),
+        "another value: a user"
+    );
     Ok(())
 }

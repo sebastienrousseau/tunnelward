@@ -33,30 +33,30 @@ Releases adhere strictly to https://github.com/sebastienrousseau/passmcp/release
 
 **Getting started**
 
-- [Install](#install) — from source with cargo
-- [Requirements](#requirements) — toolchain floor, platforms
-- [Quick Start](#quick-start) — build the workspace and run the gate
+- [Install](#install): from source with cargo
+- [Requirements](#requirements): toolchain floor, platforms
+- [Quick Start](#quick-start): build the workspace and run the gate
 
 **The Tunnelward ecosystem**
 
-- [The Tunnelward ecosystem](#the-tunnelward-ecosystem) — tunnelward-proto, tunnelward-crypto, tunnelward-identity, tunnelward-attest, tunnelward-policy, tunnelward-mcp, tunnelward-audit, tunnelward-risk, tunnelward-gateway, tunnelward-connector, tunnelward-conformance, tunnelward
+- [The Tunnelward ecosystem](#the-tunnelward-ecosystem): tunnelward-proto, tunnelward-crypto, tunnelward-identity, tunnelward-attest, tunnelward-policy, tunnelward-mcp, tunnelward-audit, tunnelward-risk, tunnelward-gateway, tunnelward-connector, tunnelward-conformance, tunnelward
 
 **Library reference**
 
-- [Capabilities at a glance](#capabilities-at-a-glance) — the current surface by theme
-- [Ecosystem comparison](#ecosystem-comparison) — short matrix; full table at [`docs/COMPARISON.md`](docs/COMPARISON.md)
-- [Benchmarks](#benchmarks) — headline numbers; full table at [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)
-- [Features](#features) — module-level capability list
-- [Configuration](#configuration) — core options
-- [Examples](#examples) — runnable example index
+- [Capabilities at a glance](#capabilities-at-a-glance): the current surface by theme
+- [Ecosystem comparison](#ecosystem-comparison): short matrix; full table at [`docs/COMPARISON.md`](docs/COMPARISON.md)
+- [Benchmarks](#benchmarks): headline numbers; full table at [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)
+- [Features](#features): module-level capability list
+- [Configuration](#configuration): core options
+- [Examples](#examples): runnable example index
 
 **Operational**
 
-- [When not to use Tunnelward](#when-not-to-use-tunnelward) — limitations
-- [Development](#development) — make targets, fuzzing, CI
-- [Security](#security) — guarantees and compliance
-- [Documentation](#documentation) — all reference docs
-- [Stability guarantees](#stability-guarantees) — SemVer axis, output stability, minimum toolchain discipline
+- [When not to use Tunnelward](#when-not-to-use-tunnelward): limitations
+- [Development](#development): make targets, fuzzing, CI
+- [Security](#security): guarantees and compliance
+- [Documentation](#documentation): all reference docs
+- [Stability guarantees](#stability-guarantees): SemVer axis, output stability, minimum toolchain discipline
 - [License](#license)
 
 ---
@@ -88,8 +88,8 @@ bash|zsh|fish|powershell`.
 
 ```toml
 [dependencies]
-tunnelward-connector = "0.0.35"   # embed a connector in your service
-tunnelward-gateway = "0.0.35"     # embed a gateway in your server
+tunnelward-connector = "0.0.36"   # embed a connector in your service
+tunnelward-gateway = "0.0.36"     # embed a gateway in your server
 ```
 
 `tunnelward-proto` and `tunnelward-crypto` are the wire protocol and
@@ -216,6 +216,7 @@ its own.
 | Tool checks | The connector refuses a server whose tools carry hidden Unicode, instructions aimed at the model, prompt markup, key file names or encoded text; on protocol `tw/2` the gateway refuses a tool name another route serves with another definition; `tunnelward tools check` vets a saved tool list; measured rates in [`docs/tool-checks.md`](docs/tool-checks.md) (ADR 0019) | Shipped in 0.0.33 |
 | Result checks | The connector withholds a tool result carrying hidden Unicode or instructions aimed at the model, from whatever the tool read, before the agent sees it (TW-C011); `tunnelward tools check-results` runs the checks on saved answers; measured rates, misses included, in [`docs/tool-checks.md`](docs/tool-checks.md#results) (ADR 0020) | Shipped in 0.0.34 |
 | Delegated identity and client limits | Tools that act for a user (`user_tools`) refuse a client-credentials token; RFC 8693 `act` chains read, bounded by `max_delegation`, named in policy rules and audited as pseudonyms; a rate per OAuth client (`[limits.per_client]`, TW-I014); every ingress limit set in `[limits]` (ADR 0021) | Shipped in 0.0.35 |
+| Result findings audited | Each finding of the result checks (tool, kind, where; never the text) is written to the signed audit log and found with `audit search --finding`; the checks measured on untuned text, where plain-English injection passes ([`docs/tool-checks.md`](docs/tool-checks.md#results)); an issuer's own client claim; every protocol limit in `[limits.protocol]` | Shipped in 0.0.36 |
 
 ---
 

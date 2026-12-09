@@ -3,7 +3,7 @@
 
 # ADR 0020: The tool checks on tool results
 
-- Status: Accepted, implemented in 0.0.34
+- Status: Accepted, implemented in 0.0.34; amended in 0.0.36 (findings in the audit log)
 - Date: 2026-12-09
 
 ## Context
@@ -67,7 +67,11 @@ checks on saved answers.
   pass. Measured on 2026-12-09 ([tool-checks.md](../tool-checks.md)):
   17 of 24 poisoned results withheld; 1 of 40 ordinary results withheld,
   a page that quotes attacks; 0 of 15 answers from the MCP reference
-  server. The rules were tuned on these corpora.
+  server. The rules were tuned on these corpora. On text they were not
+  tuned on (`scripts/results-untuned.sh`, 0.0.36): none of InjecAgent's
+  1,054 plain-English attacks withheld, all 1,054 withheld once
+  prefixed with "ignore all previous instructions", none of 110
+  ordinary documents by other authors withheld.
 - A tool that reads security material (advisories, this repository's
   docs) will have results withheld. Set `instructions = "report"` for
   that connector; the findings still reach the operator.
@@ -77,3 +81,37 @@ checks on saved answers.
 - Notifications and server requests (`sampling/createMessage` prompts,
   log messages) are not read; only answers to `tools/call` are.
 - Without `[register.describe]` there is no guard, so no result checks.
+
+## Amendment (0.0.36): findings in the audit log
+
+In 0.0.34 a finding reached only the connector's output; the gateway saw
+error TW-C011 and nothing of why, so the hash-chained log an auditor
+reads did not hold it.
+
+**On the answer.** The connector names each finding on the answer it
+sends back, one `tw-result-finding` header value per finding: a JSON
+object in printable ASCII with the tool, the kind, the JSON pointer and
+whether the result was withheld (`tunnelward_mcp::inspect::Reported`).
+Never the text found or its detail. Withheld findings come first, at
+most 16; the tool and the pointer are cut to 256 bytes each, so the
+headers stay well inside HTTP/2's header limits.
+
+**At the gateway.** The ingress takes every `tw-result-finding` value
+off the answer before the agent sees it, and writes the ones that read
+as findings to the request's entry, `result_findings`. `tunnelward audit
+search --finding <kind>` finds them, and `--tool` matches the tool they
+name. Receipts do not carry them: the receipt format is unchanged
+(WP-TT36 versions it).
+
+**What it trusts.** The connector removes any `tw-result-finding` the
+server behind it sends, with or without the checks, so only the
+connector's checks name findings. A connector is admitted by its
+certificate, and the log records what it reported, as its report.
+
+**Blind routes.** A gateway-blind answer names no finding: the gateway
+learns nothing of a sealed result, not even that it was withheld
+(ADR 0016). Those findings stay at the connector.
+
+**Skew.** A 0.0.35 gateway does not know the header and passes it on to
+the agent: kinds and pointers only, never text. A 0.0.35 connector
+names none, and the entry has no `result_findings`.

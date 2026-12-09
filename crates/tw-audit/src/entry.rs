@@ -19,6 +19,20 @@ pub struct Call {
     pub arguments: Option<String>,
 }
 
+/// A finding the connector's result checks made in a tool's answer
+/// (ADR 0020): what and where, never the text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResultFinding {
+    /// The tool called.
+    pub tool: String,
+    /// The kind, such as `instructions` or `hidden_unicode`.
+    pub kind: String,
+    /// Where, as a JSON pointer into the result; empty for the whole.
+    pub at: String,
+    /// Whether the connector withheld the result from the agent.
+    pub withheld: bool,
+}
+
 /// One request through the ingress, recorded when its answer ends.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -104,6 +118,10 @@ pub struct RequestEntry {
     /// that was forwarded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub would_deny: Option<String>,
+    /// What the connector's result checks found in the answer, as it
+    /// reported them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub result_findings: Vec<ResultFinding>,
 }
 
 /// An operator's action through the admin API.
