@@ -97,7 +97,7 @@ Open requirements from the original specification (every other G, FR and NFR row
 | G19 Cranker V3 listener | OPEN | not built | P2.4 (WP-M5-INTEROP) |
 | G20 benchmark against mu-cranker-router | OPEN | not built | P1.10 (WP-B1) |
 
-**Next:** v0.0.38: the shipped documents brought in step (F41), P1.8 (WP-TT35) and P1.9 (WP-TT36).
+**Next:** v0.0.38 as D28 sets it: coverage gate first, then P1.9, MCP 2026-07-28, benchmarks, ClusterFuzzLite, the rendered manual, the rest of P1.8 and the ecosystem at 0.0.38; then 0.0.39 Java connector, 0.0.40 ACME, 0.0.41 control-plane console.
 
 ### Earlier Status
 
@@ -161,6 +161,7 @@ In the order they should be made.
 | D25 | Sign rpms with a CI subkey of the owner's key; CI publishes to NuGet, Maven Central and the AUR | 2026-12-08 | P1.12 (WP-SC26), P1.17 (WP-PK29); done in v0.0.32 |
 | D26 | Result checks keep withholding by default under `[register.describe]`, as shipped in v0.0.34; `enabled = false` restores 0.0.33 | 2026-12-09 | M4c default rule amended; P1.4 (WP-TT32A) no longer waits on it |
 | D27 | Plain-English injection in tool results (F39): the per-call policy stays the control; no classifier now; P1.7 (WP-TT34) becomes the core of v0.0.37 | 2026-12-09 | P1.7 moved up and done on `feat/v0.0.37`; F39 answered by D27 and P1.7 |
+| D28 | v0.0.38 scope: the coverage gate (libraries 100% of lines, connector and CLI at least 95%, SDKs measured and raised), P1.9, MCP 2026-07-28, benchmarks, ClusterFuzzLite, the rendered manual, the rest of P1.8 with passmcp, and the ecosystem at 0.0.38; the large items spread one per release over 0.0.39 to 0.0.41; the owner starts the outside actions (D10, D5, D17, Scorecard) this week. New tools each approved by name when reached (AGENTS.md section 11) | 2026-12-09 | Section 7 release map; P1.14 targets; owner actions in **This week** |
 
 ## 3. Snapshot
 **What it does.** MCP servers and internal tools behind a firewall dial out to a gateway, prove their workload identity and passmcp attestation, and serve AI agents with no inbound port, hybrid post-quantum TLS on every hop, per-tool policy, tool lists filtered by that policy, deterministic tool checks, a downstream key the agent never holds, and an audit log anyone can verify offline. The Feature Inventory below lists every capability with its evidence. ADRs 0019 (tool-metadata checks), 0020 (result checks), 0021 (delegated identity) and 0022 (listed tools and held credentials) define the tool-trust work.
@@ -1360,16 +1361,25 @@ From the previous plan's milestone notes. M4: only the external review is left; 
 | 0.0.35 | P1 (M4c) | P1.3 (WP-TT33) | A delegated token with more than four actors is refused | Security and Supply Chain (P2), Architecture and Features (P14) | released 2026-12-09 |
 | 0.0.36 | P1 (M4c) | P1.4 (WP-TT32A), P1.5 (WP-TT33A), P1.6 (WP-L1); F37, F38 fixed | `Issuer` gains `client_claim`; an `Accept` with a window over 2^31 - 1 is refused | Security and Supply Chain (P4, P2), C3, Architecture and Features (P14) | released 2026-12-09 |
 | 0.0.37 | P1 (M4c) | P1.7 (WP-TT34); F40 fixed | `Policy` and `TargetPart` gain fields; `filter_lists` off by default | Architecture and Features (P14), Security and Supply Chain (P2) | released 2026-12-09 |
-| 0.0.38 | P1 (M4c) | P1.8 (WP-TT35) | `Rule` gains `keys`; unscoped routes unchanged, no warning (the config loader has no warnings channel) | Architecture and Features (P14), Security and Supply Chain (P1) | keys scoped (`aebded9`); tool sets need passmcp |
-| 0.0.38 | P1 (M4c) | P1.22 (WP-DOC1) |  No | C2, C4, Product, DX and Observability (P7) | done (`4ddd1f4`, `5a831d2`) |
-| 0.0.38 | P1 (M4c) | P1.9 (WP-TT36) | Receipt format version | Security and Supply Chain (P4) | needs D16 |
+| 0.0.38 | P1 (M4c) | P1.8 (WP-TT35) | `Rule` gains `keys`; unscoped routes unchanged, no warning (the config loader has no warnings channel) | Architecture and Features (P14), Security and Supply Chain (P1) | keys scoped (`aebded9`); tool sets with a passmcp release naming per-tool digests |
+| 0.0.38 | P1 (M4c) | P1.22 (WP-DOC1) | No | C2, C4, Product, DX and Observability (P7) | done (`4ddd1f4`, `5a831d2`) |
+| 0.0.38 | P1 (M4b) | P1.14 (WP-Q1): line coverage measured in the gate (83.4% on 2026-12-09, `cargo llvm-cov`); libraries to 100%, connector and CLI to at least 95%; the TypeScript, Java and .NET SDKs measured and raised | No | Verification and Reliability (8), C6 | next |
+| 0.0.38 | P1 (M4c) | P1.9 (WP-TT36) | Receipt format version | Security and Supply Chain (P4), Architecture and Features | signed answers first; RFC 3161 after D16 |
+| 0.0.38 | P2 (M5) | P2.6 (WP-M5-MCP): the 2026-07-28 revision through the gateway | No | Architecture and Features (P9) | D19 trigger met (F48) |
+| 0.0.38 | P1 (M4b) | P1.10 (WP-B1) | No | Performance and Resources (P13), Verification and Reliability (P5) | the host is D12 |
+| 0.0.38 | P1 (M4b) | P1.13 (WP-FZ1) | No | C6, Verification and Reliability (P6) | the owner commits the workflow |
+| 0.0.38 | P1 (M4b) | P1.15 (WP-D1) | No | C2 | in the website repository |
+| 0.0.38 | P1 (M4b) | P1.16 (WP-G1), P1.17 (WP-PK29) | No | C8, C5 | each new tool approved by name; repository host chosen by the owner |
+| 0.0.39 | P1 (M4b) | P1.20 (WP-SDK25): the Java connector | No | Architecture and Features (P8) | after 0.0.38 |
+| 0.0.40 | P1 (M4b) | P1.11 (WP-OP28): the in-house ACME client | No | Product, DX and Observability (P10) | after 0.0.39 |
+| 0.0.41 | P1 (M4b) | P1.21 (WP-CO30): the control-plane console | No | Product, DX and Observability (P11) | after 0.0.40; paid-tier boundary decided first (D22) |
 | any | P1 (M4b) | P1.15 (WP-D1), P1.16 (WP-G1), P1.13 (WP-FZ1), P1.14 (WP-Q1), P1.17 (WP-PK29), P1.11 (WP-OP28), P1.20 (WP-SDK25) | No | C2, C5, C6, C8, Architecture and Features (P8), Product, DX and Observability (P10) | ride with the next release that has room |
 | any | P0 (M4) | P0.4 (WP-REV) | Possible | Security and Supply Chain (P1) | after D10 |
 | any | P1 (M4b) | P1.10 (WP-B1) | No | Verification and Reliability (P5), Performance and Resources (P13) | after D12 |
 | site | P0, P2 (MW) | P0.5, P0.6, P2.9 to P2.16 (WP-W2 to WP-W11) | No | Website (W1 to W4) | with each release; launch after D2, D17 |
 | after 0.0.38 | P2 (M5) | P2.1 to P2.8 (WP-M5-*) | Opt-in | Security and Supply Chain (P1), Verification and Reliability (P6), Architecture and Features (P9) | on request |
 
-**This week:** (1) v0.0.38 on `feat/v0.0.38`: P1.22 (documents in step), then P1.8 (WP-TT35) and P1.9 (WP-TT36), P1.9's RFC 3161 part after D16; (2) owner: start the D2 trademark search and engage a review firm for D10, whose risk trigger has fired; book counsel for D17; protect the site's `main` (P0.9); remove the nine old worktrees (F28).
+**This week:** (1) v0.0.38 on `feat/v0.0.38` (PR #57) as D28 sets it, starting with the coverage gate (P1.14); (2) owner: engage a review firm (D10), an auditor through a design partner (D5) and counsel (D17); start the D2 trademark search; Scorecard: a second reviewer, the OpenSSF Best Practices badge and protection of the site's `main` (P0.9); the Maven cache in CI (P1.23); choose the benchmark host (D12), the timestamp authority (D16) and the package repository host (P1.17); remove the nine old worktrees (F28).
 
 ## 8. Risks and Trade-offs
 | Risk or Trade-off | Likelihood | Impact | Mitigation | Trigger to Act |
