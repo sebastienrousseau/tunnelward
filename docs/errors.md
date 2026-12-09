@@ -61,8 +61,9 @@ the connector sent none. Give the connector the signed statement
 
 ### TW-R007
 
-**Attestation invalid.** The attestation is expired, revoked, unsigned or
-for another server; the reason says which. Re-run passmcp against the
+**Attestation invalid.** The attestation is expired, revoked, unsigned,
+signed by a key the route does not name in `keys`, or for another
+server; the reason says which. Re-run passmcp against the
 server the connector fronts, sign the statement with a key the gateway
 trusts, and check it the way the gateway will with `tunnelward attest
 verify --config <gateway.toml> --route <route> <bundle>`.

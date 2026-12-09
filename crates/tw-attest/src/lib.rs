@@ -74,20 +74,35 @@ pub enum Error {
     Server(String),
     /// The verdicts do not meet the rule.
     Verdicts(String),
+    /// Signed only by trusted keys the route's rule does not name.
+    Scope(String),
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Envelope(why) => write!(f, "attestation envelope: {why}"),
-            Self::Unsigned => f.write_str("no signature by a trusted key"),
+            Self::Unsigned | Self::Revoked | Self::Expired | Self::Future => {
+                f.write_str(self.fixed())
+            }
             Self::Statement(why) => write!(f, "not a passmcp statement: {why}"),
-            Self::Revoked => f.write_str("the attestation is revoked"),
-            Self::Expired => f.write_str("the attestation is older than the route allows"),
-            Self::Future => f.write_str("the attestation is dated in the future"),
             Self::Target(why) => write!(f, "the attestation is for another server: {why}"),
             Self::Server(why) => write!(f, "the attestation names another server: {why}"),
             Self::Verdicts(why) => write!(f, "the verdicts do not meet the route's rule: {why}"),
+            Self::Scope(route) => write!(f, "signed by a key not trusted for route {route}"),
+        }
+    }
+}
+
+impl Error {
+    /// The message of an error that carries no detail.
+    fn fixed(&self) -> &'static str {
+        match self {
+            Self::Unsigned => "no signature by a trusted key",
+            Self::Revoked => "the attestation is revoked",
+            Self::Expired => "the attestation is older than the route allows",
+            Self::Future => "the attestation is dated in the future",
+            _ => "",
         }
     }
 }
@@ -170,6 +185,15 @@ impl Attested {
 ///
 /// The first thing found wrong.
 pub fn verify(bytes: &[u8], keys: &[TrustedKey], limits: &Limits) -> Result<Attested, Error> {
+    verify_among(bytes, keys.iter(), limits)
+}
+
+/// [`verify`] against the keys `keys` yields.
+pub(crate) fn verify_among<'k>(
+    bytes: &[u8],
+    keys: impl Iterator<Item = &'k TrustedKey>,
+    limits: &Limits,
+) -> Result<Attested, Error> {
     let envelope = Envelope::parse(bytes, limits.max_signatures)?;
     let key = signer(&envelope, keys).ok_or(Error::Unsigned)?;
     let statement: Statement = serde_json::from_slice(&envelope.payload)
@@ -182,10 +206,12 @@ pub fn verify(bytes: &[u8], keys: &[TrustedKey], limits: &Limits) -> Result<Atte
 }
 
 /// The first of `keys` that one of the envelope's signatures verifies under.
-fn signer<'k>(envelope: &Envelope, keys: &'k [TrustedKey]) -> Option<&'k TrustedKey> {
+fn signer<'k>(
+    envelope: &Envelope,
+    mut keys: impl Iterator<Item = &'k TrustedKey>,
+) -> Option<&'k TrustedKey> {
     let message = envelope.pae();
-    keys.iter()
-        .find(|k| envelope.signatures.iter().any(|s| k.verifies(&message, s)))
+    keys.find(|k| envelope.signatures.iter().any(|s| k.verifies(&message, s)))
 }
 
 /// What a checked statement says, with its payload's digest.

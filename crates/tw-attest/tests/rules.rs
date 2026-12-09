@@ -341,6 +341,26 @@ fn a_statement_by_an_unknown_signer_is_invalid() -> Res<()> {
 }
 
 #[test]
+fn a_key_trusted_only_for_another_route_does_not_admit() -> Res<()> {
+    let (signer, other) = (Signer::new()?, Signer::new()?);
+    let mut scoped = rule();
+    scoped.keys = vec![other.key()?.id().to_owned()];
+    let admission = Admission::new(
+        vec![signer.key()?, other.key()?],
+        vec![scoped],
+        Revoked::default(),
+        Limits::default(),
+    );
+    let bundle = signer.statement(60, |_| {})?;
+    let why = reason(&admission, &bundle, None, signer.now)?;
+    assert!(why.contains("not trusted for route mcp/payments"), "{why}");
+    let theirs = other.statement(60, |_| {})?;
+    let admitted = admission.admit(&routes(), Some(&theirs), None, other.now);
+    assert!(matches!(admitted, Ok(Some(_))));
+    Ok(())
+}
+
+#[test]
 fn a_signed_but_broken_statement_is_invalid() -> Res<()> {
     let signer = Signer::new()?;
     let admission = signer.admission(rule())?;

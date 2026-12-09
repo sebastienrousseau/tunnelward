@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 
 use tunnelward_proto::{McpDescriptor, RejectCode};
 
-use crate::{Attested, Error, Limits, Revoked, TrustedKey, subject_digest, verify};
+use crate::{Attested, Error, Limits, Revoked, TrustedKey, subject_digest, verify, verify_among};
 
 /// A server a route may be served by, as passmcp names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,6 +59,9 @@ pub struct Rule {
     pub require: Vec<String>,
     /// Lowest score accepted, when set; a statement with no score fails it.
     pub min_score: Option<f64>,
+    /// The ids ([`TrustedKey::id`]) of the keys that may sign for this
+    /// route; empty, any trusted key may.
+    pub keys: Vec<String>,
 }
 
 impl Rule {
@@ -73,7 +76,14 @@ impl Rule {
             max_fail: 0,
             require: Vec::new(),
             min_score: None,
+            keys: Vec::new(),
         }
+    }
+
+    /// Whether `key` may sign for this route.
+    #[must_use]
+    pub fn trusts(&self, key: &TrustedKey) -> bool {
+        self.keys.is_empty() || self.keys.iter().any(|id| id == key.id())
     }
 
     /// Whether `attested`, offered by a connector that reports `mcp`,
@@ -208,7 +218,7 @@ impl Admission {
             code: RejectCode::AttestationInvalid,
             reason: e.to_string(),
         };
-        let attested = verify(bundle, &self.keys, &self.limits).map_err(invalid)?;
+        let attested = self.believed(bundle, &rules).map_err(invalid)?;
         if self.revoked.contains(&attested.digest) {
             return Err(invalid(Error::Revoked));
         }
@@ -217,6 +227,21 @@ impl Admission {
                 .map_err(invalid)?;
         }
         Ok(Some(attested.digest))
+    }
+
+    /// The statement in `bundle`, signed by a key every one of `rules`
+    /// trusts; signed only by others, [`Error::Scope`] names the route.
+    fn believed(&self, bundle: &[u8], rules: &[&Rule]) -> Result<Attested, Error> {
+        let trusted = |k: &&TrustedKey| rules.iter().all(|r| r.trusts(k));
+        match verify_among(bundle, self.keys.iter().filter(trusted), &self.limits) {
+            Err(Error::Unsigned) if verify(bundle, &self.keys, &self.limits).is_ok() => {
+                let scoped = rules.iter().find(|r| !r.keys.is_empty());
+                Err(Error::Scope(
+                    scoped.map_or_else(String::new, |r| r.route.clone()),
+                ))
+            }
+            other => other,
+        }
     }
 
     /// Whether the statement with this digest is revoked.

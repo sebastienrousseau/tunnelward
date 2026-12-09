@@ -72,7 +72,7 @@ own logic.
 | Threat | Example | Control | Status |
 | :--- | :--- | :--- | :--- |
 | Spoofing a connector | A rogue connector registers `mcp/payments` | Mutual TLS with an X.509-SVID; the register frame's SPIFFE ID must be the certificate's (`admit.rs`); a route belongs to the identity holding it or to those `[[connectors.owners]]` names (FR-3) | Built: `tw-gateway/tests/ownership.rs`, `admission.rs` |
-| Admitting an untested server | A connector fronts a server nobody reviewed | Admission by a signed passmcp statement about the route's target, recent enough, not revoked (FR-5, ADR 0009); the connector reports its server's name and version (ADR 0017) | Built: `tw-gateway/tests/attestation.rs`, `registration_audit.rs` |
+| Admitting an untested server | A connector fronts a server nobody reviewed | Admission by a signed passmcp statement about the route's target, recent enough, not revoked (FR-5, ADR 0009), signed by a key the route names when it names any (`keys`); the connector reports its server's name and version (ADR 0017) | Built: `tw-gateway/tests/attestation.rs`, `registration_audit.rs`, `tw-attest/tests/rules.rs`, `tw-cli/tests/attest_commands.rs` |
 | Rug pull | A reviewed tool comes back with a rewritten description or schema | Per-tool SHA-256 digests pinned at registration; a new or changed tool, or another server, is replaced with a JSON-RPC error before the agent sees it (ADR 0017) | Built: `tw-connector/tests/pinned.rs` |
 | Tool poisoning | A tool description tells the agent to read a key file | Enforcement outside the model: per-tool policy, deny by default (FR-4), approval of high-impact calls (FR-17). Deterministic checks on tool metadata at registration (ADR 0019): hidden Unicode, instructions, encoded text, links, names. Heuristic: plain polite English instructions can pass ([tool-checks.md](../tool-checks.md)) | Built: `tw-gateway/tests/policy.rs`, `approval.rs`; `tw-mcp/tests/corpus.rs`, `tw-connector/tests/pinned.rs` |
 | Tool squatting and shadowing | Two servers expose `transfer`, or a homoglyph of it | Routes owned by identity. Normalised tool names, one definition per name across route sets, kept routes included (`tw/2`); homoglyph and non-ASCII names refused at the connector (ADR 0019) | Built: `ownership.rs`, `tw-gateway/tests/tools.rs`. A `tw/1` connector sends no names |
@@ -105,7 +105,8 @@ The planned rows above, and:
 - No certificate revocation lists or OCSP: a stolen SVID stays valid
   until it expires (at most one lifetime).
 - passmcp statements name the server, not its tools, so an attestation
-  cannot pin the tool set yet (planned, v0.0.38).
+  cannot pin the tool set yet: it waits for passmcp statements that name
+  each tool's digest (none does as of passmcp v0.0.11).
 - Audit checkpoints are signed but not anchored to an outside timestamp
   authority (RFC 3161, planned, v0.0.38).
 - No formal model of the register handshake or gateway-blind mode.
