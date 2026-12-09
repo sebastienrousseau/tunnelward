@@ -26,6 +26,8 @@ struct Kept {
     spiffe_id: String,
     routes: Vec<String>,
     domains: Vec<String>,
+    /// Its tools, so no other route takes their names meanwhile.
+    tools: Vec<tunnelward_proto::ToolDigest>,
     until: Instant,
 }
 
@@ -61,7 +63,7 @@ impl State {
             spiffe_id: &k.spiffe_id,
             routes: &k.routes,
             domains: &k.domains,
-            tools: &[],
+            tools: &k.tools,
             live: false,
         });
         let admitting = self.reserved.values().map(|r| Holding {
@@ -255,6 +257,7 @@ impl Registry {
             spiffe_id: e.spiffe_id,
             routes: e.routes,
             domains: e.domains,
+            tools: e.tools,
             until,
         }));
         drop(state);

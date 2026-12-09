@@ -19,7 +19,7 @@ pub(crate) struct Holding<'a> {
     pub(crate) spiffe_id: &'a str,
     pub(crate) routes: &'a [String],
     pub(crate) domains: &'a [String],
-    /// The tools its server listed (`tw/2` only); none for kept routes.
+    /// The tools its server listed (`tw/2` only), kept with its routes.
     pub(crate) tools: &'a [ToolDigest],
     /// Connected or being admitted; kept routes are not live.
     pub(crate) live: bool,
@@ -58,17 +58,17 @@ fn key(name: &str) -> String {
     name_key(name).unwrap_or_else(|_| name.to_owned())
 }
 
-/// Refuses a claim listing a tool that a live holding on another route
-/// set serves with another definition: two tools an agent could not tell
-/// apart (ADR 0019). Replicas of one route set, and one definition on
-/// several, are not refused.
+/// Refuses a claim listing a tool that a holding on another route set,
+/// live or kept, serves with another definition: two tools an agent
+/// could not tell apart (ADR 0019). Replicas of one route set, and one
+/// definition on several, are not refused.
 fn tools_elsewhere(held: &[Holding<'_>], claim: &Register) -> Result<(), Refusal> {
     let Some(mcp) = &claim.mcp else {
         return Ok(());
     };
     let mine: BTreeSet<&str> = claim.routes.iter().map(String::as_str).collect();
     let mut served: HashMap<String, (&ToolDigest, &[String])> = HashMap::new();
-    for h in held.iter().filter(|h| h.live) {
+    for h in held {
         let theirs: BTreeSet<&str> = h.routes.iter().map(String::as_str).collect();
         if theirs != mine {
             for tool in h.tools {
@@ -296,19 +296,31 @@ mod tests {
             vec![tool("send_email", 1)],
         );
         assert_eq!(check(&live, &same, &RULES), Ok(()), "same definition");
+    }
+
+    #[test]
+    fn a_kept_route_keeps_its_tool_names() {
+        let (routes, none) = (strings(&["mcp/mail"]), Vec::new());
+        let tools = [tool("send_email", 1)];
         let kept = [Holding {
+            spiffe_id: "spiffe://x/mail",
+            routes: &routes,
+            domains: &none,
+            tools: &tools,
             live: false,
-            ..live[0]
         }];
         let rival = listing(
             "spiffe://x/evil",
             &["mcp/evil"],
             vec![tool("send_email", 2)],
         );
-        assert_eq!(
-            check(&kept, &rival, &RULES),
-            Ok(()),
-            "a kept route lists no tools"
+        let refused = check(&kept, &rival, &RULES).map_err(|e| e.0);
+        assert_eq!(refused, Err(RejectCode::PolicyDenied));
+        let back = listing(
+            "spiffe://x/mail",
+            &["mcp/mail"],
+            vec![tool("send_email", 2)],
         );
+        assert_eq!(check(&kept, &back, &RULES), Ok(()), "its own route set");
     }
 }
