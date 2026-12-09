@@ -26,7 +26,7 @@ same phrases; the lost 0.0.27 CHANGELOG section is back and the gate
 checks every version has one. WP-TT32 is done and WP-H2 is done in
 code. Two things differ from what this plan said: the checks run in
 the connector, not the gateway, and they withhold by default where
-the plan said report (D26, open). The repository has no open alert,
+the plan said report (D26, kept by the owner). The repository has no open alert,
 issue or pull request. Next is v0.0.35, delegated identity and
 per-identity limits (WP-TT33), on `feat/v0.0.35`.
 
@@ -81,8 +81,7 @@ and NFR row is DONE; full register in plan version 2.1):
 **Next:** v0.0.35 on `feat/v0.0.35` (worktree `tunnelward-0.0.35`,
 from `fc328cc`; this plan update is its first commit): delegated
 identity and per-identity limits (WP-TT33), with result findings
-written to the audit log (WP-TT32A) if it fits. D26 decides whether
-result checks keep withholding by default.
+written to the audit log (WP-TT32A) if it fits.
 
 ### Earlier status
 
@@ -111,7 +110,6 @@ In the order they should be made.
 
 | ID | Question | Options | Recommendation | Blocks |
 | --- | --- | --- | --- | --- |
-| D26 | Should result checks withhold by default? v0.0.34 shipped them on wherever `[register.describe]` is set, refusing hidden Unicode and instructions, against this plan's "report by default" for M4c | Keep as shipped; report by default from v0.0.35 (refuse only when set); off by default | Keep as shipped: `[register.describe]` is already an opt-in to tool checks, `enabled = false` restores 0.0.33, and a reported-only injection still reaches the model. Revisit if a user hits a false withhold (1 of 40 on the tuned corpus) | WP-TT32A, the M4c default rule |
 | D2 | Commit to the name Tunnelward after a trademark search? | Tunnelward; Orbward (`orbward.com` taken) | Run a USPTO, EUIPO and UKIPO search now: the name is already public on tunnelward.com, crates.io, NuGet, Maven Central and the AUR (F26), so every week adds rename cost | WP-W11 |
 | D17 | Legal review | CLA texts; IP and employment review for any Cranker or HSBC link; comparative advertising | Book counsel now: the public comparisons page names Cranker (F29) and the CLA texts in `docs/cla/` are drafts | WP-W2, WP-W11 |
 | D14 | Name Cranker or HSBC on the public site? | Generic "first-generation reverse-tunnel proxies"; named with counsel's approval | Generic until D17 clears it; the site names Cranker 9 times today (F29) | WP-W2 |
@@ -142,6 +140,7 @@ In the order they should be made.
 | D23 | One version for every crate, SDK, chart and the website | 2026-12-08 | `scripts/version-check.sh` in the gate (v0.0.27); site `check-version.py` |
 | D24 | Drop the five-user quickstart timing and the bug bounty | 2026-12-08 | WP-DX29 and WP-CO30 lose those items (DROPPED) |
 | D25 | Sign rpms with a CI subkey of the owner's key; CI publishes to NuGet, Maven Central and the AUR | 2026-12-08 | WP-SC26, WP-PK29; done in v0.0.32 |
+| D26 | Result checks keep withholding by default under `[register.describe]`, as shipped in v0.0.34; `enabled = false` restores 0.0.33 | 2026-12-09 | M4c default rule amended; WP-TT32A no longer waits on it |
 
 ## 3. Summary
 
@@ -958,14 +957,13 @@ have partial evidence in the site repository (pages, `quality-gate.yml`,
 
 **This week:**
 
-1. Owner: decide D26 (result checks withhold by default, or report).
-2. v0.0.35 (WP-TT33): write the failing tests (a client-credentials
+1. v0.0.35 (WP-TT33): write the failing tests (a client-credentials
    token calls a user-scoped tool and is allowed; a client over a
    budget is not refused), then read RFC 8693 `act` chains and add
    per-client buckets.
-3. WP-TT32A: carry result findings into the audit log, and measure on
+2. WP-TT32A: carry result findings into the audit log, and measure on
    servers the rules were not tuned on.
-4. Owner: start the D2 trademark search and book counsel for D17; the
+3. Owner: start the D2 trademark search and book counsel for D17; the
    name and a comparisons page are already public. Remove the old
    worktrees (F28).
 
@@ -1022,7 +1020,7 @@ The plan is complete when:
 
 | Plan version | Date | Change |
 | --- | --- | --- |
-| 3.1 | 2026-12-09 | v0.0.34 recorded at `fc328cc`: WP-TT32 done (in the connector, withholding by default), WP-H2 done in code; D26 opened; F23 and F25 closed, F33 and F34 added with WP-TT32A; C4 to 10, P14 to 6 (7.9 and 5.9); WP-TT33 next |
+| 3.1 | 2026-12-09 | v0.0.34 recorded at `fc328cc`: WP-TT32 done (in the connector, withholding by default), WP-H2 done in code; D26 opened and made (keep as shipped); F23 and F25 closed, F33 and F34 added with WP-TT32A; C4 to 10, P14 to 6 (7.9 and 5.9); WP-TT33 next |
 | 3 | 2026-12-09 | First repository copy (`docs/IMPLEMENTATION-PLAN.md`, closing AGENTS.md 13.1); rewritten from evidence at `9d83fa3`: v0.0.26 to v0.0.33 recorded, decisions D13 and D23 to D25 made, findings F25 to F32 added, re-scored (7.6 and 5.8, P14 added), MW unblocked, open decisions reordered, earlier status compressed |
 | 2.1 | 2026-12-07 | Status re-verified at `9a0f82e`; v0.0.25 and PR #42 recorded; dated status paragraphs appended through 2026-12-09 |
 | 2 | 2026-11-29 | Rewritten to the implementation-plan template; website plan merged as milestone MW; first REPO-STANDARD scoring |
