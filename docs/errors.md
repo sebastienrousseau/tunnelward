@@ -391,3 +391,15 @@ a JSON-RPC error, code -32001, with `data.tw_error` this id, and the
 connector keeps the tools it registered. Fix the server's tool, or set
 that kind to `report` once a reviewer has read it; see
 [tool-checks.md](tool-checks.md).
+
+### TW-C011
+
+**Result withheld by the result checks.** With `[register.describe]`
+(ADR 0020), the connector read a `tools/call` result and found
+something `[register.describe.results]` sets to `refuse`: by default,
+hidden Unicode or text addressed to the model, which an answer can carry
+from whatever the tool read. The agent gets a JSON-RPC error, code
+-32001, with `data.tw_error` this id; the message names the kind and a
+JSON pointer, never the text. The connector prints the finding with its
+detail. If the result is fine (a tool that reads security advisories,
+say), set that kind to `report`; see [tool-checks.md](tool-checks.md).

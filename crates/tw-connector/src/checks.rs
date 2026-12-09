@@ -57,6 +57,21 @@ impl Checks {
         }
     }
 
+    /// The default for `tools/call` results (ADR 0020): withhold a
+    /// result with hidden Unicode or text addressed to the model, report
+    /// encoded or unreadable text, and ignore links and names. Results
+    /// are data from anywhere, where links and encoded tokens are
+    /// common; see `docs/tool-checks.md` for the measured rates.
+    #[must_use]
+    pub fn for_results() -> Self {
+        let mut checks = Self::off();
+        checks.set(Kind::HiddenUnicode, Action::Refuse);
+        checks.set(Kind::Instruction, Action::Refuse);
+        checks.set(Kind::Encoded, Action::Report);
+        checks.set(Kind::Unreadable, Action::Report);
+        checks
+    }
+
     /// Sets what a finding of `kind` does.
     pub fn set(&mut self, kind: Kind, action: Action) {
         if let Some(i) = index(kind) {

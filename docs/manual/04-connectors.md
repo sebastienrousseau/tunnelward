@@ -186,6 +186,33 @@ under a name that reads the same (`Send-Email` beside `send_email`),
 unless its `[connectors] unique_tool_names` is `false`. What the checks
 catch and miss: [tool-checks.md](../tool-checks.md).
 
+## Checking what tools answer
+
+A tool's answer reaches the model too, and it carries whatever the tool
+read: a web page, an email, an issue. With `[register.describe]`, the
+connector reads every `tools/call` result before it goes back
+(ADR 0020). A result with hidden Unicode or text addressed to the model
+is withheld: the agent gets error TW-C011, naming the kind and where,
+never the text, and the connector prints the finding as a warning.
+
+```toml
+[register.describe.results]  # these are the defaults; kinds left out are "allow"
+enabled = true
+max_bytes = 1048576          # a larger answer is "unreadable": passed on unread
+hidden_unicode = "refuse"
+instructions = "refuse"
+encoded = "report"
+unreadable = "report"
+```
+
+A tool that reads security advisories or other text quoting attacks will
+have results withheld; set `instructions = "report"` for that connector.
+See what a connector would withhold, from saved answers:
+
+```bash
+tunnelward tools check-results answers.json
+```
+
 ## Gateway-blind routes
 
 For the most sensitive tools, `[blind]` lets agents seal a call's

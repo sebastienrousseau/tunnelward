@@ -6,7 +6,7 @@
 
 [package]
 name = "tw-fuzz"
-version = "0.0.33"
+version = "0.0.34"
 edition = "2024"
 license = "GPL-3.0-only"
 publish = false
@@ -21,6 +21,8 @@ tunnelward-gateway = { path = "../crates/tw-gateway" }
 tunnelward-mcp = { path = "../crates/tw-mcp" }
 tunnelward-identity = { path = "../crates/tw-identity" }
 tunnelward-crypto = { path = "../crates/tw-crypto" }
+# Parses fuzz input as a tools/call result; already in the tree through tunnelward-mcp.
+serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
 
 [workspace]
 

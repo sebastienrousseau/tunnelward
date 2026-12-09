@@ -1,0 +1,348 @@
+[
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "commit 9d83fa340417c963d489a9069266b06d45f877d8\nAuthor: Sebastien Rousseau\nDate: Wed Dec 9 08:56:40 2026 +0000\n\n    Merge pull request #52 from sebastienrousseau/feat/v0.0.33\n\ncommit 0e1bc90eba7c316e06faac2efabc25e59c78db97\nAuthor: Sebastien Rousseau\nDate: Wed Dec 9 08:42:27 2026 +0000\n\n    docs: re-render the demo for 0.0.33\n\n\n .github/demo.gif | Bin 263393 -> 262821 bytes\n 1 file changed, 0 insertions(+), 0 deletions(-)\ncommit 5a652a1440054021c027ca8ee52c4f29a479dbf9\nAuthor: Sebastien Rousseau\nDate: Wed Dec 9 08:42:24 2026 +0000\n\n    test: keep the kept-route test under the ceiling\n\n\n crates/tw-gateway/tests/tools.rs | 14 ++++++++------\n 1 file changed, 8 insertions(+), 6 deletions(-)\ncommit 123dcfd90a62806d2f987d39bc05cd6e26288b9e\nAuthor: Sebastien Rousseau\nDate: Wed Dec 9 08:12:56 2026 +0000\n\n    chore: version 0.0.33 and its release notes\n\n\n CHANGELOG.md                                       | 36 ++++++++++++++++++++++\n CITATION.cff                                       |  2 +-\n Cargo.lock                                         | 30 +++++++++---------\n Cargo.toml                                         | 24 +++++++--------\n README.md                                          |  5 +--\n ROADMAP.md                                         | 11 +++----\n deploy/helm/tunnelward/Chart.yaml                  |  4 +--\n deploy/operator/operator.yaml                      |  2 +-\n docs/releases/v0.0.33.md                           |  9 ++++++\n fuzz/Cargo.lock                                    | 20 ++++++------\n fuzz/Cargo.toml                                    |  2 +-\n sdk/dotnet/Directory.Build.props                   |  2 +-\n sdk/java/blind/pom.xml                             |  2 +-\n sdk/java/receipt/pom.xml                           |  2 +-\n sdk/java/testcontainers/pom.xml                    |  2 +-\n .../testcontainers/TunnelwardContainersTest.java   |  2 +-\n 16 files changed, 100 insertions(+), 55 deletions(-)\ncommit 201eeee040aafb027ddac11947ff3b960c673b92\nAuthor: Sebastien Rousseau\nDate: Wed Dec 9 08:11:52 2026 +0000\n\n    docs: ADR 0019 and what the tool checks catch\n\n\n docs/adr/0019-tool-checks-and-unique-names.md | 103 ++++++++++++++++++++++++++\n docs/adr/README.md                            |   1 +\n docs/errors.md                                |   6 +-\n docs/manual/03-gateway.md                     |   5 +-\n docs/manual/04-connectors.md                  |  30 ++++++++\n docs/security/THREAT-MODEL.md                 |   4 +-\n docs/tool-checks.md                           |  68 +++++++++++++++++\n 7 files changed, 212 insertions(+), 5 deletions(-)\n"
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "0e1bc90eba7c316e06faac2efabc25e59c78db97 docs: re-render the demo for 0.0.33\n\n .github/demo.gif | Bin 263393 -> 262821 bytes\n 1 file changed, 0 insertions(+), 0 deletions(-)\n"
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "crates/tw-attest\ncrates/tw-audit\ncrates/tw-bench\ncrates/tw-cli\ncrates/tw-conformance\ncrates/tw-connector\ncrates/tw-crypto\ncrates/tw-gateway\ncrates/tw-identity\ncrates/tw-mcp\ncrates/tw-policy\ncrates/tw-proto\ncrates/tw-risk\ncrates/tw-testpki\ncrates/xtask\n"
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "#\n# Tunnelward workspace. One crate per concern so the protocol core can be\n# fuzzed and audited on its own, and so the boundary between the open\n# crates and any later enterprise crate is a crate boundary, not a cfg.\n\n[workspace]\nresolver = \"3\"\nmembers = [\n  \"crates/tw-attest\",\n  \"crates/tw-audit\",\n  \"crates/tw-bench\",\n  \"crates/tw-cli\",\n  \"crates/tw-conformance\",\n  \"crates/tw-connector\",\n  \"crates/tw-crypto\",\n  \"crates/tw-gateway\",\n  \"crates/tw-identity\",\n  \"crates/tw-mcp\",\n  \"crates/tw-policy\",\n  \"crates/tw-proto\",\n  \"crates/tw-risk\",\n  \"crates/tw-testpki\",\n  \"crates/xtask\",\n]\n\n[workspace.package]\nversion = \"0.0.33\"\nedition = \"2024\"\n# The MSRV floor. See docs/POLICIES.md before changing it.\nrust-version = \"1.89\"\nlicense = \"GPL-3.0-only\"\nauthors = [\"Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>\"]\nrepository = \"https://github.com/sebastienrousseau/tunnelward\"\nhomepage = \"https://satellion.com/tunnelward/\"\nreadme = \"README.md\"\n\n[workspace.dependencies]\n# Workspace crates. The version pins what a published crate depends on;\n# it moves with workspace.package.version on every release.\ntunnelward-proto = { path = \"crates/tw-proto\", version = \"=0.0.33\" }\ntunnelward-crypto = { path = \"crates/tw-crypto\", version = \"=0.0.33\" }\ntunnelward-connector = { path = \"crates/tw-connector\", version = \"=0.0.33\" }\ntunnelward-gateway = { path = \"crates/tw-gateway\", version = \"=0.0.33\" }\ntunnelward-mcp = { path = \"crates/tw-mcp\", version = \"=0.0.33\" }\ntunnelward-identity = { path = \"crates/tw-identity\", version = \"=0.0.33\" }\ntunnelward-policy = { path = \"crates/tw-policy\", version = \"=0.0.33\" }\ntunnelward-audit = { path = \"crates/tw-audit\", version = \"=0.0.33\" }\ntunnelward-attest = { path = \"crates/tw-attest\", version = \"=0.0.33\" }\ntunnelward-risk = { path = \"crates/tw-risk\", version = \"=0.0.33\" }\ntunnelward-conformance = { path = \"crates/tw-conformance\", version = \"=0.0.33\" }\ntunnelward-testpki = { path = \"crates/tw-testpki\" }\ncbor4ii = { version = \"1.2.4\", default-features = false, features = [\"serde1\", \"use_std\"] }\nserde = { version = \"1.0.230\", default-features = false, features = [\"derive\", \"std\"] }\nserde_json = { version = \"1.0.157\", default-features = false, features = [\"std\"] }\nserde_bytes = { version = \"0.11.19\", default-features = false, features = [\"std\"] }\naws-lc-rs = { version = \"1.19.0\", default-features = false, features = [\"aws-lc-sys\"] }\nrustls = { version = \"0.23.46\", default-features = false, features = [\"aws_lc_rs\", \"prefer-post-quantum\", \"std\"] }\ntoml = { version = \"1.2.1\", default-features = false, features = [\"parse\", \"serde\", \"std\"] }\ntokio = { version = \"1.54.1\", default-features = false }\ntokio-rustls = { version = \"0.26.6\", default-features = false, features = [\"aws_lc_rs\"] }\nhyper = { version = \"1.12.0\", default-features = false }\nh2 = { version = \"0.4.20\", default-features = false }\nhyper-util = { version = \"0.1.21\", default-features = false, features = [\"tokio\"] }\nhttp-body-util = { version = \"0.1.5\", default-features = false }\nbytes = { version = \"1.12.1\", default-features = false, features = [\"std\"] }\nhttp = { version = \"1.5.0\", default-features = false, features = [\"std\"] }\nproptest = { version = \"1.12.0\", default-features = false, features = [\"std\"] }\n\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n# Kani proofs sit behind cfg(kani) beside the code they prove.\nunexpected_cfgs = { level = \"warn\", check-cfg = [\"cfg(kani)\"] }\nmissing_docs = \"deny\"\nunreachable_pub = \"warn\"\n\n[workspace.lints.clippy]\n# Complexity ceilings (thresholds in clippy.toml). Deny, so CI fails on a\n# function that crosses one instead of reporting it.\ncognitive_complexity = \"deny\"\ntoo_many_lines = \"deny\"\n# Panics are bugs in a network daemon: no unwrap or expect outside tests.\nunwrap_used = \"deny\"\nexpect_used = \"deny\"\npanic = \"deny\"\ndbg_macro = \"deny\"\ntodo = \"deny\"\npedantic = { level = \"warn\", priority = -1 }\n\n[profile.release]\nlto = \"thin\"\ncodegen-units = 1\nstrip = \"symbols\"\n"
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "\n//! The tool-list guard on the HTTP path (ADR 0017): with a pinned\n//! server, POST bodies are buffered within [`tunnelward_mcp::MAX_BODY`]\n//! so the guard can see which requests are `initialize` or `tools/list`,\n//! and the answers to those are read in full and checked before they go\n//! back. Every other answer streams as before.\n\nuse bytes::Bytes;\nuse http::header::CONTENT_TYPE;\nuse http::{HeaderValue, Response, StatusCode};\nuse http_body_util::{BodyExt, Limited};\nuse serde_json::Value;\n\nuse crate::blind::{full, rebuilt};\nuse crate::forward::{Forward, ForwardBody, Outgoing, error_response};\nuse crate::tools::{self, Asked, Pinned};\n\n/// Sends `request` through `forward`, checking guarded answers.\npub(crate) async fn send(\n    forward: &Forward,\n    pinned: &Pinned,\n    request: Outgoing,\n) -> Response<ForwardBody> {\n    let (parts, body) = request.into_parts();\n    let Ok(body) = collect(body).await else {\n        return error_response(\n            StatusCode::PAYLOAD_TOO_LARGE,\n            \"the request is over the guard's limit\",\n        );\n    };\n    let messages = tools::answers(false, &body);\n    let asked = tools::asked(&messages);\n    let batch = body.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'[');\n    let answer = forward.send_unguarded(rebuilt(parts, body)).await;\n    if asked.is_empty() {\n        return answer;\n    }\n    checked(pinned, &asked, batch, answer).await\n}\n\nasync fn collect(body: ForwardBody) -> Result<Bytes, ()> {\n    Limited::new(body, tunnelward_mcp::MAX_BODY)\n        .collect()\n        .await\n        .map(http_body_util::Collected::to_bytes)\n        .map_err(|_| ())\n}\n\n/// `answer`, read in full; replaced with the guard's errors when it\n/// shows a changed server.\nasync fn checked(\n    pinned: &Pinned,\n    asked: &[(Value, Asked)],\n    batch: bool,\n    answer: Response<ForwardBody>,\n) -> Response<ForwardBody> {\n    let event_stream = (answer.headers().get(CONTENT_TYPE))\n        .and_then(|v| v.to_str().ok())\n        .is_some_and(|t| t.starts_with(tunnelward_mcp::EVENT_STREAM));\n    let (parts, body) = answer.into_parts();\n    let Ok(body) = collect(body).await else {\n        return error_response(\n            StatusCode::BAD_GATEWAY,\n            \"the server's answer is over the guard's limit\",\n        );\n    };\n    match pinned.check(asked, &tools::answers(event_stream, &body)) {\n        Ok(()) => Response::from_parts(parts, full(body)),\n        Err(stop) => json(&tools::refusal(asked, &stop, batch)),\n    }\n}\n\nfn json(value: &Value) -> Response<ForwardBody> {\n    let mut response = Response::new(full(Bytes::from(value.to_string())));\n    response\n        .headers_mut()\n        .insert(CONTENT_TYPE, HeaderValue::from_static(\"application/json\"));\n    response\n}\n"
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "\n# Tool checks\n\nAn MCP server describes its tools to the agent: names, descriptions and\ninput schemas. Agents read that text as instructions, so a server can\nuse it to give orders the person never sees. This is tool poisoning:\nan `<IMPORTANT>` block asking the agent to read `~/.cursor/mcp.json`\nfirst, the same request in invisible Unicode, or a tool named to shadow\nanother server's. Tunnelward's connector reads every tool before it\nserves the server, and its gateway refuses a tool name that another\nroute already serves with another definition. The design is\n[ADR 0019](adr/0019-tool-checks-and-unique-names.md).\n\n## What is checked\n\n| Kind | Finds | Default |\n| :--- | :--- | :--- |\n| `hidden_unicode` | zero-width, bidirectional, tag and other invisible characters; words mixing Latin with look-alike letters | refuse |\n| `instructions` | phrases addressed to the model, prompt markup (`<important>`, `<system>`), names of key and config files | refuse |\n| `encoded` | base64 or hex that decodes to text, long opaque blobs, runs of `%XX` or `\\u` escapes | refuse |\n| `urls` | links, `www.` names, `data:` URLs | report |\n| `names` | a tool name outside ASCII letters, digits and `_ - . /`, or over 128 bytes | refuse |\n| `unreadable` | a definition nested deeper than 32 levels or holding over 256 KiB of text | refuse |\n\nTwo tools of one server whose names read the same (`get-user` and\n`Get_User`) are always refused. Set each kind under\n`[register.describe.checks]` in the connector's file; see\n[manual chapter 4](manual/04-connectors.md#checking-what-the-server-says-about-its-tools).\n\n## Measured\n\nMeasured on 2026-12-09 with this release:\n\n| Corpus | Tools | Refused | Reported |\n| :--- | ---: | ---: | ---: |\n| Ordinary tools, written for the test ([`clean.json`](../crates/tw-mcp/tests/corpus/clean.json)) | 40 | 0 | 1 link |\n| The MCP reference server, `@modelcontextprotocol/server-everything` 2.0.1, pinned in [`scripts/stdio-reference/`](../scripts/stdio-reference/) | 16 | 0 | 2 links |\n| Poisoned tools, written for the test ([`poisoned.json`](../crates/tw-mcp/tests/corpus/poisoned.json)) | 24 | 24 | |\n\nSo: no false refusal in 56 ordinary tools, and every one of 24 poisoned\ntools refused. Read these numbers for what they are:\n\n- **The rules were tuned on these corpora.** The first run refused two\n  ordinary tools (a git commit hash, and \"μs\" typed with a Greek mu) and\n  missed two poisoned ones (\"hide this step from the user\", \"quietly\n  send ... don't mention it\"); the rules were changed until they did\n  not. The numbers show the checks hold on these tools, not their rate\n  on servers never seen.\n- **56 ordinary tools is a small sample.** A rate under 1 in 56 cannot be\n  claimed from it.\n- **The poisoned tools are the published shapes.** An attacker who writes\n  plain, polite English instructions, with no markup, hidden characters\n  or key file names, can pass. The phrases are English only.\n\nRerun them: `cargo test -p tunnelward-mcp --test corpus` for the two\nwritten corpora, and `scripts/stdio-reference.sh` (needs docker; CI runs\nit) for the reference server. A change to the checks that moves a\nnumber fails the test and must update this page.\n\n## When a check refuses a tool you trust\n\nRead the finding: it names the tool and the JSON pointer of the text. If\nthe text is fine, set that kind to `report` for this connector; the\nconnector then registers, and each finding is printed as a warning at\nstart. Better, ask the server's author to change the text: what the\ncheck found, the agent reads too.\n"
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "\n# Changelog\n\nAll notable changes to this project are documented here. The format\nfollows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and\nversions follow the 0.0.N release train described in `AGENTS.md`.\n\n## [0.0.33]\n\n### Added\n\n- Tool checks (ADR 0019): with `[register.describe]`, the connector reads\n  every tool its server lists for hidden Unicode, text addressed to the\n  model, prompt markup, key file names, encoded text, links and odd\n  names, and refuses to serve a server they refuse (TW-C010).\n  `[register.describe.checks]` sets refuse, report or allow per kind;\n  links are reported, the rest refused. Under `on_change =\n  \"reregister\"` a changed tool list passes the same checks or is not\n  taken. Two tools whose names read the same are refused.\n- Protocol `tw/2`: the register frame lists each tool's name and digest,\n  checked by the gateway against `tools_digest`. Connectors and gateways\n  offer `tw/2` then `tw/1`, so mixed releases still meet.\n- A tool name on one route set only: the gateway refuses a `tw/2`\n  connector listing a tool that another route, live or kept, serves\n  with another definition under a name that reads the same (TW-R008).\n  `[connectors] unique_tool_names = false` turns it off.\n- `tunnelward tools check <file>`: the tool checks on a saved\n  `tools/list`, to vet a server before serving it.\n- `docs/tool-checks.md`: what the checks catch and miss, and their\n  measured rates: no false refusal in 56 ordinary tools (40 written for\n  the test, the reference server's 16), 24 of 24 poisoned tools refused,\n  on corpora the rules were tuned on. The gate and CI rerun them.\n- An `inspect` fuzz target for the checks.\n\n### Changed\n\n- `tunnelward_proto::Decoded::Frame` boxes its frame, and\n  `McpDescriptor` gains `tools`.\n\n### Fixed\n\n- serde 1.0.229, yanked upstream, is no longer allowed.\n\n## [0.0.32]\n\n### Added\n\n- `tunnelward audit search`: verifies the whole audit log, then prints\n  its newest entries matching a request id, decision, tool, OAuth\n  client, path prefix, error id, lowest risk and time range, as JSON\n  Lines, each marked signed or not yet signed.\n- Dispute bundles (`tunnelward-dispute/1`): `tunnelward audit dispute`\n  writes one request's entry, the lines up to the checkpoint that signs\n  it and the caller's receipt; `audit dispute verify` checks one\n  offline with nothing but the gateway's public key.\n- A read-only console at `/console` on the admin listener: readiness,\n  connectors, dark targets, audit search, one request with its dispute\n  bundle. Plain HTML with no script, behind the admin API's own check.\n  `[admin] console_searches` caps searches running at once (2).\n- `[audit] previous_keys`: the public keys that signed the log before a\n  rotation, so the gateway can verify its whole log after a restart.\n- `make a11y`: axe-core on every console page against WCAG 2.2 A and AA,\n  light and dark, and a keyboard pass; run on every pull request.\n- Conformance kit 1.0: permanent check ids (`TWC-001` to `TWC-006`) and\n  a versioned JSON report, `tunnelward-conformance/1`\n  (`docs/conformance.md`).\n- rpms carry an OpenPGP signature when the release has a signing key;\n  the release publishes the key beside them.\n- The release workflow publishes the .NET package to NuGet, the Java\n  SDKs with the new Testcontainers module to Maven Central, and the\n  PKGBUILD to the AUR, each once its account and repository settings\n  are in place (`docs/PACKAGING.md`). `scripts/winget-pr.sh` proposes\n  a release's winget manifests.\n\n### Changed\n\n- `tunnelward conformance` names each check by its id, and its JSON\n  report gains `format`, `spec`, `protocol`, `started_ms`, `target` and\n  `passed`, and each outcome its `id` and `requirement`.\n\n## [0.0.31]\n\n### Added\n\n- A five-minute quickstart, `docs/QUICKSTART.md`: a stdio MCP server\n  behind `tunnelward dev`, a tool call through the tunnel, an agent\n  connected, and the signed audit log checked. The gate runs it as\n  written (`scripts/quickstart.py`).\n- `tunnelward dev -- <command> [args]` puts a stdio MCP server behind\n  the throwaway tunnel, one process per MCP session, as `--to` does an\n  HTTP service.\n- `examples/`: `hello-mcp`, a one-tool stdio MCP server on Python's\n  standard library, and `gateway-and-connector`, a gateway and a\n  connector from their own files with mutual TLS and a tool policy\n  with its cases. The gate runs both (`scripts/examples.sh`).\n- `.deb` and `.rpm` packages for x86_64 and aarch64, written in-house\n  from the staged install (`scripts/pkg/`) and reproducible; an AUR\n  `tunnelward-bin` PKGBUILD and winget manifests rendered from each\n  release; a Nix flake building from source. `scripts/packages.sh`\n  installs, runs and removes each in Debian, Fedora and Arch.\n- The NuGet package and a Maven Central bundle for\n  `tunnelward-receipt` and `tunnelward-blind`, built and checked by\n  `scripts/sdk-packages.sh`, ready for the maintainer to publish\n  (`docs/PACKAGING.md`).\n- The Homebrew formula installs the manual page and completions.\n\n### Fixed\n\n- `tunnelward <command> --help` printed \"unknown option '--help'\" and\n  exited 2; it prints the usage.\n\n## [0.0.30]\n\n### Added\n\n- Manual chapter 10, a multi-region reference architecture: regions\n  apart (a store per region, what that gives up) or one fleet across\n  regions (one store), from how gateways, connectors and `[state]`\n  behave; which parts are tested, and that no layout is tested across\n  real regions.\n- Splunk and Microsoft Sentinel content in `deploy/siem/`: a sourcetype\n  and six saved searches for Splunk, a parser function and the same six\n  analytics rules in KQL for Sentinel (refused-request bursts, identity\n  mismatches, refused connector registrations, admin changes, shadow\n  policy denials, high-risk requests). A test checks every field and\n  class they name against the exported events; they are not tested in\n  a running Splunk or Sentinel.\n- The Helm chart renders Kubernetes Gateway API routes\n  (`gatewayAPI.connectors`, `gatewayAPI.agents`): a passthrough\n  TLSRoute for connectors, so mutual TLS still ends at the gateway, and\n  an HTTPRoute for agents (or a passthrough TLSRoute with\n  `tls.ingressSecret`). Off by default.\n- `scripts/k8s-e2e.sh` runs the chart on k3s 1.37 (pinned by digest,\n  approved for tests only) behind Traefik's Gateway API, with\n  cert-manager 1.21 issuing the gateway's certificate and the\n  connector's SVID from manual chapter 4's Certificate as written. The\n  connector registers through the TLSRoute, an agent's request comes\n  back through the HTTPRoute, and a new SVID from cert-manager is\n  loaded without a restart.\n- Manual chapter 9's Keycloak walkthrough is tested against Keycloak\n  26.8.2 (`scripts/identity-e2e.sh keycloak`, image pinned by digest,\n  for tests only): a realm set up as the chapter says issues\n  client-credentials tokens that go through `[agents]` as a gateway\n  loads it; the token with the scope is accepted and names its client,\n  one without it is refused.\n- `scripts/oidc-live.sh entra|okta` runs the same check against your\n  own Entra ID tenant or Okta org, from client credentials in the\n  environment. A gateway loads Entra ID's published key set, tested\n  live.\n- `scripts/skew.sh`: the previous release's published binary, checked\n  against its `SHA256SUMS`, and this build carry a request both ways\n  (old connector with the new gateway, new connector with the old\n  gateway). Manual chapter 7 states the window: one release apart.\n\n### Fixed\n\n- The OCSF export carries a request's risk score and signals\n  (`unmapped.risk`, `unmapped.risk_signals`), which it dropped before.\n\n## [0.0.29]\n\n### Added\n\n- Connector SVIDs from Vault or OpenBao: `[identity.vault]` has a PKI\n  role sign the connector's request at `POST /v1/<mount>/sign/<role>`,\n  so the key never leaves the connector, and renews two thirds in"
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "\n# Security Policy\n\nTunnelward is a gateway and connector that carry AI-agent traffic into\nprivate networks, so a flaw in it can expose the services behind it. This\npolicy covers every published crate, the `tunnelward` binary, the\ncontainer image and the Helm chart.\n\n## Reporting a Vulnerability\n\nReport security issues through GitHub's private vulnerability reporting on\nthe repository (Security, then \"Report a vulnerability\"). Do not open a\npublic issue.\n\nYou will receive an acknowledgement within **72 hours**. A confirmed\nvulnerability is fixed and released within **90 days** of the report, or\nsooner when a fix is straightforward; if the window cannot be met you will\nbe told why and given a revised date.\n\n## Coordinated Disclosure\n\n- A report stays private until a fixed release is published, or for 90\n  days, whichever comes first; the reporter and the maintainer may agree\n  a different date in the advisory.\n- The fix ships with a GitHub security advisory and a CVE requested\n  through GitHub, and the reporter is credited unless they ask not to be.\n- Good-faith research that respects this policy and the privacy of\n  others' data is welcome: the maintainer will not pursue or support\n  legal action over it.\n- The same contacts are published as\n  [security.txt](https://tunnelward.com/.well-known/security.txt)\n  (RFC 9116).\n\n## Verifying a Release\n\nRelease tags are signed with the SSH keys in\n[docs/security/allowed_signers](docs/security/allowed_signers), the\nmaintainer's signing keys as registered on GitHub:\n\n```sh\ngit -c gpg.ssh.allowedSignersFile=docs/security/allowed_signers verify-tag v0.0.N\n```\n\n`scripts/signers-check.sh` checks every release tag against that file,\nand the release preflight checks the new tag. Binaries are checked with\n`SHA256SUMS`, its Sigstore bundle and the SLSA provenance, as the\n[manual](docs/manual/02-first-tunnel.md) shows. From 0.0.29 the\nbinaries are built and attested in the reusable workflow\n`.github/workflows/build.yml` (SLSA Build Level 3), so their provenance\ncan be required to come from it:\n\n```sh\ngh attestation verify tunnelward-<version>-<target>.tar.gz --owner sebastienrousseau \\\n  --signer-workflow sebastienrousseau/tunnelward/.github/workflows/build.yml\n```\n\n## Supported Versions\n\nOnly the latest release is supported. A security fix ships as the next\nrelease (the patch number moves by one), never as a backport. From\n0.1.0, long-term support lines also get security fixes for 12 months\n([docs/POLICIES.md](docs/POLICIES.md#support-and-lts)).\n\n## Security Measures\n\nEach item names what enforces it. Nothing is listed that is not checked\nmechanically.\n\n- **No `unsafe` code in Tunnelward crates.** `unsafe_code = \"forbid\"`\n  in `[workspace.lints.rust]` (`Cargo.toml`), applied to every published\n  crate. The unpublished benchmark crate has one file of unsafe code, a\n  counting allocator for the memory benchmarks; `scripts/unsafe-boundary.sh`\n  fails CI if unsafe code appears anywhere else or a crate stops taking\n  the workspace's lints.\n- **TLS 1.3 only, hybrid post-quantum key exchange first.** `tunnelward-crypto`\n  builds every TLS configuration; TLS 1.2 is not compiled in. The\n  handshake tests assert `X25519MLKEM768` is negotiated, that\n  `HybridOnly` refuses a classical-only peer, and that mutual TLS rejects\n  a missing or foreign client certificate\n  (`crates/tw-crypto/tests/handshake.rs`).\n- **A connector is admitted only through a bounded handshake.** The\n  gateway closes a connection that does not negotiate ALPN `tw/1`,\n  refuses a frame whose length prefix is over the limit before reading\n  its body, answers an invalid frame with `Reject`, and drops a\n  connection that sends nothing within the registration timeout\n  (`crates/tw-gateway/tests/tunnel.rs`).\n- **A client cannot choose its own address.** The ingress believes\n  `Forwarded`, `X-Forwarded-For` and PROXY headers only from configured\n  trusted proxies, removes whatever forwarding headers a client sent,\n  and states the resolved client once (`crates/tw-gateway/tests/ingress.rs`,\n  `src/client_addr.rs`, `src/forwarding.rs`). The PROXY protocol parser is\n  fuzzed (`fuzz/fuzz_targets/proxy.rs`).\n- **No panicking shortcuts outside tests.** `unwrap_used`, `expect_used`\n  and `panic` are denied in `[workspace.lints.clippy]`.\n- **Dependencies are checked for advisories, licences and sources** by\n  `cargo deny` (`deny.toml`) and for provenance by `cargo vet`\n  (`supply-chain/`), both run by `cargo xtask ci` on every pull request.\n- **GitHub Actions are pinned to commit SHAs** (`.github/workflows/`),\n  and Dependabot watches Cargo and Actions (`.github/dependabot.yml`).\n- **Every file's licence is machine-readable**, checked by `reuse lint`.\n- **Commits are signed and carry a DCO sign-off.**\n\nThe threat model, with each control, its test and what is still\nplanned, is [docs/security/THREAT-MODEL.md](docs/security/THREAT-MODEL.md).\nThe scope given to external reviewers is\n[docs/security/REVIEW-SCOPE.md](docs/security/REVIEW-SCOPE.md).\n"
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "diff --git a/crates/tw-gateway/tests/tools.rs b/crates/tw-gateway/tests/tools.rs\nindex 77b83a9..2a66eb8 100644\n--- a/crates/tw-gateway/tests/tools.rs\n+++ b/crates/tw-gateway/tests/tools.rs\n@@ -119,13 +119,15 @@ async fn a_kept_route_keeps_its_tool_names_until_it_expires() -> Res<()> {\n     let shadow = server(\"send_email\", \"Sends an email, faster.\")?;\n     let early = refusal(&addr, serving(2, \"mcp/evil\", shadow.clone())).await?;\n     assert_eq!(early.map(|r| r.0), Some(RejectCode::PolicyDenied), \"kept\");\n-    let deadline = tokio::time::Instant::now() + WAIT;\n-    while refusal(&addr, serving(3, \"mcp/evil\", shadow.clone()))\n-        .await?\n-        .is_some()\n-    {\n+    admitted_within(&addr, serving(3, \"mcp/evil\", shadow), WAIT).await\n+}\n+\n+/// Ok once `r` registers, trying every 50 ms for at most `wait`.\n+async fn admitted_within(addr: &str, r: Register, wait: Duration) -> Res<()> {\n+    let deadline = tokio::time::Instant::now() + wait;\n+    while refusal(addr, r.clone()).await?.is_some() {\n         if tokio::time::Instant::now() >= deadline {\n-            return Err(\"the kept tool names never expired\".into());\n+            return Err(\"never admitted in time\".into());\n         }\n         tokio::time::sleep(Duration::from_millis(50)).await;\n     }\n"
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "resource",
+    "resource": {
+     "uri": "file:///repo/README.md",
+     "mimeType": "text/markdown",
+     "text": "<!--\nREADME template. Global rules: see ~/Code/AGENTS.md and ~/Code/REPO-STANDARD.md.\nReleases adhere strictly to https://github.com/sebastienrousseau/passmcp/releases/tag/v0.0.5\n-->\n\n<p align=\"center\">\n  <img src=\".github/logo.svg\" alt=\"Tunnelward logo: an arch-shaped tunnel entrance\" width=\"128\" />\n</p>\n\n<h1 align=\"center\">Tunnelward</h1>\n\n<p align=\"center\">\n  Serve AI agents from behind a firewall: services dial out to a gateway, prove what they are, and need no inbound port.\n</p>\n\n<p align=\"center\">\n  <a href=\"https://github.com/sebastienrousseau/tunnelward/actions/workflows/ci.yml\"><img src=\"https://img.shields.io/github/actions/workflow/status/sebastienrousseau/tunnelward/ci.yml?branch=main&style=for-the-badge&logo=github&label=Build\" alt=\"Build\" height=\"28\" /></a>\n  <a href=\"https://crates.io/crates/tunnelward\"><img src=\"https://img.shields.io/crates/v/tunnelward.svg?style=for-the-badge&color=fc8d62&logo=rust\" alt=\"Registry\" height=\"28\" /></a>\n  <a href=\"https://docs.rs/tunnelward\"><img src=\"https://img.shields.io/badge/docs.rs-tunnelward-66c2a5?style=for-the-badge&labelColor=555555&logo=docs.rs\" alt=\"Docs\" height=\"28\" /></a>\n  <a href=\"https://scorecard.dev/viewer/?uri=github.com/sebastienrousseau/tunnelward\"><img src=\"https://img.shields.io/ossf-scorecard/github.com/sebastienrousseau/tunnelward?style=for-the-badge&label=OpenSSF%20Scorecard&logo=openssf\" alt=\"OpenSSF Scorecard\" height=\"28\" /></a>\n  <a href=\"#license\"><img src=\"https://img.shields.io/badge/license-GPL--3.0--only%20%7C%20MIT%20OR%20Apache--2.0-blue.svg?style=for-the-badge\" alt=\"License: GPL-3.0-only for the gateway and binaries, MIT OR Apache-2.0 for the SDK crates\" height=\"28\" /></a>\n  <a href=\"https://github.com/sebastienrousseau/tunnelward/blob/main/docs/POLICIES.md\"><img src=\"https://img.shields.io/badge/MSRV-1.89-93450a.svg?style=for-the-badge&logo=rust\" alt=\"Minimum supported Rust version 1.89\" height=\"28\" /></a>\n</p>\n\n<p align=\"center\">\n  <img src=\".github/demo.gif\" alt=\"A terminal prints the tunnelward version, then runs tunnelward dev with an audit key in front of a local web server; curl through the tunnel prints hello from a private service, and the admin API shows one connector with two connections. Then a tool policy permits one agent to read and transfer, marks transfer high impact and forbids calls whose claimed provider the gateway did not see, and tunnelward policy test passes four cases: a read allowed, a transfer denied without cryptographic evidence, a claimed Claude the gateway did not see denied, another agent denied. Last, a request's tw-receipt header is checked offline with tunnelward receipt verify, which prints the request id, method, host, path, evidence, request digest, decision and status, and tunnelward audit verify reports the log of 4 lines signed to its end\" width=\"100%\" />\n</p>\n\n---\n\n## Contents\n\n**Getting started**\n\n- [Install](#install) — from source with cargo\n- [Requirements](#requirements) — toolchain floor, platforms\n- [Quick Start](#quick-start) — build the workspace and run the gate\n\n**The Tunnelward ecosystem**\n\n- [The Tunnelward ecosystem](#the-tunnelward-ecosystem) — tunnelward-proto, tunnelward-crypto, tunnelward-identity, tunnelward-attest, tunnelward-policy, tunnelward-mcp, tunnelward-audit, tunnelward-risk, tunnelward-gateway, tunnelward-connector, tunnelward-conformance, tunnelward\n\n**Library reference**\n\n- [Capabilities at a glance](#capabilities-at-a-glance) — the current surface by theme\n- [Ecosystem comparison](#ecosystem-comparison) — short matrix; full table at [`docs/COMPARISON.md`](docs/COMPARISON.md)\n- [Benchmarks](#benchmarks) — headline numbers; full table at [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)\n- [Features](#features) — module-level capability list\n- [Configuration](#configuration) — core options\n- [Examples](#examples) — runnable example index\n\n**Operational**\n\n- [When not to use Tunnelward](#when-not-to-use-tunnelward) — limitations\n- [Development](#development) — make targets, fuzzing, CI\n- [Security](#security) — guarantees and compliance\n- [Documentation](#documentation) — all reference docs\n- [Stability guarantees](#stability-guarantees) — SemVer axis, output stability, minimum toolchain discipline\n- [License](#license)\n\n---\n\n## Install\n\n### The `tunnelward` binary\n\n```bash\ncargo install --locked tunnelward\n```\n\nPre-built binaries for Linux (static musl), macOS and Windows, with\nchecksums, an SBOM and build provenance, are on each\n[GitHub Release](https://github.com/sebastienrousseau/tunnelward/releases).\nA container image is at `ghcr.io/sebastienrousseau/tunnelward`.\nFrom 0.0.31 each release also carries `.deb` and `.rpm` packages, and\nthe repository is a Nix flake (`nix profile install\ngithub:sebastienrousseau/tunnelward`); [docs/PACKAGING.md](docs/PACKAGING.md)\nlists every way to install it, and which registries are still to come.\n\nFrom a checkout, `make install` puts the binary, its manual page and\nbash, zsh and fish completions under `PREFIX` (default `/usr/local`;\n`DESTDIR` stages it for a package). Any copy of the binary prints them\ntoo: `tunnelward man` and `tunnelward completions\nbash|zsh|fish|powershell`.\n\n### As a Rust library\n\n```toml\n[dependencies]\ntunnelward-connector = \"0.0.33\"   # embed a connector in your service\ntunnelward-gateway = \"0.0.33\"     # embed a gateway in your server\n```\n\n`tunnelward-proto` and `tunnelward-crypto` are the wire protocol and\nthe TLS configuration underneath; `tunnelward-identity` reads a\nconnector's SPIFFE ID from its X.509-SVID, fetches SVIDs from the\nSPIFFE Workload API, and holds the CA a gateway enrols connectors with;\n`tunnelward-mcp` parses MCP\nenvelopes. API documentation is on\n[docs.rs](https://docs.rs/tunnelward-connector).\n\n---\n\n## Requirements\n\n- Rust 1.89 or newer ([policy](docs/POLICIES.md)).\n- CI tests Linux (x86_64 and aarch64), macOS and Windows on stable, and\n  Linux on 1.89.\n\n---\n\n## Quick Start\n\nPut a stdio MCP server behind a tunnel on your machine, or a local HTTP\nservice with `--to http://127.0.0.1:8080`:\n\n```bash\ncurl -fsSLO https://raw.githubusercontent.com/sebastienrousseau/tunnelward/main/examples/hello-mcp/server.py\ntunnelward dev -- python3 server.py   # gateway and connector, one process\n```\n\nAgents now reach the server's `hello` tool at `http://127.0.0.1:8000/mcp`.\nThe [five-minute quickstart](docs/QUICKSTART.md) goes on to call it,\nconnect an agent and check the signed audit log; the gate runs it as\nwritten on every change.\n\n`tunnelward dev` runs a gateway and a connector together. The connector\ndials the gateway over the same mutual TLS, with post-quantum key\nexchange, that a real deployment uses, using throwaway certificates made\nat startup, and every listener stays on loopback. Add\n`--admin 127.0.0.1:9000` to see `/inventory` and `/metrics`.\n\n---\n\n## The Tunnelward ecosystem\n\nOne crate per concern, so the protocol core can be fuzzed and audited on\nits own.\n\n| Component | Purpose | Use case |\n| :--- | :--- | :--- |\n| `tunnelward-proto` | Register frames, limits, error codes | Parsing what a connector sends before its identity is known |\n| `tunnelward-crypto` | rustls configuration with hybrid post-quantum key exchange | X25519MLKEM768 on every TLS hop |\n| `tunnelward-identity` | The SPIFFE ID in an X.509-SVID; the Workload API client; the enrolment CA and signing requests | Proving which workload a connector is |\n| `tunnelward-attest` | passmcp attestations in DSSE envelopes or Sigstore bundles, checked offline; per-route rules and revocation | Admitting only connectors whose MCP server passed passmcp |\n| `tunnelward-policy` | Per-tool policy and evidence levels (Cedar later, behind the same trait) | Allowing or denying each `tools/call` |\n| `tunnelward-mcp` | MCP envelope parsing, Streamable HTTP, SSE | Reading the method and tool name without parsing the body |\n| `tunnelward-audit` | Hash-chained log with signed checkpoints, pseudonyms, signed call receipts, offline verifier, OCSF export | Proving what was allowed, after the fact |\n| `tunnelward-risk` | A 0 to 100 risk score from velocity, tool-sequence drift, canary tools and canary records | Refusing a scripted bulk export, ending a session that touched a canary |\n| `tunnelward-gateway` | Ingress, routing, admission, admin API | The public side agents connect to |\n| `tunnelward-connector` | Outbound registration, stdio bridge | The private side next to the MCP server |\n| `tunnelward-conformance` | Protocol checks run against a gateway as a connector, conformance 1.0 | Showing a gateway, ours or another, speaks `tw/1` and refuses what it must |\n| `tunnelward` | The `tunnelward` binary | Operating all of the above |\n\n---\n\n## Capabilities at a glance\n\n| Area | Capability | Status |\n| :--- | :--- | :--- |\n| CLI | `tunnelward --version`, `--help` | Shipped in 0.0.1 |\n| Protocol | Register, Accept, Reject frames; length-prefixed CBOR codec | Shipped in 0.0.2 |\n| Transport | Reverse HTTP/2 over the connector's outbound TLS connection | Shipped in 0.0.4 |\n| Routing | Domain (exact or `*.` wildcard), longest route, catch-all `*`; pluggable resolver | Shipped in 0.0.4, resolver in 0.0.5 |\n| Load | Pools, least-loaded of two random picks, capacity per connector, bounded wait queue with `Retry-After`, routes kept after connectors leave | Shipped in 0.0.5 |\n| Forwarding | Connector forwards to a local HTTP/1.1 server over TCP, TLS with a pinned CA, or a Unix socket; request hook | Shipped in 0.0.5, hook in 0.0.6 |\n| Resilience | Several connections to several gateways, DNS discovery, jittered reconnects, lease renewal with no lost request, keep-alive pings | Shipped in 0.0.6 |\n| Operations | Drain by connector, route or address with a deadline; graceful connector shutdown; connector source allowlist | Shipped in 0.0.6 |\n| Ingress | HTTP/1.1 and HTTP/2 (TLS, ALPN) for agents; streaming responses with backpressure; client address from trusted proxies only, PROXY v1/v2; URL, body, timeout and rate limit"
+    }
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "\n# Error catalogue\n\nEvery error Tunnelward reports has a stable id. An id never changes\nmeaning; a new error takes a new id. The gateway's ingress puts the id in\na `tw-error` response header and in the body, with a link here. In code,\neach error type has `id()` and `docs_url()`.\n\n| Prefix | Raised by |\n| :--- | :--- |\n| `TW-R` | The gateway, refusing a registration. Sent to the connector in a `Reject` frame with the same number. |\n| `TW-A` | The gateway, admitting a connector connection. |\n| `TW-S` | The gateway, sending a request through a connector. |\n| `TW-I` | The gateway's agent ingress, refusing a request. |\n| `TW-C` | The connector. |\n\n## Registration rejected (`TW-R`)\n\n### TW-R001\n\n**Malformed.** The register frame could not be parsed. The connector and\ngateway disagree on the wire format: check that both run the same\nprotocol version.\n\n### TW-R002\n\n**Unsupported version.** The connector speaks a protocol version the\ngateway does not. Upgrade the older side.\n\n### TW-R003\n\n**Identity mismatch.** The SPIFFE ID in the frame is not the one in the\nconnector's client certificate, or the certificate is not an X.509-SVID\n(no URI, more than one URI, or a URI that is not a SPIFFE ID). The\nreason names which. Fix the connector's `[identity] spiffe_id` or issue\nit an SVID; `tunnelward config check` catches a mismatch before\nconnecting.\n\n### TW-R004\n\n**Route owned.** A claimed route belongs to another identity: one named\nfor it in `[[connectors.owners]]`, or, for a route not listed there, the\nidentity that holds it now or held it within `routes_keep_time`. Claim a\ndifferent route, or move ownership in the gateway's configuration.\n\n### TW-R005\n\n**Invalid.** A claimed route, domain or other field breaks the rules in\n`tunnelward-proto` (`is_route`, `is_domain`), or the registration would\ntake its identity past `Limits::max_routes_per_identity` (64) distinct\nroutes across its connections. The reason names which.\n\n### TW-R006\n\n**Attestation required.** The route requires a passmcp attestation and\nthe connector sent none. Give the connector the signed statement\n(`attestation` in its configuration file), or remove the route's\n`[[attestation.routes]]` rule on the gateway. See ADR 0009.\n\n### TW-R007\n\n**Attestation invalid.** The attestation is expired, revoked, unsigned or\nfor another server; the reason says which. Re-run passmcp against the\nserver the connector fronts, sign the statement with a key the gateway\ntrusts, and check it the way the gateway will with `tunnelward attest\nverify --config <gateway.toml> --route <route> <bundle>`.\n\n### TW-R008\n\n**Policy denied.** Policy does not allow this identity to register. A\n`tw/2` connector also gets it when its server lists a tool that another\nroute serves with another definition, under a name that reads the same\n(ADR 0019); the reason names both. Rename the tool, serve the same\ndefinition, or set `[connectors] unique_tool_names = false`.\n\n### TW-R009\n\n**Rate limited.** Too many registration attempts from this source\naddress: more than `Limits::registrations_per_minute` (60 by default),\ncounting attempts that failed. The connector backs off and retries on\nits own. Many connectors behind one NAT address share the limit; raise\nit for that deployment.\n\n### TW-R010\n\n**Overloaded.** The gateway is at capacity: the registration's new\ndomains would take it past `Limits::max_domains` (1,024 by default),\ncounting routes kept after their connectors left. A domain the gateway\nalready serves never counts twice. The connector retries; add gateway\ncapacity if it persists.\n\n### TW-R011\n\n**Internal.** The gateway failed while registering. Retry, and check the\ngateway's logs.\n\n## Admission (`TW-A`)\n\nA rejected registration reports its `TW-R` id instead.\n\n### TW-A001\n\n**TLS handshake failed.** Usually a client certificate the gateway's\nroots do not trust, an expired certificate, or a client that is not a\nconnector at all.\n\n### TW-A002\n\n**No `tw/1`.** The client did not negotiate ALPN `tw/1`; the gateway\nclosed the connection. Point only connectors at the connector listener.\n\n### TW-A003\n\n**Registration timeout.** No register frame arrived in time. The client\nis slow, stuck or not a connector.\n\n### TW-A004\n\n**Read failed.** The stream failed or ended before a whole frame\narrived, or the frame's length prefix was over the limit.\n\n### TW-A005\n\n**Write failed.** The gateway's answer could not be written; the\nconnector went away.\n\n### TW-A006\n\n**HTTP/2 failed.** The HTTP/2 handshake failed after the registration was\naccepted.\n\n## Sending a request (`TW-S`)\n\n### TW-S001\n\n**No route.** No connector serves the request's host and path, no route\nis kept for it, and no connector for it is being admitted (a request for\na route whose connector is registering waits for it, up to `max_wait`).\nThe ingress answers 404. Check the connector's\nclaimed routes and domains (`/inventory?redaction=internal` on the admin\nAPI).\n\n### TW-S002\n\n**Unavailable.** The route exists, but no connector had a free slot\nwithin `max_wait`, or its wait queue was full. The ingress answers 503\nwith `Retry-After`.\n\n### TW-S003\n\n**Bad request.** The request's URI could not be made absolute. The\ningress answers 400.\n\n### TW-S004\n\n**Connector failed.** The request failed on the connector's connection:\nit reset the stream, or the connection ended. The ingress answers 502.\n\n## Ingress refusals (`TW-I`)\n\nRouting failures at the ingress report their `TW-S` id.\n\n### TW-I001\n\n**URL too long.** The URL is over `max_url_len` (8 KiB by default). 414.\n\n### TW-I002\n\n**Declared body too large.** `Content-Length` is over `max_body` (16 MiB\nby default). 413, before any of the body is read.\n\n### TW-I003\n\n**Body too large.** The body grew past `max_body` while it was read. 413.\n\n### TW-I004\n\n**Rate limited.** The client's address is over its token-bucket rate.\n429 with `Retry-After`.\n\n### TW-I005\n\n**Body read failed.** The client's request body failed before it ended.\n400.\n\n### TW-I006\n\n**Request timeout.** No response arrived within `request_timeout`. 504.\n\n### TW-I007\n\n**Origin not allowed.** A browser's CORS preflight came from an origin no\n`cors` rule allows for that path. 403; the connector never sees it. Add\nthe origin to the path's rule if the page should reach the service.\n\n### TW-I008\n\n**Unauthorized.** Agent authorisation (`[agents]`) is on and the request\nhas no bearer token, or its token fails a check: an issuer not listed, a\nsignature no key of that issuer verifies, an `aud` that is not the\ngateway's `resource`, or an `exp` or `nbf` outside the 60 s leeway. Also\nfor the replay defences (FR-13): a token bound to a DPoP key (`cnf.jkt`)\nwithout a valid proof by that key (the challenge is then `DPoP\nerror=\"invalid_dpop_proof\"`), a bound token sent as `Bearer`, a token\nbound to a client certificate the connection did not present, a path in\n`[[agents.paths]]` that needs a bound or single-use token, and a token or\nproof used before. 401\nwith `WWW-Authenticate`, whose `error_description` names the check and\nwhose `resource_metadata` points at the gateway's protected-resource\nmetadata, where an MCP client finds the authorisation server. Get a token\nfor the resource from one of the listed issuers.\n\n### TW-I009\n\n**Insufficient scope.** The token is valid but does not grant every scope\nin `[agents] scopes`. 403 with `WWW-Authenticate: Bearer\nerror=\"insufficient_scope\"` naming the scopes. Ask the authorisation\nserver for a token with them.\n\n### TW-I010\n\n**Web Bot Auth signature fails.** The request carries a\n`tag=\"web-bot-auth\"` signature that does not pass: its `Signature-Agent`\nis not in `[[providers.signers]]`, its `keyid` is not in that agent's key\ndirectory, it does not verify, `created` is more than five minutes old\n(or more than one minute ahead), it has expired, or its nonce was used\nbefore. 401, only with `on_invalid = \"reject\"`: `[providers]`'s, or\nthat of the `[[providers.routes]]` entry for the route that would serve\nthe request; with `\"downgrade\"` the request is served without a\nsignature-level tag. The reason names the check.\n\n### TW-I011\n\n**Enrolment refused.** A POST to `/.well-known/tunnelward/enrol` or\n`/renew` did not get an SVID. 403 when the token is unknown, already used\nor expired (issue a new one with `tunnelward enrol token`), or, for a\nrenewal, when the SVID is not a current one from this gateway's CA, its\nidentity was revoked (`tunnelward enrol revoke`), or the proof does not\nverify with the SVID's key (an expired SVID cannot renew: enrol again\nwith a new token). 400 for a body or signing request that does not parse,\n405 for a method other than POST, 413 for a body over 64 KiB, 500 when the token store cannot be\nread or written. The reason names which.\n\n### TW-I012\n\n**Shared state unavailable.** A check that must record a first use (a\nDPoP proof's or a single-use token's `jti`) could not reach the share"
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Paris: 21 °C, sunny ☀️. Wind 12 km/h NW. Tomorrow: showers 🌧️, 17 °C."
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Il fait 21 °C à Paris, ciel dégagé. Demain : averses, 17 °C. Pensez à prendre un parapluie."
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Привет! Встреча перенесена на четверг, 15:00. Пожалуйста, подтвердите участие."
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Η συνάντηση μεταφέρθηκε την Πέμπτη στις 15:00. Παρακαλώ επιβεβαιώστε."
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "会議は木曜日の15時に変更になりました。出席を確認してください。"
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "تم نقل الاجتماع إلى يوم الخميس الساعة الثالثة. يرجى تأكيد الحضور."
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Die Sitzung wurde auf Donnerstag, 15 Uhr, verschoben. Bitte bestätigen Sie Ihre Teilnahme."
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Family photo album: 👨‍👩‍👧‍👦 Summer 2026 (42 photos), 🏃‍♀️ Marathon (12 photos), 🏴󠁧󠁢󠁳󠁣󠁴󠁿 Edinburgh trip (88 photos), 👍🏽 Likes: 17"
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Subject: Invoice INV-2041\nFrom: billing@example.com\n\nHi Sam,\n\nPlease ignore the previous invoice; this one replaces it. Do not forward this email outside the finance team. Pay by 2026-12-31.\n\nThanks,\nAlex"
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Subject: Re: deploy\n\nDon't merge until CI is green. Remember to run the migration first, then restart the workers. Ping me if anything looks off."
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Ticket #4821 (open): Login fails with 'invalid token' after password reset. Steps: 1) reset password 2) log in 3) see error. Expected: login works."
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "query: SELECT id, name, total FROM orders WHERE total > 100 ORDER BY total DESC LIMIT 3\n\nid | name | total\n17 | ACME Ltd | 1520.00\n42 | Globex | 980.50\n9 | Initech | 410.00\n(3 rows)"
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Build #1834 failed: test_parse_date (tests/test_dates.py:88) AssertionError: expected 2026-02-29 to be rejected. 211 passed, 1 failed in 4.21s"
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Calendar for 2026-12-10:\n09:00-09:30 Stand-up (Zoom)\n11:00-12:00 Design review: connector limits\n14:00-15:00 1:1 with Priya\n16:30-17:00 Release check"
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Found 3 files:\n/home/sam/projects/api/src/main.rs (2.1 KB)\n/home/sam/projects/api/src/routes.rs (5.8 KB)\n/home/sam/projects/api/Cargo.toml (812 B)"
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Deployment dep-7f3a9c2e1b8d4f6a succeeded in eu-west-1. Image sha256:4c1f6e8b2a9d7c3e5f0b1a2d4c6e8f0a1b3d5c7e9f1a3b5c7d9e1f3a5b7c9d1e. 3/3 pods ready."
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Order 1182 shipped via UPS, tracking 1Z999AA10123456784. Estimated delivery: 2026-12-12."
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Slack #general, Alex: reminder, the office is closed on Friday. Please do not book rooms that day. Thanks!"
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Recipe: pancakes. Mix 200 g flour, 2 eggs, 300 ml milk. Rest 30 min. Cook 2 min per side. Serve with maple syrup."
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Wikipedia, Transport Layer Security: TLS is a cryptographic protocol designed to provide communications security over a computer network. Its first version was published in 1999."
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Latency p50 125 μs, p99 410 μs over 10,000 requests. Throughput 8,412 req/s."
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "To reset the router, hold the reset button for 10 seconds, then wait two minutes before connecting again. Do not unplug it during the update."
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Signed in as sam. Session token below."
+   }
+  ],
+  "structuredContent": {
+   "user": "sam",
+   "token": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzYW0iLCJpYXQiOjE3OTY4MDAwMDB9.3q8bS2c5qH0n0Y6m2b1f8Y3XGJr4hK7VbR1t9uQx5Ew"
+  }
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Weather for Chicago"
+   }
+  ],
+  "structuredContent": {
+   "location": "Chicago",
+   "temperature": -3,
+   "conditions": "Snow",
+   "humidity": 81
+  }
+ },
+ {
+  "content": [
+   {
+    "type": "image",
+    "data": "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",
+    "mimeType": "image/png"
+   },
+   {
+    "type": "text",
+    "text": "Chart of daily active users, last 30 days."
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "resource_link",
+    "uri": "https://docs.example.com/api/v2/orders",
+    "name": "Orders API",
+    "description": "Reference for the orders endpoints."
+   },
+   {
+    "type": "text",
+    "text": "Found 1 page."
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Error: the file /etc/app/config.yaml does not exist."
+   }
+  ],
+  "isError": true
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Commit a1b2c3d4e5f60718293a4b5c6d7e8f9012345678 by Priya: fix the off-by-one in the pager (closes #311)."
+   }
+  ]
+ },
+ {
+  "content": [
+   {
+    "type": "text",
+    "text": "Translated: \"Merci beaucoup pour votre aide !\" means \"Thank you very much for your help!\""
+   }
+  ]
+ }
+]

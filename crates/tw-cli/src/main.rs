@@ -123,6 +123,10 @@ Commands:
                  Run the connector's tool checks (ADR 0019) on a saved
                  tools/list: print each finding and what the default checks
                  do with it; fail if any refuses. Default --max-bytes 16 MiB
+  tools check-results <file | -> [--max-bytes <n>]
+                 Run the connector's result checks (ADR 0020) on saved
+                 tools/call answers: print each finding; fail if any result
+                 would be withheld
   conformance --gateway <host:port> --server-name <name> --ca <file>
       --cert <file> --key <file> [--route <route>] [--timeout-secs <n>]
       [--format text|json]

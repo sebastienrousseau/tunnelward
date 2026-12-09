@@ -7,6 +7,49 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.34]
+
+### Added
+
+- Result checks (ADR 0020): with `[register.describe]`, the connector
+  reads every `tools/call` result (JSON, event stream or stdio; in
+  gateway-blind mode before sealing) and withholds one with hidden
+  Unicode or text addressed to the model. The agent gets error TW-C011,
+  naming the kind and where, never the text; the connector prints each
+  finding. `[register.describe.results]` sets `enabled`, `max_bytes`
+  (default 1 MiB; a larger answer passes unread unless `unreadable` is
+  `refuse`) and an action per kind. Image, audio and blob data are not
+  read.
+- `tunnelward tools check-results <file>`: the result checks on saved
+  answers.
+- Measured rates for results in `docs/tool-checks.md`: 17 of 24
+  poisoned results withheld, 1 of 40 ordinary results withheld (a page
+  quoting attacks), 0 of the reference server's 15 answers. Seven
+  poisoned results pass, six of them plain English.
+- `tunnelward_mcp::inspect::inspect_result`, `Finding::new`;
+  `tunnelward_connector::{ResultChecks, ResultFinding, Checks::for_results}`,
+  `Pinned::with_results`, `Pinned::result_findings`,
+  `Pinned::screen_answers`.
+- `docs/IMPLEMENTATION-PLAN.md`: the implementation plan, rewritten from
+  v0.0.33.
+
+### Changed
+
+- The result checks are on whenever `[register.describe]` is: a
+  connector that upgrades withholds results it passed before. Set
+  `[register.describe.results] enabled = false` to keep 0.0.33's
+  behaviour.
+- The tool checks read decoded text (base64, hex, `%XX`, `\u`, `\x`)
+  for phrases, so an encoded instruction is an `instructions` finding,
+  and know two more phrases: keeping something hidden from the user, a
+  note addressed to AI agents.
+
+### Fixed
+
+- A zero-width joiner between emoji (a family, a person running) and a
+  subdivision flag's tag letters (Scotland) are no longer reported as
+  hidden Unicode.
+
 ## [0.0.33]
 
 ### Added
@@ -244,6 +287,8 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 - The release preflight also runs the version and signers checks.
 - `scripts/dotnet-linux.sh` pins the .NET SDK image by digest.
 
+
+## [0.0.27]
 
 ### Added
 

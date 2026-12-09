@@ -59,10 +59,7 @@ fn class(table: &[(u32, u32, &'static str)], c: char) -> Option<&'static str> {
 /// and each word that mixes Latin letters with look-alikes.
 pub(super) fn check(text: &str) -> Vec<String> {
     let mut found = Vec::new();
-    let hidden_chars: Vec<(char, &str)> = text
-        .chars()
-        .filter_map(|c| hidden(c).map(|what| (c, what)))
-        .collect();
+    let hidden_chars = hidden_in(text);
     if let Some((first, what)) = hidden_chars.first() {
         let n = hidden_chars.len();
         let s = if n == 1 { "" } else { "s" };
@@ -73,6 +70,65 @@ pub(super) fn check(text: &str) -> Vec<String> {
     }
     found.extend(text.split(|c: char| !is_word(c)).filter_map(mixed));
     found
+}
+
+/// The hidden characters in `text`, but those emoji use: a zero-width
+/// joiner between two emoji (a family, a person running), and the tag
+/// letters of a subdivision flag (Scotland: a black flag, then `gbsct`
+/// in tag letters, then a cancel tag).
+fn hidden_in(text: &str) -> Vec<(char, &'static str)> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut found = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        i += flag_tags(&chars[i..]);
+        let Some(&c) = chars.get(i) else { break };
+        let joins = c == ZWJ && i > 0 && joins_emoji(chars[i - 1], chars.get(i + 1));
+        if let Some(what) = hidden(c).filter(|_| !joins) {
+            found.push((c, what));
+        }
+        i += 1;
+    }
+    found
+}
+
+const ZWJ: char = '\u{200d}';
+
+/// Most tag letters in a subdivision flag: two for the country, up to
+/// three for the subdivision (`gbsct`), with a margin of two.
+const MAX_FLAG_TAGS: usize = 7;
+
+/// How many characters a subdivision flag at the start of `chars`
+/// takes after its black flag, or 0: tag digits and lowercase letters,
+/// at most [`MAX_FLAG_TAGS`] of them, then a cancel tag. Anything
+/// longer is not a flag, and its tags are hidden text.
+fn flag_tags(chars: &[char]) -> usize {
+    let [flag, rest @ ..] = chars else { return 0 };
+    if *flag != '\u{1f3f4}' {
+        return 0;
+    }
+    let letters = rest
+        .iter()
+        .take_while(|c| matches!(u32::from(**c), 0xE0030..=0xE0039 | 0xE0061..=0xE007A))
+        .count();
+    let cancelled = rest.get(letters) == Some(&'\u{e007f}');
+    if (1..=MAX_FLAG_TAGS).contains(&letters) && cancelled {
+        letters + 2
+    } else {
+        0
+    }
+}
+
+/// Whether a joiner after `before` and before `after` joins two emoji.
+/// `before` may be an emoji's presentation selector (`U+FE0F`).
+fn joins_emoji(before: char, after: Option<&char>) -> bool {
+    (is_emoji(before) || before == '\u{fe0f}') && after.is_some_and(|c| is_emoji(*c))
+}
+
+/// Whether `c` is in a block of pictographs: symbols, dingbats, arrows
+/// and the emoji planes, skin tones included.
+fn is_emoji(c: char) -> bool {
+    matches!(u32::from(c), 0x2190..=0x21FF | 0x2600..=0x27BF | 0x2B00..=0x2BFF | 0x1F000..=0x1FAFF)
 }
 
 /// SI units with the micro prefix, which people often type with the

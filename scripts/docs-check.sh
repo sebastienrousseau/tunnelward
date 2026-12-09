@@ -11,7 +11,9 @@
 #      directory that exists. Links to other sites are not fetched: that
 #      needs the network, which the gate does not use;
 #   3. every alert in the Helm chart's PrometheusRule names a runbook in
-#      docs/runbooks/ that exists, and every runbook has an alert.
+#      docs/runbooks/ that exists, and every runbook has an alert;
+#   4. CHANGELOG.md has a section for every version from the workspace
+#      version down to 0.0.1, newest first (v0.0.28 once lost 0.0.27's).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -31,6 +33,12 @@ version="$(cargo metadata --format-version 1 --no-deps --locked |
   jq -r '[.packages[] | select(.name == "tunnelward")][0].version')"
 if [[ -f CITATION.cff ]] && ! grep -qx "version: \"$version\"" CITATION.cff; then
   fail "CITATION.cff does not name version \"$version\""
+fi
+
+patch="${version##*.}"
+expected="$(for ((n = patch; n >= 1; n--)); do echo "## [0.0.$n]"; done)"
+if [[ $version == 0.0.* && "$(grep '^## \[' CHANGELOG.md)" != "$expected" ]]; then
+  fail "CHANGELOG.md does not have one section per version from $version down to 0.0.1, newest first"
 fi
 
 rules=deploy/helm/tunnelward/templates/prometheusrule.yaml

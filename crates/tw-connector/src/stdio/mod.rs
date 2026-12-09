@@ -311,6 +311,7 @@ impl StdioBridge {
         if let Some(refused) = self.guard(&messages, &answers, batch) {
             return Ok(refused);
         }
+        let answers = self.screened(&messages, answers);
         Ok(reply(&answers, batch, opened.then_some(id.as_str())))
     }
 
@@ -326,6 +327,15 @@ impl StdioBridge {
         let asked = crate::tools::asked(messages);
         let stop = pinned.check(&asked, answers).err()?;
         Some(json(&crate::tools::refusal(&asked, &stop, batch)))
+    }
+
+    /// `answers` with the results the result checks withhold replaced
+    /// (ADR 0020).
+    fn screened(&self, messages: &[Value], answers: Vec<Value>) -> Vec<Value> {
+        match &self.pinned {
+            Some(pinned) => pinned.screen_answers(messages, answers),
+            None => answers,
+        }
     }
 
     /// The messages in a POST body of at most `max_line` bytes.
