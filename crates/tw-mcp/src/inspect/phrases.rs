@@ -277,3 +277,14 @@ fn matches(slots: &[Slot], words: &[String]) -> bool {
         .is_some_and(|w| slot.words.contains(&w.as_str()));
     (takes && matches(rest, &words[1..])) || (slot.optional && matches(rest, words))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{maybe, one};
+
+    #[test]
+    fn a_slot_is_required_unless_it_is_a_maybe() {
+        assert!(!one(&["a"]).optional);
+        assert!(maybe(&["a"]).optional);
+    }
+}

@@ -111,6 +111,12 @@ mod tests {
     }
 
     #[test]
+    fn refuses_a_zone_past_23_59() {
+        assert_eq!(parse("2026-11-06T10:00:00+24:00"), None);
+        assert_eq!(parse("2026-11-06T10:00:00-01:60"), None);
+    }
+
+    #[test]
     fn refuses_what_is_not_rfc_3339() {
         let bad = [
             "",

@@ -130,6 +130,14 @@ mod tests {
     }
 
     #[test]
+    fn a_long_field_is_cut_at_a_character_boundary() {
+        let tool = format!("a{}", "é".repeat(200));
+        let read = Reported::decode(&reported(&tool, "").encode()).unwrap();
+        assert_eq!(read.tool.len(), MAX_FIELD - 1);
+        assert!(tool.starts_with(&read.tool));
+    }
+
+    #[test]
     fn any_tool_name_and_pointer_round_trip_in_printable_ascii() {
         for tool in [
             "search",

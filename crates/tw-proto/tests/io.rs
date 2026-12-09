@@ -75,3 +75,35 @@ async fn end_of_stream_mid_frame_is_an_io_error() -> TestResult {
     assert!(matches!(err, Err(ReadError::Io(_))), "{err:?}");
     Ok(())
 }
+
+#[test]
+fn io_errors_say_which_way_and_keep_their_cause() {
+    use std::error::Error as _;
+    use tunnelward_proto::EncodeError;
+    use tunnelward_proto::io::WriteError;
+    let read = ReadError::Io(std::io::Error::other("gone"));
+    assert_eq!(read.to_string(), "reading a frame: gone");
+    assert_eq!(
+        read.source().map(ToString::to_string).as_deref(),
+        Some("gone")
+    );
+    let read = ReadError::Decode(DecodeError::Empty);
+    assert_eq!(read.to_string(), "empty frame");
+    assert!(
+        read.source()
+            .is_some_and(|s| s.to_string() == "empty frame")
+    );
+    let write = WriteError::Io(std::io::Error::other("gone"));
+    assert_eq!(write.to_string(), "writing a frame: gone");
+    assert_eq!(
+        write.source().map(ToString::to_string).as_deref(),
+        Some("gone")
+    );
+    let write = WriteError::Encode(EncodeError::Cbor("x".into()));
+    assert_eq!(write.to_string(), "cannot encode frame: x");
+    assert!(
+        write
+            .source()
+            .is_some_and(|s| s.to_string() == "cannot encode frame: x")
+    );
+}

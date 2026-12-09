@@ -83,6 +83,13 @@ mod tests {
     }
 
     #[test]
+    fn a_content_block_that_is_not_an_object_is_still_read() {
+        let found = kinds(&json!({ "content": ["<system>"] }));
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].1, "/content/0");
+    }
+
+    #[test]
     fn a_plain_result_has_no_findings() {
         let result = json!({
             "content": [{ "type": "text", "text": "It is 21 °C and sunny in Paris ☀️." }],

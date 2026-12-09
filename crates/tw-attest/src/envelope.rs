@@ -195,6 +195,13 @@ mod tests {
     }
 
     #[test]
+    fn signatures_must_be_an_array() {
+        let doc =
+            br#"{"payloadType":"application/vnd.in-toto+json","payload":"e30=","signatures":5}"#;
+        assert_eq!(Envelope::parse(doc, 8), Err(NOT_AN_ENVELOPE));
+    }
+
+    #[test]
     fn refuses_what_is_not_a_signed_statement() {
         let cases: [&[u8]; 5] = [
             b"not json",

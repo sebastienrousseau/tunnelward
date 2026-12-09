@@ -67,6 +67,8 @@ mod tests {
         );
         let revoked = Revoked::parse(&text, 1).unwrap();
         assert_eq!(revoked.len(), 1);
+        assert!(!revoked.is_empty());
+        assert!(Revoked::default().is_empty());
         assert!(revoked.contains(&[0xab; 32]));
         assert!(!revoked.contains(&[0; 32]));
     }
