@@ -15,7 +15,7 @@ token whose `aud` is the gateway's `resource`.
 
 How the gateway reads the claims each provider uses:
 
-| | Keycloak | Entra ID | Okta |
+| What the gateway reads | Keycloak | Entra ID | Okta |
 | :--- | :--- | :--- | :--- |
 | Scopes | `scope` | `scp`, space-separated | `scp`, an array |
 | Agent (client) | `azp` | `appid` (v1 tokens) | `cid` |
