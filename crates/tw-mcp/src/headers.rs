@@ -89,23 +89,30 @@ pub fn check(headers: Mirrored<'_>, envelope: &Envelope) -> Result<(), HeaderMis
 }
 
 fn check_one(headers: Mirrored<'_>, message: &Message) -> Result<(), HeaderMismatch> {
-    let request = message.kind == Kind::Request;
-    match headers.method {
-        Some(method) if message.method.as_deref() != Some(method) => {
-            return Err(HeaderMismatch::Differs(METHOD_HEADER));
-        }
-        None if request && headers.required() => {
-            return Err(HeaderMismatch::Missing(METHOD_HEADER));
-        }
-        _ => {}
-    }
-    match headers.name.map(decoded).transpose()? {
-        Some(name) if message.target.as_deref() != Some(&*name) => {
-            Err(HeaderMismatch::Differs(NAME_HEADER))
-        }
-        None if request && headers.required() && message.target.is_some() => {
-            Err(HeaderMismatch::Missing(NAME_HEADER))
-        }
+    // Only a request must carry the headers; anything may not contradict.
+    let required = message.kind == Kind::Request && headers.required();
+    mirrors(
+        headers.method.map(Cow::Borrowed),
+        message.method.as_deref(),
+        required,
+        METHOD_HEADER,
+    )?;
+    let name = headers.name.map(decoded).transpose()?;
+    let target = message.target.as_deref();
+    mirrors(name, target, required && target.is_some(), NAME_HEADER)
+}
+
+/// Whether `header`, as sent, names `body`'s value: a header sent must
+/// match, and a `required` one must be sent.
+fn mirrors(
+    sent: Option<Cow<'_, str>>,
+    body: Option<&str>,
+    required: bool,
+    header: &'static str,
+) -> Result<(), HeaderMismatch> {
+    match sent {
+        Some(value) if body != Some(&*value) => Err(HeaderMismatch::Differs(header)),
+        None if required => Err(HeaderMismatch::Missing(header)),
         _ => Ok(()),
     }
 }
