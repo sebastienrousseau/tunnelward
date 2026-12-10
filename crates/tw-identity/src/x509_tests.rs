@@ -69,3 +69,46 @@ fn times_with_non_ascii_text_are_refused_not_a_panic() {
         None
     );
 }
+
+/// A certificate whose tbsCertificate is `fields`.
+fn cert_of(fields: &[&[u8]]) -> Vec<u8> {
+    seq(&[&seq(fields), &seq(&[]), &bits(&[])])
+}
+
+#[test]
+fn a_tbs_of_the_wrong_shape_is_not_read() {
+    let time = tlv(0x17, b"260101000000Z");
+    let version = tlv(0xa0, &tlv(0x02, &[2]));
+    let fields = |validity: &[u8]| {
+        let int = tlv(0x02, &[1]);
+        let empty = seq(&[]);
+        cert_of(&[&version, &int, &empty, &empty, validity, &empty, &empty])
+    };
+    let read = tbs(&fields(&seq(&[&time, &time]))).map(|t| t.validity);
+    assert_eq!(
+        read,
+        Some((1_767_225_600, 1_767_225_600)),
+        "the shape that reads"
+    );
+    assert!(tbs(&fields(&seq(&[&time]))).is_none(), "one time");
+    assert!(
+        tbs(&fields(&tlv(0x02, &[1]))).is_none(),
+        "validity not a SEQUENCE"
+    );
+    let whole = fields(&seq(&[&time, &time]));
+    let only_tbs = der::items(der::whole(&whole, SEQUENCE).unwrap_or_default()).unwrap_or_default();
+    let tbs_alone = seq(&[&tlv(SEQUENCE, only_tbs[0].1)]);
+    assert!(tbs(&tbs_alone).is_none(), "no signature parts");
+}
+
+#[test]
+fn only_a_p256_key_has_a_point() {
+    let point = [&[4][..], &[7; 64]].concat();
+    let content = |spki: Vec<u8>| {
+        der::whole(&spki, SEQUENCE)
+            .map(<[u8]>::to_vec)
+            .unwrap_or_default()
+    };
+    assert!(p256_point(&content(p256_spki(&point))).is_some());
+    assert_eq!(p256_point(&content(seq(&[&seq(&[])]))), None, "no key");
+}

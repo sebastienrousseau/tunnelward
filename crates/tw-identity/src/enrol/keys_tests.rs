@@ -66,3 +66,62 @@ fn a_renewal_proof_verifies_only_with_the_certified_key() -> Res {
     ));
     Ok(())
 }
+
+/// `csr` taken apart: the request info's tag and content, the algorithm,
+/// the signature's BIT STRING content.
+fn parts(csr: &[u8]) -> (u8, Vec<u8>, Vec<u8>, Vec<u8>) {
+    let content = der::whole(csr, SEQUENCE).unwrap();
+    let info = x509::raw(content).unwrap();
+    let outer = der::items(info.rest).unwrap();
+    (
+        info.tag,
+        info.content.to_vec(),
+        outer[0].1.to_vec(),
+        outer[1].1.to_vec(),
+    )
+}
+
+/// A request from `parts`, signature unchanged.
+fn rebuilt(tag: u8, info: &[u8], algorithm: &[u8], signature: &[u8]) -> Vec<u8> {
+    seq(&[
+        &tlv(tag, info),
+        &seq(&[algorithm]),
+        &tlv(BIT_STRING, signature),
+    ])
+}
+
+#[test]
+fn a_misshapen_request_is_malformed_before_its_signature_is_checked() -> Res {
+    let (tag, info, algorithm, signature) = parts(&request(&new_key()?)?);
+    let algorithm = der::items(&algorithm).unwrap()[0].1.to_vec();
+    let algorithm = oid(&algorithm);
+    assert!(requested_key(&rebuilt(tag, &info, &algorithm, &signature)).is_ok());
+    let mut v1 = info.clone();
+    v1[2] = 1; // INTEGER 0, the version, becomes 1
+    let other = oid(&[0x2a, 0x03]);
+    let cases = [
+        (
+            "info not a SEQUENCE",
+            rebuilt(0x31, &info, &algorithm, &signature),
+        ),
+        ("version 1", rebuilt(tag, &v1, &algorithm, &signature)),
+        ("another algorithm", rebuilt(tag, &info, &other, &signature)),
+    ];
+    for (what, csr) in cases {
+        let refused = requested_key(&csr);
+        assert_eq!(
+            refused,
+            Err(EnrolError::Malformed("the signing request")),
+            "{what}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_key_that_does_not_load_cannot_sign() {
+    assert_eq!(
+        sign(b"junk", b"data"),
+        Err(EnrolError::Malformed("the private key"))
+    );
+}

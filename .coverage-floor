@@ -16,6 +16,12 @@
 #   to sign a receipt (receipt.rs), the writer thread failing to start,
 #   the queue disconnecting without the Stop close() always sends, and
 #   the disk failing a write mid-log (sink.rs).
+# - tw-identity: aws-lc failing to generate or sign (enrol/keys.rs), the
+#   random source failing (enrol/mod.rs serial), a gRPC request built
+#   from constants failing to build, and hyper's HTTP/2 client handshake
+#   failing, which does not wait for the server (workload.rs).
+# - tw-testpki: the fake agent's accept loop ending, which needs
+#   accept() to fail.
 tw-attest 99.6
 tw-audit 97.6
 tw-cli 69.9
@@ -23,9 +29,9 @@ tw-conformance 80.3
 tw-connector 90.2
 tw-crypto 95.9
 tw-gateway 90.7
-tw-identity 90.7
+tw-identity 98.2
 tw-mcp 99.6
 tw-policy 100.0
 tw-proto 98.8
 tw-risk 100.0
-tw-testpki 99.0
+tw-testpki 99.2
