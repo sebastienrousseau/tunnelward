@@ -1,5 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- title: Running Tunnelward gateways in several regions -->
+<!-- description: A reference architecture for gateways in more than one region: regions kept apart by default, one connector fleet across regions, or both at once. -->
 
 # 10. Several regions
 

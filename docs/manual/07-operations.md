@@ -1,5 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- title: Operating Tunnelward: admin API and upgrades -->
+<!-- description: Day-two operations: the admin API and console, taking a host out of service, stopping and upgrading, what reloads without a restart, and leases. -->
 
 # 7. Operations
 

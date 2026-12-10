@@ -1,5 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- title: The Tunnelward audit log and its evidence -->
+<!-- description: A hash-chained audit log with signed checkpoints: turning it on, what it records, checking it offline, searching it, receipts and sending it to a SIEM. -->
 
 # 6. The audit log and evidence
 

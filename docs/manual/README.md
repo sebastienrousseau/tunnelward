@@ -1,5 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- title: Tunnelward manual: running it, task by task -->
+<!-- description: The Tunnelward manual, by task: concepts, a first tunnel, gateways, connectors, agent policy, audit, operations, troubleshooting, identity and regions. -->
 
 # Tunnelward manual
 

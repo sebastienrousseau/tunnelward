@@ -1,5 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- title: Tunnelward concepts: gateway, connector and routes -->
+<!-- description: How Tunnelward fits together: the gateway and its listeners, connectors that dial out, the connection, identity, routes, leases and MCP awareness. -->
 
 # 1. Concepts
 
