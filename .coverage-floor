@@ -22,10 +22,13 @@
 #   failing, which does not wait for the server (workload.rs).
 # - tw-testpki: the fake agent's accept loop ending, which needs
 #   accept() to fail.
+# - tw-conformance: encoding a fixed frame failing, the gateway
+#   agreeing to tw/1 when it was not offered (rustls refuses that), and
+#   a TLS configuration the test PKI cannot fail to build.
 tw-attest 99.6
 tw-audit 97.6
 tw-cli 69.9
-tw-conformance 80.3
+tw-conformance 94.5
 tw-connector 90.2
 tw-crypto 95.9
 tw-gateway 90.7
