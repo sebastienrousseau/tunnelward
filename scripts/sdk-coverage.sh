@@ -16,8 +16,11 @@
 #   by name (plan decision D30), and cached under target/sdk-tools; the
 #   JaCoCo jars are checked against the SHA-256 below.
 #
-# Needs Node 24.7 or later, JDK 25 or later, and docker;
-# scripts/sdk-interop.sh checks them and runs this last.
+# Usage: scripts/sdk-coverage.sh [typescript] [java] [dotnet], every
+# language when none is named. Needs Node 24.7 or later for TypeScript,
+# JDK 25 or later for Java, and docker for .NET; scripts/sdk-interop.sh
+# checks them and runs this last. CI measures Java and .NET; its Node
+# has no ML-KEM.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -164,7 +167,13 @@ dotnet_sdk() {
   done < <(cobertura_lines "$out/dotnet/merged.xml")
 }
 
-typescript
-java_sdk
-dotnet_sdk
+(($#)) || set -- typescript java dotnet
+for language in "$@"; do
+  case "$language" in
+    typescript) typescript ;;
+    java) java_sdk ;;
+    dotnet) dotnet_sdk ;;
+    *) fail "unknown language $language: typescript, java or dotnet" ;;
+  esac
+done
 exit "$failed"
