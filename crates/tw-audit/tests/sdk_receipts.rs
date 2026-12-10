@@ -4,7 +4,8 @@
 //! The SDK receipt verifiers against receipts this crate issues (ADR
 //! 0008): each SDK must accept a receipt the gateway signed and refuse
 //! one changed byte, another key, a lying key id, an unknown version and
-//! garbage, with the same verdict as [`receipt::verify`]. They need their
+//! garbage, with the same verdict as [`receipt::verify`], and refuse
+//! every receipt under a key they cannot read as not signed by it. They need their
 //! runtimes (Node 24.7 or later, JDK 25 or later, .NET 10 with ML-DSA),
 //! so they are ignored by default; `scripts/sdk-interop.sh` runs them.
 //!
@@ -91,6 +92,11 @@ fn tampered(good: &str, other: &SigningKey) -> Res<Vec<Case>> {
             swap(&theirs[..64], &ours[64..]),
             "signature",
         ),
+        (
+            "an Ed25519 half with S out of range",
+            swap(&[&ours[..32], &[0xff; 32][..]].concat(), &ours[64..]),
+            "signature",
+        ),
     ])
 }
 
@@ -121,8 +127,14 @@ fn cases(key: &SigningKey) -> Res<Vec<Case>> {
         ),
         ("version 2", version_2(key, &good)?, "payload"),
         ("not JSON", signed(key, b"not json")?, "payload"),
+        ("a JSON array", signed(key, b"[1]")?, "payload"),
         ("no dot", "x".into(), "malformed"),
         ("not base64url", "!.!".into(), "malformed"),
+        (
+            "base64url of 4n+1 characters",
+            "AAAAA.AAAA".into(),
+            "malformed",
+        ),
     ]);
     Ok(cases)
 }
@@ -175,23 +187,50 @@ fn run(mut command: Command, public: &[u8], cases: &[Case]) -> Res<()> {
 }
 
 /// Checks that the Rust verifier reaches each expected verdict, then
-/// runs `command` as a verifier over the same cases.
-fn check(command: Command) -> Res<()> {
+/// runs a verifier from `command` over the same cases. Then again under
+/// the key with its Ed25519 half unreadable (every byte 0xff, a y out
+/// of range): every receipt that is not malformed is refused as not
+/// signed by it, never an error of another kind.
+fn check(command: impl Fn() -> Command) -> Res<()> {
     let (key, _) = SigningKey::generate()?;
     let public = key.public_key();
     let cases = cases(&key)?;
     for (name, text, verdict) in &cases {
         assert_eq!(rust_verdict(&public, text), *verdict, "Rust on {name}");
     }
-    run(command, &public, &cases)
+    run(command(), &public, &cases)?;
+    let unreadable = [&[0xff; 32][..], &public[32..]].concat();
+    let refused: Vec<Case> = (cases.into_iter())
+        .map(|(name, text, verdict)| {
+            (
+                name,
+                text,
+                if verdict == "malformed" {
+                    verdict
+                } else {
+                    "signature"
+                },
+            )
+        })
+        .collect();
+    for (name, text, verdict) in &refused {
+        assert_eq!(
+            rust_verdict(&unreadable, text),
+            *verdict,
+            "Rust, unreadable key, on {name}"
+        );
+    }
+    run(command(), &unreadable, &refused)
 }
 
 #[test]
 #[ignore = "needs Node 24.7 or later: scripts/sdk-interop.sh"]
 fn the_typescript_verifier_on_node() -> Res<()> {
-    let mut node = Command::new(std::env::var("NODE").unwrap_or_else(|_| "node".into()));
-    node.arg(repo().join("sdk/typescript/receipt/interop.ts"));
-    check(node)
+    check(|| {
+        let mut node = Command::new(std::env::var("NODE").unwrap_or_else(|_| "node".into()));
+        node.arg(repo().join("sdk/typescript/receipt/interop.ts"));
+        node
+    })
 }
 
 #[test]
@@ -199,18 +238,22 @@ fn the_typescript_verifier_on_node() -> Res<()> {
 fn the_java_verifier() -> Res<()> {
     let dir = repo()
         .join("sdk/java/receipt/src/main/java/io/github/sebastienrousseau/tunnelward/receipt");
-    let mut java = Command::new(std::env::var("JAVA").unwrap_or_else(|_| "java".into()));
-    java.arg(dir.join("Interop.java"));
-    check(java)
+    check(|| {
+        let mut java = Command::new(std::env::var("JAVA").unwrap_or_else(|_| "java".into()));
+        java.arg(dir.join("Interop.java"));
+        java
+    })
 }
 
 #[test]
 #[ignore = "needs .NET 10 with ML-DSA (Windows, or Linux with OpenSSL 3.5): scripts/sdk-interop.sh"]
 fn the_dotnet_verifier() -> Res<()> {
-    let mut dotnet = Command::new(std::env::var("DOTNET").unwrap_or_else(|_| "dotnet".into()));
-    dotnet
-        .args(["run", "-c", "Release", "--project"])
-        .arg(repo().join("sdk/dotnet/Interop"))
-        .args(["--", "receipt"]);
-    check(dotnet)
+    check(|| {
+        let mut dotnet = Command::new(std::env::var("DOTNET").unwrap_or_else(|_| "dotnet".into()));
+        dotnet
+            .args(["run", "-c", "Release", "--project"])
+            .arg(repo().join("sdk/dotnet/Interop"))
+            .args(["--", "receipt"]);
+        dotnet
+    })
 }

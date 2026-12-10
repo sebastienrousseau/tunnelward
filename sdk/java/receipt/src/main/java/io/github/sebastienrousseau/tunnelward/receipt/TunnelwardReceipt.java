@@ -170,7 +170,13 @@ public final class TunnelwardReceipt {
       return false;
     }
     Signature verifier = Signature.getInstance(algorithm);
-    verifier.initVerify(publicKey);
+    try {
+      verifier.initVerify(publicKey);
+    } catch (java.security.InvalidKeyException e) {
+      // The JDK decodes an Ed25519 point here, not when it reads the
+      // key: one out of range is not the key that signed either.
+      return false;
+    }
     verifier.update(message);
     try {
       return verifier.verify(signature);
