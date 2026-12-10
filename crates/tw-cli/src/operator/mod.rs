@@ -56,7 +56,14 @@ pub(crate) fn command(args: &[String]) -> Result<(), Outcome> {
         "tunnelward operator: watching namespace {}",
         operator.namespace
     );
-    runtime()?.block_on(operator.run());
+    // Applies are server-side and idempotent: a pass cut short is redone
+    // by the next operator to start.
+    runtime()?.block_on(async {
+        tokio::select! {
+            () = operator.run() => {}
+            () = crate::signal::stop_asked() => say!("tunnelward operator: stopped"),
+        }
+    });
     Ok(())
 }
 

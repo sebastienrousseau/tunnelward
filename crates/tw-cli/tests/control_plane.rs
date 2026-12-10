@@ -190,7 +190,7 @@ fn control_file(dir: &Path, idp: &Idp) -> Res<std::path::PathBuf> {
 /// A running control, its addresses, its directory, and three tokens:
 /// a viewer's, an operator's and an admin's.
 struct Setup {
-    _control: Running,
+    control: Running,
     api: String,
     fleet: String,
     dir: std::path::PathBuf,
@@ -221,7 +221,7 @@ fn start(name: &str) -> Res<Setup> {
     let started = wait_for(&lines, "operators on")?;
     let [viewer, operator, admin] = idp.tokens()?;
     Ok(Setup {
-        _control: control,
+        control,
         api: after(&started, "operators on ")?.to_owned(),
         fleet: after(&started, "gateways on ")?.to_owned(),
         dir,
@@ -368,7 +368,7 @@ fn a_gateway_denies_every_call_until_its_first_bundle() -> Res<()> {
 }
 
 #[test]
-fn a_gateway_file_with_control_and_policy_is_refused() -> Res<()> {
+fn a_gateway_file_withcontrol_and_policy_is_refused() -> Res<()> {
     let dir = pki_dir("control-and-policy")?;
     std::fs::write(dir.join("policy.toml"), "default = \"deny\"\n")?;
     let (key, pubkey) = (dir.join("bundle.key"), "bundle.key.pub");
@@ -389,5 +389,22 @@ fn a_gateway_file_with_control_and_policy_is_refused() -> Res<()> {
         "{}",
         text(&out.stderr)
     );
+    Ok(())
+}
+
+/// The control plane stops on SIGTERM, as a pod is stopped: it exits 0.
+#[cfg(unix)]
+#[test]
+fn control_stops_cleanly_on_sigterm() -> Res<()> {
+    let mut setup = start("control-sigterm")?;
+    let pid = setup.control.0.id().to_string();
+    assert!(
+        Command::new("kill")
+            .args(["-TERM", &pid])
+            .status()?
+            .success()
+    );
+    let status = setup.control.0.wait()?;
+    assert!(status.success(), "{status:?}");
     Ok(())
 }

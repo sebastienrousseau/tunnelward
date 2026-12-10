@@ -74,6 +74,10 @@ async fn run(path: &Path) -> Result<(), String> {
     tokio::select! {
         r = api_task => r.map_err(|e| format!("operator listener: {e}")),
         r = fleet_task => r.map_err(|e| format!("fleet listener: {e}")),
+        () = crate::signal::stop_asked() => {
+            say!("tunnelward control: stopped");
+            Ok(())
+        }
     }
 }
 
