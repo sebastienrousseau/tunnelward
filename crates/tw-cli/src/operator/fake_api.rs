@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! TEST-ONLY: an in-process Kubernetes API server for the operator's
-//! tests. HTTPS with a fresh `localhost` certificate; GET answers from a
-//! store of objects by path; a server-side apply or a status patch is
-//! recorded and stored. It can be told to refuse a kind of request.
+//! tests, also standing in for Vault's PKI API. HTTPS with a fresh
+//! `localhost` certificate; GET answers from a store of objects by path;
+//! a server-side apply or a status patch is recorded and stored. It can
+//! be told to answer a kind of request with a set status and body.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -27,8 +28,8 @@ use super::kube::Kube;
 pub(crate) struct FakeApi {
     objects: Mutex<HashMap<String, Value>>,
     seen: Mutex<Vec<String>>,
-    tokens: Mutex<Vec<String>>,
-    refuse: Mutex<Option<(&'static str, StatusCode, &'static str)>>,
+    headers: Mutex<Vec<hyper::HeaderMap>>,
+    reply: Mutex<Option<(&'static str, StatusCode, String)>>,
 }
 
 impl FakeApi {
@@ -49,22 +50,38 @@ impl FakeApi {
 
     /// The `Authorization` header of each request seen.
     pub(crate) fn tokens(&self) -> Vec<String> {
-        lock(&self.tokens).clone()
+        self.header(hyper::header::AUTHORIZATION.as_str())
+    }
+
+    /// The `name` header of each request seen, empty where it was absent.
+    pub(crate) fn header(&self, name: &str) -> Vec<String> {
+        let value = |h: &hyper::HeaderMap| {
+            h.get(name)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or_default()
+                .to_owned()
+        };
+        lock(&self.headers).iter().map(value).collect()
     }
 
     /// Answers each request whose `METHOD path` contains `matching` with
     /// `status` and `body` from now on.
     pub(crate) fn refuse(&self, matching: &'static str, status: StatusCode, body: &'static str) {
-        *lock(&self.refuse) = Some((matching, status, body));
+        self.reply(matching, status, body.to_owned());
+    }
+
+    /// As [`FakeApi::refuse`], with a body made at run time.
+    pub(crate) fn reply(&self, matching: &'static str, status: StatusCode, body: String) {
+        *lock(&self.reply) = Some((matching, status, body));
     }
 
     fn answer(&self, method: &str, target: &str, body: &[u8]) -> (StatusCode, String) {
         let line = format!("{method} {target}");
         lock(&self.seen).push(line.clone());
-        if let Some((matching, status, text)) = *lock(&self.refuse)
+        if let Some((matching, status, text)) = &*lock(&self.reply)
             && line.contains(matching)
         {
-            return (status, text.to_owned());
+            return (*status, text.clone());
         }
         let path = target.split('?').next().unwrap_or_default();
         if method == "GET" {
@@ -98,6 +115,14 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 /// Serves `api` on a fresh port: a client for it, and the folder that
 /// holds its token and CA files.
 pub(crate) async fn start(api: Arc<FakeApi>) -> (Kube, PathBuf) {
+    let (server, dir) = listen(api).await;
+    let kube = Kube::new(&server, dir.join("token"), &dir.join("ca.crt")).unwrap();
+    (kube, dir)
+}
+
+/// Serves `api` on a fresh port: its `https://localhost:<port>` URL, and
+/// a folder holding a token file (`token`) and its CA (`ca.crt`).
+pub(crate) async fn listen(api: Arc<FakeApi>) -> (String, PathBuf) {
     let (identity, cert) = crate::devcert::self_signed("localhost", None).unwrap();
     let tls = server_config(
         identity,
@@ -119,9 +144,7 @@ pub(crate) async fn start(api: Arc<FakeApi>) -> (Kube, PathBuf) {
     std::fs::write(dir.join("token"), "t0ken\n").unwrap();
     let pem = tunnelward_identity::enrol::pem("CERTIFICATE", &cert);
     std::fs::write(dir.join("ca.crt"), pem).unwrap();
-    let server = format!("https://localhost:{port}");
-    let kube = Kube::new(&server, dir.join("token"), &dir.join("ca.crt")).unwrap();
-    (kube, dir)
+    (format!("https://localhost:{port}"), dir)
 }
 
 /// HTTP/1.1 over TLS on one connection, answered by `api`.
@@ -132,12 +155,7 @@ async fn serve(acceptor: tokio_rustls::TlsAcceptor, tcp: tokio::net::TcpStream, 
     let service = service_fn(move |req: Request<Incoming>| {
         let api = api.clone();
         async move {
-            let auth = req.headers().get(hyper::header::AUTHORIZATION);
-            let auth = auth
-                .and_then(|v| v.to_str().ok())
-                .unwrap_or_default()
-                .to_owned();
-            lock(&api.tokens).push(auth);
+            lock(&api.headers).push(req.headers().clone());
             let method = req.method().to_string();
             let target = req
                 .uri()

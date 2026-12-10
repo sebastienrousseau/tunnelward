@@ -115,6 +115,57 @@ async fn an_svid_for_another_identity_is_refused() -> Res {
     Ok(())
 }
 
+#[tokio::test]
+async fn a_due_svid_is_renewed_in_the_background_and_applied() -> Res {
+    // Ten seconds of life, backdated a minute: due as soon as it runs.
+    let (tokens, url, dir) = gateway("keep", Duration::from_secs(10)).await?;
+    let token = tokens.issue(ID, Duration::from_secs(60), SystemTime::now())?;
+    std::fs::write(dir.join("token"), token)?;
+    let config = enrol_config(url, &dir)?;
+    let (rotating, keeper) = start(config.clone(), ID.into()).await?;
+    let first = rotating.leaf().to_vec();
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while rotating.leaf().as_ref() == first.as_slice() {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "not renewed within 10 s"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    keeper.abort();
+    let now_used = rotating.leaf().to_vec();
+    assert_eq!(tunnelward_identity::spiffe_id(&now_used)?, ID);
+    let kept = load(&config.state_dir).ok_or("nothing kept")?;
+    assert_eq!(kept.cert, now_used, "the renewal applied is the one kept");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_failed_renewal_keeps_the_svid_meanwhile() -> Res {
+    let (tokens, url, dir) = gateway("renew-fails", Duration::from_secs(10)).await?;
+    let token = tokens.issue(ID, Duration::from_secs(60), SystemTime::now())?;
+    std::fs::write(dir.join("token"), token)?;
+    let held = first(&enrol_config(url, &dir)?, ID).await?;
+    // Due for renewal, and the gateway is gone: the kept SVID serves.
+    let gone = enrol_config("https://127.0.0.1:1".into(), &dir)?;
+    let meanwhile = first(&gone, ID).await?;
+    assert_eq!(meanwhile.cert, held.cert);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_refused_token_is_an_enrolment_error() -> Res {
+    let (_, url, dir) = gateway("token-refused", Duration::from_secs(10)).await?;
+    std::fs::create_dir_all(&dir)?;
+    std::fs::write(dir.join("token"), "not-a-token")?;
+    let err = first(&enrol_config(url, &dir)?, ID)
+        .await
+        .err()
+        .unwrap_or_default();
+    assert!(err.starts_with("enrolment: "), "{err}");
+    Ok(())
+}
+
 /// The live server `scripts/identity-e2e.sh` started: its address,
 /// its TLS CA and its PKI root, both PEM files.
 fn live_vault(dir: &Path) -> Result<(Enrol, PathBuf), Box<dyn std::error::Error + Send + Sync>> {

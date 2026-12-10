@@ -9,7 +9,7 @@
 //! `--token-file` and `--ca`. The manifests are in `deploy/operator`.
 
 #[cfg(test)]
-mod fake_api;
+pub(crate) mod fake_api;
 mod kube;
 mod model;
 mod plan;

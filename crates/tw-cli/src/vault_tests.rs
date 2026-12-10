@@ -42,3 +42,94 @@ fn the_leaf_is_read_from_the_answer() -> Result<(), Box<dyn std::error::Error>> 
     assert!(leaf(refusal).is_err());
     Ok(())
 }
+
+type Res = Result<(), Box<dyn std::error::Error>>;
+
+/// A Vault at the fake API, with its token file, CA and roots.
+async fn fake(
+    api: &std::sync::Arc<crate::operator::fake_api::FakeApi>,
+) -> Result<(Vault, Arc<RootCertStore>), Box<dyn std::error::Error>> {
+    let (addr, dir) = crate::operator::fake_api::listen(api.clone()).await;
+    let roots = crate::agents::system_roots(Some(dir.join("ca.crt")))?;
+    let vault = Vault {
+        addr: format!("{addr}/"),
+        mount: "/pki/".into(),
+        token_file: Some(dir.join("token")),
+        namespace: Some("team".into()),
+        ..vault()
+    };
+    Ok((vault, roots))
+}
+
+#[tokio::test]
+async fn a_role_signs_with_the_token_and_namespace_sent() -> Res {
+    let api = std::sync::Arc::new(crate::operator::fake_api::FakeApi::default());
+    let (cert, _) = tunnelward_testpki::CONNECTOR;
+    let answer = serde_json::json!({"data": {"certificate": enrol::pem("CERTIFICATE", cert)}});
+    api.reply(
+        "/v1/pki/sign/connector",
+        hyper::StatusCode::OK,
+        answer.to_string(),
+    );
+    let (vault, roots) = fake(&api).await?;
+    let key = enrol::new_key()?;
+    let leaf = sign(&vault, &key, "spiffe://example.org/c", roots).await?;
+    assert_eq!(leaf, cert);
+    assert_eq!(api.seen(), ["POST /v1/pki/sign/connector"]);
+    assert_eq!(
+        api.header("x-vault-token"),
+        ["t0ken"],
+        "read from the file, trimmed"
+    );
+    assert_eq!(api.header("x-vault-namespace"), ["team"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_refusal_is_vaults_and_a_missing_token_file_is_named() -> Res {
+    let api = std::sync::Arc::new(crate::operator::fake_api::FakeApi::default());
+    let refusal = r#"{"errors":["permission denied"]}"#;
+    api.refuse("/sign/", hyper::StatusCode::FORBIDDEN, refusal);
+    let (vault, roots) = fake(&api).await?;
+    let key = enrol::new_key()?;
+    let error = sign(&vault, &key, "spiffe://example.org/c", roots.clone())
+        .await
+        .err()
+        .unwrap_or_default();
+    assert!(error.starts_with("Vault: "), "{error}");
+    let vault = Vault {
+        token_file: Some("/nonexistent/vault-token".into()),
+        ..vault
+    };
+    let error = sign(&vault, &key, "spiffe://example.org/c", roots)
+        .await
+        .err()
+        .unwrap_or_default();
+    assert!(error.starts_with("/nonexistent/vault-token: "), "{error}");
+    assert_eq!(api.seen().len(), 1, "no request without a token");
+    Ok(())
+}
+
+#[test]
+fn the_vault_section_needs_https_and_mounts_pki_by_default() -> Res {
+    let part = |addr: &str| -> Result<VaultPart, toml::de::Error> {
+        toml::from_str(&format!(
+            "addr = \"{addr}\"\nrole = \"connector\"\nstate_dir = \"state\"\n"
+        ))
+    };
+    let base = Path::new("/etc/tunnelward");
+    let error = issuer(base, &part("http://vault:8200")?)
+        .err()
+        .unwrap_or_default();
+    assert_eq!(
+        error,
+        "[identity.vault] addr \"http://vault:8200\": give an https:// URL"
+    );
+    let enrol = issuer(base, &part("https://vault:8200")?)?;
+    let crate::enrolled::Issuer::Vault(vault) = enrol.issuer else {
+        return Err("not a Vault issuer".into());
+    };
+    assert_eq!(vault.mount, "pki");
+    assert_eq!(enrol.state_dir, base.join("state"));
+    Ok(())
+}
