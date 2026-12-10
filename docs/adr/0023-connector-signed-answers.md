@@ -3,7 +3,7 @@
 
 # ADR 0023: Answers the connector signs, so the gateway cannot rewrite them unseen
 
-- Status: Proposed for 0.0.38
+- Status: Accepted, implemented in 0.0.38
 - Date: 2026-12-10
 
 ## Context
@@ -77,12 +77,17 @@ only in the log (an agent could not check it without a dispute bundle).
   public key> --request <file> --answer <file> <token>` checks the
   signature, the key id and both digests, and the SDKs gain the same
   call (`verifyAnswer` and its Java and .NET forms).
-- **Test vectors** in `crates/tw-mcp/tests/vectors/answer-v1.txt`: a
-  composite public key, a request and answer body, a token they make,
-  and the same token after each change that must break it (a byte of
-  the answer, of the request, of the payload, of either signature
-  half, another key, a lying key id). Rust and every SDK must agree on
-  each verdict.
+- **Test vectors** in `crates/tw-mcp/tests/vectors/answer-v1.txt`,
+  written by `crates/tw-mcp/examples/answer_vectors.rs`: a composite
+  public key, a request and answer body, tokens they make, and the
+  same token after each change that must break it (a byte of the
+  answer, of the request, of the payload, of either signature half,
+  another key, an unreadable key, the receipt label, a lying key id),
+  with payloads of each field's wrong type and text that is no token
+  at all: 32 cases. Each verifier must reach the first of malformed,
+  signature, payload, key, request and answer that applies, in that
+  order; `answer_vectors.rs` holds Rust to every verdict, and each SDK
+  through `scripts/sdk-interop.sh`.
 
 ## What this does not do
 
@@ -99,10 +104,12 @@ only in the log (an agent could not check it without a dispute bundle).
 
 ## Consequences
 
-- An answer to `tools/call` carries about 4.5 KB more header when
-  signing is on. Signing takes the time of one receipt (ADR 0008: 90 to
-  100 µs on the development laptop), paid by the connector, not the
-  gateway; `cargo xtask bench` measures it before the ADR is accepted.
+- An answer to `tools/call` carries a 4.9 KB header more when signing
+  is on. Up to 64 KiB, signing takes the time of one receipt (145 to
+  224 µs against 154 to 164 µs for a receipt, in one session on the
+  development laptop); at the 1 MiB limit hashing dominates and it takes
+  0.7 to 1.0 ms (`tunnelward-bench answers`, docs/BENCHMARKS.md). The
+  connector pays it, not the gateway.
 - With signing on, every `tools/call` answer is read whole before it
   goes on, as with the result checks; a server that streams long
   results should keep them under the limit or accept them unsigned.
