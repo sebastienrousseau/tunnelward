@@ -29,6 +29,7 @@
 pub mod answer;
 pub mod blind;
 mod envelope;
+pub mod headers;
 pub mod inspect;
 
 pub use envelope::{ClientInfo, Envelope, EnvelopeError, Id, Kind, Message, parse};

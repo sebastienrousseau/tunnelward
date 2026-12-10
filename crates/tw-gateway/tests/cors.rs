@@ -64,6 +64,12 @@ async fn an_allowed_preflight_is_answered_by_the_gateway() -> Res<()> {
         allowed.contains("mcp-session-id") && allowed.contains("authorization"),
         "{allowed}"
     );
+    // MCP 2026-07-28 requires both on every request a browser sends.
+    let names: Vec<&str> = allowed.split(", ").collect();
+    assert!(
+        names.contains(&"mcp-method") && names.contains(&"mcp-name"),
+        "{allowed}"
+    );
     assert_eq!(header(&headers, "access-control-allow-credentials"), None);
     assert!(header(&headers, "tw-request-id").is_some());
     Ok(())

@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Judging a buffered request: what its body says (a claim the
+//! Judging a buffered request: whether its MCP headers mirror its body
+//! (TW-I015), what its body says (a claim the
 //! evidence does not back, its digest for the audit log, its MCP
 //! envelope for observers), its risk score (FR-16), then the tool
 //! policy (FR-4), then, for a high-impact call, its approval (FR-17).
@@ -23,6 +24,9 @@ impl Ingress {
         body: &Bytes,
         info: &mut RequestInfo,
     ) -> Result<bool, Refusal> {
+        // First: everything after reads the body, and what it judges must
+        // be what a router acting on the headers runs (TW-I015).
+        crate::mirrored::check(request, body)?;
         crate::mismatch::from_body(info, body);
         if self.gateway.inner.config.audit.is_some() {
             crate::audit::body(info, body);

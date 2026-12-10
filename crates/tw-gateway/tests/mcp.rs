@@ -32,6 +32,7 @@ const INITIALIZED: &str = r#"{"jsonrpc":"2.0","id":1,"result":{"protocolVersion"
 async fn mcp_server(request: Request<Incoming>) -> Result<Response<Full<Bytes>>, Infallible> {
     let seen = |name: &str| request.headers().get(name).cloned();
     let (request_id, traceparent) = (seen("tw-request-id"), seen("traceparent"));
+    let (mcp_method, mcp_name) = (seen("mcp-method"), seen("mcp-name"));
     let body = request
         .into_body()
         .collect()
@@ -65,6 +66,8 @@ async fn mcp_server(request: Request<Incoming>) -> Result<Response<Full<Bytes>>,
     for (name, value) in [
         ("x-seen-request-id", request_id),
         ("x-seen-traceparent", traceparent),
+        ("x-seen-mcp-method", mcp_method),
+        ("x-seen-mcp-name", mcp_name),
     ] {
         if let Some(value) = value {
             response.headers_mut().insert(name, value);
@@ -211,6 +214,72 @@ async fn a_malformed_traceparent_is_not_recorded() -> Res<()> {
     let call = post(CALL, &[("traceparent", "00-not-a-trace-01")])?;
     h1(&ingress, call).await?;
     assert_eq!(recorder.calls()[0].0.traceparent, None);
+    Ok(())
+}
+
+/// An MCP 2026-07-28 call: no `initialize`, no session; the revision on
+/// every request, with the method and tool mirrored in headers.
+const STATELESS: &str = r#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"get_weather","arguments":{"city":"Paris"},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}"#;
+
+fn stateless(method: &str, name: &str) -> Res<Request<Full<Bytes>>> {
+    post(
+        STATELESS,
+        &[
+            ("mcp-protocol-version", "2026-07-28"),
+            ("mcp-method", method),
+            ("mcp-name", name),
+        ],
+    )
+}
+
+#[tokio::test]
+async fn a_stateless_call_passes_through_with_its_headers() -> Res<()> {
+    let (recorder, ingress) = rig().await?;
+    let (status, headers, body) = h1(&ingress, stateless("tools/call", "get_weather")?).await?;
+    assert_eq!((status, body.as_str()), (StatusCode::OK, SSE));
+    let seen = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
+    assert_eq!(
+        (seen("x-seen-mcp-method"), seen("x-seen-mcp-name")),
+        (Some("tools/call"), Some("get_weather")),
+        "the server gets the mirrored headers"
+    );
+    let calls = recorder.calls();
+    assert_eq!(calls[0].1.messages[0].tool.as_deref(), Some("get_weather"));
+    assert_eq!(calls[0].0.mcp_session, None, "no session to record");
+    Ok(())
+}
+
+/// Policy reads the body; a router behind the gateway may read the
+/// headers. A request whose two disagree never reaches either.
+#[tokio::test]
+async fn headers_that_name_another_tool_are_refused_before_policy() -> Res<()> {
+    let (recorder, ingress) = rig().await?;
+    for request in [
+        stateless("tools/call", "delete_everything")?,
+        stateless("tools/list", "get_weather")?,
+        post(
+            STATELESS,
+            &[
+                ("mcp-protocol-version", "2026-07-28"),
+                ("mcp-method", "tools/call"),
+            ],
+        )?,
+    ] {
+        let (status, headers, body) = h1(&ingress, request).await?;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+        assert_eq!(
+            headers.get("tw-error").map(http::HeaderValue::as_bytes),
+            Some(&b"TW-I015"[..])
+        );
+        let error: serde_json::Value = serde_json::from_str(&body)?;
+        assert_eq!(
+            (&error["id"], &error["error"]["code"]),
+            (&serde_json::json!(7), &serde_json::json!(-32020)),
+            "{body}"
+        );
+        assert!(headers.get("x-seen-request-id").is_none(), "never sent on");
+    }
+    assert!(recorder.calls().is_empty(), "observers never saw it");
     Ok(())
 }
 

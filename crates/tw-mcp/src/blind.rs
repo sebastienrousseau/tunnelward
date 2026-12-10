@@ -224,8 +224,37 @@ pub(crate) mod b64 {
         Some(out)
     }
 
+    /// Standard base64 (RFC 4648 section 4), padded or not.
+    pub(crate) fn decode_standard(text: &str) -> Option<Vec<u8>> {
+        let unpadded = text
+            .strip_suffix("==")
+            .or_else(|| text.strip_suffix('='))
+            .unwrap_or(text);
+        if unpadded.contains(['-', '_', '=']) {
+            return None;
+        }
+        let url: String = unpadded
+            .chars()
+            .map(|c| match c {
+                '+' => '-',
+                '/' => '_',
+                c => c,
+            })
+            .collect();
+        decode(&url)
+    }
+
     #[cfg(test)]
     mod tests {
+        #[test]
+        fn standard_alphabet_with_or_without_padding() {
+            assert_eq!(super::decode_standard("+/8=").unwrap(), [0xfb, 0xff]);
+            assert_eq!(super::decode_standard("+/8").unwrap(), [0xfb, 0xff]);
+            assert_eq!(super::decode_standard("Zm9vYg==").unwrap(), b"foob");
+            assert!(super::decode_standard("-_8").is_none(), "url alphabet");
+            assert!(super::decode_standard("Zm=9v").is_none(), "inner padding");
+        }
+
         #[test]
         fn rfc_4648_vectors_without_padding() {
             for (plain, encoded) in [

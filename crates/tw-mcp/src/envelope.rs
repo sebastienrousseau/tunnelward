@@ -55,6 +55,9 @@ pub struct Message {
     pub method: Option<String>,
     /// `params.name` of a `tools/call`.
     pub tool: Option<String>,
+    /// What `Mcp-Name` mirrors: `params.name` of a `tools/call` or
+    /// `prompts/get`, `params.uri` of a `resources/read`.
+    pub target: Option<String>,
     /// `params.clientInfo` of an `initialize`.
     pub client: Option<ClientInfo>,
     /// `params._meta.traceparent`, when the client sent one.
@@ -167,6 +170,19 @@ fn tool(
     short(Some(name.to_owned()))
 }
 
+/// What `Mcp-Name` must mirror (MCP 2026-07-28), when the method has one.
+fn target(
+    method: Option<&str>,
+    params: Option<&serde_json::Value>,
+) -> Result<Option<String>, EnvelopeError> {
+    let field = match method {
+        Some("tools/call" | "prompts/get") => "name",
+        Some("resources/read") => "uri",
+        _ => return Ok(None),
+    };
+    short(text(params, &[field]).map(str::to_owned))
+}
+
 /// The client's self-description, from `initialize` only.
 fn client(
     method: Option<&str>,
@@ -198,6 +214,7 @@ fn message(raw: Raw) -> Result<Message, EnvelopeError> {
     Ok(Message {
         kind,
         tool: tool(method.as_deref(), params)?,
+        target: target(method.as_deref(), params)?,
         client: client(method.as_deref(), params)?,
         id,
         method,

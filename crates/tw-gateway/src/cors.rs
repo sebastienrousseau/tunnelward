@@ -60,8 +60,9 @@ impl CorsRule {
     }
 }
 
-/// The request headers a browser may send: what MCP Streamable HTTP uses.
-const ALLOW_HEADERS: &str = "authorization, content-type, accept, mcp-session-id, mcp-protocol-version, last-event-id, traceparent";
+/// The request headers a browser may send: what MCP Streamable HTTP uses,
+/// up to the 2026-07-28 revision's mirrored `mcp-method` and `mcp-name`.
+const ALLOW_HEADERS: &str = "authorization, content-type, accept, mcp-session-id, mcp-protocol-version, mcp-method, mcp-name, last-event-id, traceparent";
 /// The response headers a page may read.
 const EXPOSE_HEADERS: &str = "mcp-session-id, tw-request-id, tw-error";
 const ALLOW_METHODS: &str = "GET, POST, DELETE, OPTIONS";
