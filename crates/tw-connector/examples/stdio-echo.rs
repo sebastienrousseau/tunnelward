@@ -20,8 +20,50 @@ fn result(id: &Value, result: &Value) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "result": result})
 }
 
-/// The answer to one request, and any message to send before it.
+/// The answer to one request, and any message to send before it. With
+/// `STDIO_ECHO_STATELESS` set the server speaks only MCP 2026-07-28:
+/// `server/discover` instead of `initialize`, and every request must
+/// state the revision in its `_meta`.
 fn answer(method: &str, id: &Value, params: &Value) -> (Option<Value>, Value) {
+    if std::env::var_os("STDIO_ECHO_STATELESS").is_some() {
+        return stateless(method, id, params);
+    }
+    earlier(method, id, params)
+}
+
+fn stateless(method: &str, id: &Value, params: &Value) -> (Option<Value>, Value) {
+    let stated = params["_meta"]["io.modelcontextprotocol/protocolVersion"].as_str();
+    match method {
+        _ if stated != Some(STATELESS) => (
+            None,
+            json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32602, "message": "_meta names no supported revision"}}),
+        ),
+        "server/discover" => (
+            None,
+            result(
+                id,
+                &json!({
+                    "supportedVersions": [STATELESS],
+                    "capabilities": {"tools": {}},
+                    "ttlMs": 60_000,
+                    "cacheScope": "public",
+                    "_meta": {"io.modelcontextprotocol/serverInfo":
+                              {"name": "stdio-echo", "version": "1.0.0"}},
+                }),
+            ),
+        ),
+        "initialize" => (
+            None,
+            json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": "unknown method"}}),
+        ),
+        _ => earlier(method, id, params),
+    }
+}
+
+/// The revision the stateless mode speaks.
+const STATELESS: &str = "2026-07-28";
+
+fn earlier(method: &str, id: &Value, params: &Value) -> (Option<Value>, Value) {
     match method {
         "initialize" => (
             None,

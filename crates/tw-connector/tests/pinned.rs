@@ -217,6 +217,62 @@ async fn describe_reads_the_server_and_every_page_of_tools() -> Res<()> {
     Ok(())
 }
 
+/// An MCP 2026-07-28 server over HTTP: no `initialize`, and a request
+/// whose headers or `_meta` do not state the revision gets 400.
+async fn stateless_mcp(req: Request<Incoming>) -> Response<Full<Bytes>> {
+    let header = |name: &str| {
+        req.headers()
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned)
+    };
+    let (version, method) = (header("mcp-protocol-version"), header("mcp-method"));
+    let body = req
+        .into_body()
+        .collect()
+        .await
+        .map(http_body_util::Collected::to_bytes);
+    let message: Value = serde_json::from_slice(&body.unwrap_or_default()).unwrap_or(Value::Null);
+    let id = message["id"].clone();
+    let named = message["method"].as_str();
+    let stated = [
+        version.as_deref(),
+        message["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"].as_str(),
+    ];
+    let well_formed = stated == [Some("2026-07-28"); 2] && method.as_deref() == named;
+    let answer = match named.filter(|_| well_formed) {
+        Some("server/discover") => Some(json!({ "jsonrpc": "2.0", "id": id, "result": {
+            "supportedVersions": ["2026-07-28"], "capabilities": { "tools": {} },
+            "ttlMs": 0, "cacheScope": "public",
+            "_meta": { "io.modelcontextprotocol/serverInfo":
+                       { "name": "payments", "version": "2.1.0" } } } })),
+        Some("tools/list") => Some(page(&id, message["params"]["cursor"].as_str(), false)),
+        _ => None,
+    };
+    let (status, text) = answer.map_or((400, String::new()), |a| (200, a.to_string()));
+    Response::builder()
+        .status(status)
+        .header("content-type", "application/json")
+        .body(Full::new(Bytes::from(text)))
+        .unwrap_or_default()
+}
+
+#[tokio::test]
+async fn a_server_of_the_stateless_revision_is_described_over_http() -> Res<()> {
+    let addr = listen(service_fn(|req| async {
+        Ok::<_, Infallible>(stateless_mcp(req).await)
+    }))
+    .await?;
+    let described = forward(&addr).describe("/mcp").await?;
+    let (earlier, _rugged) = server().await?;
+    assert_eq!(
+        described,
+        forward(&earlier).describe("/mcp").await?,
+        "both revisions describe the same server alike"
+    );
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_rewritten_tool_never_reaches_the_agent() -> Res<()> {
     let (addr, rugged) = server().await?;
@@ -319,6 +375,26 @@ fn echo(description: &str) -> Res<StdioConfig> {
     let mut config = StdioConfig::new(echo_server()?.to_string_lossy(), Vec::new());
     config.env = vec![("STDIO_ECHO_DESCRIPTION".into(), description.into())];
     Ok(config)
+}
+
+/// A server that speaks only MCP 2026-07-28 has no `initialize`: it is
+/// described by `server/discover` and stateless `tools/list` pages.
+#[tokio::test]
+async fn a_stdio_server_of_the_stateless_revision_is_described() -> Res<()> {
+    let mut config = echo("Echoes text.")?;
+    config.env.push(("STDIO_ECHO_STATELESS".into(), "1".into()));
+    let described = StdioBridge::new(config).describe().await?;
+    let d = described.descriptor();
+    assert_eq!(
+        (d.name.as_str(), d.version.as_str()),
+        ("stdio-echo", "1.0.0")
+    );
+    assert_eq!(
+        described,
+        StdioBridge::new(echo("Echoes text.")?).describe().await?,
+        "both revisions describe the same server alike"
+    );
+    Ok(())
 }
 
 #[tokio::test]

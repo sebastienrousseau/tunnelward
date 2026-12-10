@@ -20,9 +20,18 @@
 //! A session ends when its process exits, when it has been idle for
 //! [`StdioConfig::idle`], or on `DELETE`; its id then gets 404, as the
 //! specification asks, so the client starts a new one.
+//!
+//! MCP 2026-07-28 has no `initialize` and no session: a POST whose
+//! `MCP-Protocol-Version` is that revision or later, with no session id,
+//! gets a process of its own that is ended once it is answered. No two
+//! clients share a process, so their request ids cannot collide; each
+//! counts against [`StdioConfig::max_sessions`] while it runs. `GET` and
+//! `DELETE` from such a client get 405: the revision has neither.
 
+mod describing;
 mod session;
 mod sse;
+mod stateless;
 
 use core::future::Future;
 use core::pin::Pin;
@@ -42,6 +51,7 @@ use tunnelward_mcp::inspect::Reported;
 
 use session::Session;
 use sse::EventStream;
+use stateless::is_stateless;
 
 /// The header naming the session.
 const SESSION: &str = "mcp-session-id";
@@ -209,32 +219,6 @@ impl StdioBridge {
         self
     }
 
-    /// Starts the server once, asks who it is and what tools it has,
-    /// and ends it (ADR 0017).
-    ///
-    /// # Errors
-    ///
-    /// The step that failed.
-    pub async fn describe(&self) -> Result<crate::Described, String> {
-        let session = Session::start(&self.config)?;
-        let described = self.describe_on(&session).await;
-        session.end();
-        described
-    }
-
-    async fn describe_on(&self, session: &Session) -> Result<crate::Described, String> {
-        let mut ask = Asking {
-            bridge: self,
-            session,
-        };
-        let init = crate::describe::Ask::ask(&mut ask, crate::describe::initialize()).await?;
-        let (name, version) = crate::tools::server_info(&init);
-        let (name, version) = (name.to_owned(), version.to_owned());
-        session.send(&crate::describe::initialized()).await?;
-        let tools = crate::describe::tools(&mut ask).await?;
-        crate::Described::new(&name, &version, &tools)
-    }
-
     /// Sessions open now.
     #[must_use]
     pub fn sessions(&self) -> usize {
@@ -297,8 +281,14 @@ impl StdioBridge {
     }
 
     async fn handle(&self, request: Request<Incoming>) -> Response<StdioBody> {
+        let sessionless = is_stateless(&request) && !request.headers().contains_key(SESSION);
         let outcome = match *request.method() {
             Method::POST => self.post(request).await,
+            // MCP 2026-07-28 has no server stream and no session to end.
+            Method::GET | Method::DELETE if sessionless => Err(refused(
+                StatusCode::METHOD_NOT_ALLOWED,
+                "MCP 2026-07-28 has no session: use POST",
+            )),
             Method::GET => self.get(&request),
             Method::DELETE => self.delete(&request),
             _ => Err(refused(
@@ -311,14 +301,13 @@ impl StdioBridge {
 
     async fn post(&self, request: Request<Incoming>) -> Result<Response<StdioBody>, Refused> {
         let named = self.named(&request)?;
+        let stateless = named.is_none() && is_stateless(&request);
         let request_id = crate::answers::request_id(request.headers());
         let (messages, batch, body) = self.read(request.into_body()).await?;
-        let opened = named.is_none();
-        let (id, session) = match named {
-            Some(found) => found,
-            None if is_initialize(&messages) => self.open()?,
-            None => return Err(refused(StatusCode::BAD_REQUEST, "missing Mcp-Session-Id")),
-        };
+        // Only an `initialize` opens a session the client names later.
+        let opened = named.is_none() && !stateless;
+        // A stateless request's process ends with `_one_off`, whatever happens.
+        let (id, session, _one_off) = self.serving(named, stateless, &messages)?;
         let answers = self.exchange(&session, &messages).await?;
         if let Some(refused) = self.guard(&messages, &answers, batch) {
             return Ok(refused);
@@ -449,23 +438,6 @@ impl StdioBridge {
         self.table().remove(&id);
         session.end();
         Ok(answer(StatusCode::NO_CONTENT, ""))
-    }
-}
-
-/// One describing session on the bridge's own process.
-struct Asking<'a> {
-    bridge: &'a StdioBridge,
-    session: &'a Session,
-}
-
-impl crate::describe::Ask for Asking<'_> {
-    async fn ask(&mut self, request: Value) -> Result<Value, String> {
-        let found = (self
-            .bridge
-            .exchange(self.session, std::slice::from_ref(&request))
-            .await)
-            .map_err(|(_, why)| why)?;
-        crate::describe::result_of(&found, &request["id"])
     }
 }
 

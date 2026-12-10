@@ -65,8 +65,16 @@ impl<'a> Mirrored<'a> {
     }
 
     fn required(&self) -> bool {
-        self.version.is_some_and(|v| v >= MIRRORED_SINCE)
+        is_stateless(self.version)
     }
+}
+
+/// Whether `version` (`MCP-Protocol-Version`) is 2026-07-28 or later: a
+/// revision with no `initialize` and no session, whose requests each
+/// stand alone and carry the mirrored headers.
+#[must_use]
+pub fn is_stateless(version: Option<&str>) -> bool {
+    version.is_some_and(|v| v >= MIRRORED_SINCE)
 }
 
 /// Checks that `headers` mirror `envelope`: each header sent names what
