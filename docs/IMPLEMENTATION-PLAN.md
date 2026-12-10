@@ -7,11 +7,11 @@
 | --- | --- |
 | Status | Accepted |
 | As of | 2026-12-10 |
-| Baseline | `sebastienrousseau/tunnelward` at `d0832b4` (merge of PR #56), release v0.0.37; v0.0.38 in progress on `feat/v0.0.38` at `d21fbb0` (PR #57) |
+| Baseline | `sebastienrousseau/tunnelward` at `d0832b4` (merge of PR #56), release v0.0.37; v0.0.38 in progress on `feat/v0.0.38` at `402e59a` (PR #57) |
 | Scope | The tunnelward workspace (gateway, connector, CLI, SDKs, operator, Helm chart, packages) and the tunnelward.com website (`sebastienrousseau/tunnelward.github.io`), which ships at the same version |
 | Owner | Sebastien Rousseau |
 | Next review | 2027-01-08 or the v0.0.38 release, whichever comes first |
-| Plan version | 6.1 (history in section 14) |
+| Plan version | 6.2 (history in section 14) |
 | View | <https://claude.ai/artifact/WWVaqCWXWztSwSCxqQk5Zw> |
 
 **v0.0.37 is released: agents see only the tools they may call and never hold the downstream key. This audit found the post-quantum lead gone (agentgateway, Teleport and Cloudflare ship hybrid ML-KEM by default) and attested admission already proposed in the research, so the case now rests on admission by attestation actually shipped, evidence anyone can verify offline, and a self-hosted, outbound-only form; the gap to 10 is still mostly people: a trademark search, counsel, an external review and a design partner.**
@@ -40,16 +40,16 @@ Carried over from plan 3.3 (2026-12-09), mapped onto these categories and not re
 ## 1. Status
 ### Status on 2026-12-10
 
-v0.0.38 is in progress on `feat/v0.0.38` (PR #57, 25 commits ahead of `main`, last `d21fbb0`, every commit signed). The coverage gate (P1.14) is in and every crate is above 90% of its lines (D29): `scripts/coverage.sh` measures each crate with the toolchain's own `llvm-tools` (no new dependency), and the gate fails a crate below its floor in `.coverage-floor`. Floors sit 0.2 below the measure and may only rise; lines no test can reach are listed there by name. tw-cli went from 70.1% to 90.3% today, a fifth of that from measurement: the test guard killed spawned commands with SIGKILL, so they never wrote a profile; it now sends SIGTERM first. That change found two defects, both fixed with a test seen failing first (F50, F51). Every new assertion was seen failing when the line it covers was broken. Also on the branch: route-scoped attestation keys (part of P1.8, `aebded9`) and the D28 scope.
-
-Two defects found by the coverage work: a closed stdout made any status line panic the CLI (`tunnelward gateway | head -1`, or a supervisor closing the pipe), so a gateway stopped after its reader left exited 101, against rule 3 (F50, fixed in `6828f05`); and `dev`, `control` and `operator` died on SIGTERM with status 143 where the gateway and connector drain (F51, fixed in `ac56777`). Line coverage also hides untested `?` refusals that share a line with code that runs (F49). One renewal line stays unproven by mutation: the background loop keeping its new SVID, which needs a controllable clock to tell apart.
+v0.0.38 is in progress on `feat/v0.0.38` (PR #57, 36 commits ahead of `main`, last `402e59a`, every commit signed). Two items are done since plan 6.1. **P1.14 is done:** the Java and .NET SDKs are measured in the gate's companion script and in CI (JaCoCo and dotnet-coverage, approved by name, D30), TypeScript in `scripts/sdk-interop.sh`, each held to a floor; tests now reach F49's hidden refusals, and the first of them found a Java receipt verifier that threw on a key with an unreadable Ed25519 half instead of refusing it (F52, fixed in `1358c11`). **P1.9's connector-signed answers are done (ADR 0023, accepted):** a connector with an `[answers]` key signs the digests of each `tools/call` request it got and answer it sent, in a `tw-answer` header (D31); the gateway passes it on and records it in the log entry and the receipt, which stays format version 1; `tunnelward answer keygen` and `answer verify`; `verifyAnswer` in the TypeScript, Java and .NET SDKs, held with Rust to 32 shared vectors (`e2685e8`, `d80dbf0`). Signing costs what a receipt does up to 64 KiB and 0.7 to 1.0 ms at the 1 MiB limit (`97a1376`). RFC 3161 still waits on D16; the CBOM is open. One line no test can reach (an aws-lc signing failure) put tw-mcp below its floor; on the owner's decision the floor went back to 99.6 (D32).
 
 | Measure | Value | How it was measured |
 | --- | --- | --- |
 | Coverage, workspace | 92.9% of product lines (test files excluded) | `scripts/coverage.sh` on `d21fbb0`, 2026-12-10 |
-| Coverage at 100% or its ceiling | tw-policy 100.0, tw-risk 100.0, tw-attest 99.8, tw-mcp 99.8, tw-testpki 99.4, tw-proto 99.0, tw-identity 98.4, tw-audit 97.8 (ceiling: fault paths), tw-crypto 96.1 (ceiling: aws-lc failure paths) | same run |
-| Coverage above 90%, still raisable | tw-conformance 94.7, tw-gateway 92.0, tw-connector 90.5, tw-cli 90.3 (the rest needs SPIRE, Vault or a live issuer: `testing.rs`, the ignored tests); SDKs not yet measured | same run |
-| Gate | 21 steps (coverage added), all passing on `d21fbb0` | `cargo xtask ci`, 2026-12-10 |
+| Coverage at 100% or its ceiling | tw-policy 100.0, tw-risk 100.0, tw-attest 99.8, tw-mcp 99.7 (`402e59a`), tw-testpki 99.4, tw-proto 99.0, tw-identity 98.4, tw-audit 97.8 (ceiling: fault paths), tw-crypto 96.1 (ceiling: aws-lc failure paths) | same run |
+| Coverage above 90%, still raisable | tw-conformance 94.7, tw-gateway 92.0, tw-connector 90.5, tw-cli 90.3 (the rest needs SPIRE, Vault or a live issuer: `testing.rs`, the ignored tests) | same run |
+| SDK coverage | TypeScript blind 100.0, receipt 98.8; Java blind 100.0, receipt 98.5; .NET ed25519 100.0, x25519 99.1, blind 98.8, answer 88.9, receipt 87.5 (the rest: unused exception constructors, the no-ML-DSA refusal) | `scripts/sdk-coverage.sh`, 2026-12-10 |
+| Answer vectors | 32 cases; Rust, TypeScript, Java and .NET reach every verdict | `answer_vectors.rs`, `scripts/sdk-interop.sh`, 2026-12-10 |
+| Gate | 21 steps, all passing on `402e59a` | `cargo xtask ci`, 2026-12-10 |
 | Test functions | 774 before this week's additions, moved unchanged into sibling `_tests.rs` files (`ccec7ea`) | `cargo test` counts before and after the move, 2026-12-09 |
 
 *Milestones of the previous plan (M0 to MW), now regrouped into phases P0 to P2 (section 7).*
@@ -62,7 +62,7 @@ Two defects found by the coverage work: a closed stdout made any status line pan
 | M3 Attested, audited, observable (v0.0.14 to v0.0.18) | PARTIAL | tags v0.0.14 to v0.0.18 | RFC 3161 timestamps (P1.9, WP-TT36, v0.0.38); a design partner run (D5) |
 | M4 Enterprise readiness (v0.0.19 to v0.0.25) | PARTIAL | tags v0.0.19 to v0.0.25 | External review (P0.4, WP-REV, D10) |
 | M4b Readiness (v0.0.26 to v0.0.32) | PARTIAL | PRs #42 to #51; tags v0.0.26 to v0.0.32 | Java connector and Terraform (P1.20, WP-SDK25); ACME (P1.11, WP-OP28); APT and DNF repositories, winget on Windows (P1.17, WP-PK29); auditor review (P1.21, WP-CO30, D5); rendered manual (P1.15, WP-D1); devcontainer and docs lint (P1.16, WP-G1); benchmarks (P1.10, WP-B1, D12) |
-| M4c Tool trust and delegated identity (v0.0.33 to v0.0.38) | PARTIAL | v0.0.33 (PR #52, ADR 0019); v0.0.34 (PR #53, ADR 0020); v0.0.35 (PR #54, ADR 0021); v0.0.36 (PR #55); v0.0.37 (PR #56, ADR 0022); route-scoped keys on `feat/v0.0.38` (`aebded9`) | The rest of P1.8 (WP-TT35) and P1.9 (WP-TT36) for v0.0.38 |
+| M4c Tool trust and delegated identity (v0.0.33 to v0.0.38) | PARTIAL | v0.0.33 (PR #52, ADR 0019); v0.0.34 (PR #53, ADR 0020); v0.0.35 (PR #54, ADR 0021); v0.0.36 (PR #55); v0.0.37 (PR #56, ADR 0022); route-scoped keys on `feat/v0.0.38` (`aebded9`) | The rest of P1.8 (WP-TT35); P1.9's RFC 3161 timestamps (D16) and CBOM; signed answers done on `feat/v0.0.38` |
 | M5 Differentiators | OPEN | `ROADMAP.md` "Later" | Whole milestone (P2.1 to P2.8) |
 | MW Website (tunnelward.com) | PARTIAL | site repo first commit 2026-12-06; live on Workers; at 0.0.37 via site PR #18 | Trademark search (D2), legal review (D17), claims register, Trust Center, interactive proofs, launch gates |
 
@@ -84,10 +84,11 @@ Open requirements from the original specification (every other G, FR and NFR row
 | G19 Cranker V3 listener | OPEN | not built | P2.4 (WP-M5-INTEROP) |
 | G20 benchmark against mu-cranker-router | OPEN | not built | P1.10 (WP-B1) |
 
-**Next:** SDK coverage and tests for F49's hidden refusals, which close P1.14; then the rest of D28: P1.9, MCP 2026-07-28, benchmarks, ClusterFuzzLite, the rendered manual, the rest of P1.8 and the ecosystem at 0.0.38; then 0.0.39 Java connector, 0.0.40 ACME, 0.0.41 control-plane console.
+**Next:** the rest of D28: MCP 2026-07-28, benchmarks, ClusterFuzzLite, the rendered manual, the rest of P1.8 and the ecosystem at 0.0.38; then 0.0.39 Java connector, 0.0.40 ACME, 0.0.41 control-plane console.
 
 ### Earlier Status
 
+- 2026-12-10: the coverage gate in and every crate above 90% of lines (D29, `d21fbb0`); F50 and F51 found and fixed.
 - 2026-12-09: v0.0.37 released (PR #56 as `d0832b4`, 25 checks passed; 21 assets; every registry and tunnelward.com at 0.0.37); the accuracy pass (plan 6) found F41 to F48; D28 set the v0.0.38 scope; the coverage gate went in on `feat/v0.0.38`.
 - 2026-12-09: v0.0.37 prepared on `feat/v0.0.37` (P1.7 done, ADR 0022; plan 5 in the new layout); a Windows-only test failure on PR #56 fixed (`8199cf7`).
 - 2026-12-09: v0.0.36 released (PR #55 as `6babb80`, 25 checks passed; 21 assets; every registry and tunnelward.com at 0.0.36). D27 made; v0.0.37 started on `feat/v0.0.37`.
@@ -151,6 +152,9 @@ In the order they should be made.
 | D27 | Plain-English injection in tool results (F39): the per-call policy stays the control; no classifier now; P1.7 (WP-TT34) becomes the core of v0.0.37 | 2026-12-09 | P1.7 moved up and done on `feat/v0.0.37`; F39 answered by D27 and P1.7 |
 | D28 | v0.0.38 scope: the coverage gate (libraries 100% of lines, connector and CLI at least 95%, SDKs measured and raised), P1.9, MCP 2026-07-28, benchmarks, ClusterFuzzLite, the rendered manual, the rest of P1.8 with passmcp, and the ecosystem at 0.0.38; the large items spread one per release over 0.0.39 to 0.0.41; the owner starts the outside actions (D10, D5, D17, Scorecard) this week. New tools each approved by name when reached (AGENTS.md section 11) | 2026-12-09 | Section 7 release map; P1.14 targets; owner actions in **This week** |
 | D29 | Coverage target for now: every crate above 90% of lines, in place of D28's 100% for libraries and 95% for connector and CLI; crates already higher keep their floors, which only rise | 2026-12-10 | P1.14 done when tw-conformance and tw-cli pass 90%; the owner's words: "greater than 90% is good for now" |
+| D30 | JaCoCo (Java) and dotnet-coverage (.NET) approved by name, test-time only, jars and tool pinned by version and SHA-256 | 2026-12-10 | SDK coverage in P1.14; coverlet not chosen |
+| D31 | Connector-signed answers travel in their own `tw-answer` header beside `tw-receipt`; the receipt records the answer's digest and key in two optional fields and stays format version 1 | 2026-12-10 | P1.9 interface; no receipt version bump |
+| D32 | tw-mcp's line floor back from 99.8 to 99.6, its value before `b657e7f` on the unreleased branch: the one line no test can reach (an aws-lc signing failure) is counted three times by llvm-cov's summary | 2026-12-10 | P1.14 floors; the region floor (98.4) unchanged |
 
 ## 3. Snapshot
 **What it does.** MCP servers and internal tools behind a firewall dial out to a gateway, prove their workload identity and passmcp attestation, and serve AI agents with no inbound port, hybrid post-quantum TLS on every hop, per-tool policy, tool lists filtered by that policy, deterministic tool checks, a downstream key the agent never holds, and an audit log anyone can verify offline. The Feature Inventory below lists every capability with its evidence. ADRs 0019 (tool-metadata checks), 0020 (result checks), 0021 (delegated identity) and 0022 (listed tools and held credentials) define the tool-trust work.
@@ -703,8 +707,9 @@ F1 to F24 keep their IDs from plan 2, F25 to F40 from plan 3 and F41 to F48 from
 | F28 | LOW | C8 Community and Governance | `git pull` over SSH (Secretive agent) was reported to hang in the main checkout; on 2026-12-09 `git pull --ff-only` there reached `fc328cc` without a hang. Nine old worktrees (`tunnelward-0.0.27` to `-0.0.36`, no `-0.0.30`) and one prunable remain beside the active `-0.0.37`; later on 2026-12-09 `git fetch` and commit signing waited on the agent's approval prompt and then worked | `git worktree list`, 2026-12-09; the hang not reproduced | CLAIMED | P0.3 (WP-H2) |
 | F29 | MEDIUM | Website (W) | The public comparisons page names Cranker 13 times (on 9 lines; 16 times across the site) before D14 and D17 are decided | `grep -oi cranker _posts/comparisons.md \| wc -l`, 2026-12-09 | VERIFIED | P0.6 (WP-W2) |
 | F30 | LOW | Website (W) | The site's CSP allows `'unsafe-inline'` scripts | `curl -sI https://tunnelward.com` | VERIFIED | P2.11 (WP-W5) |
-| F31 | LOW | C6 Quality Gates in CI | No coverage threshold in the gate or CI. Partly done on `feat/v0.0.38`: a per-crate floor in the gate, every crate above 90% (D29); SDKs not yet measured | `grep -n coverage crates/xtask/src/main.rs` empty (2026-12-09); fixed in part by: `scripts/coverage.sh`, `.coverage-floor` (`b706dc6`) | VERIFIED | P1.14 (WP-Q1) |
-| F49 | LOW | C6 Quality Gates in CI | Line coverage counts a line covered when any of it runs, so a `?` refusal on a line that otherwise runs is never seen untested; tw-mcp's blind-mode refusals (`blind.rs`) are covered by line and not by test | `crates/tw-mcp/src/blind.rs` at 99.8% line coverage with no test of its `?` refusals, 2026-12-09 | VERIFIED | P1.14 (WP-Q1) |
+| F31 | LOW | C6 Quality Gates in CI | No coverage threshold in the gate or CI. Done on `feat/v0.0.38`: a per-crate floor in the gate, every crate above 90% (D29); the SDKs measured and held to floors, Java and .NET in CI | `grep -n coverage crates/xtask/src/main.rs` empty (2026-12-09); fixed by: `scripts/coverage.sh`, `.coverage-floor` (`b706dc6`), `scripts/sdk-coverage.sh` (`8e1ba3f`, CI `0401f34`) | VERIFIED | P1.14 (WP-Q1) |
+| F49 | LOW | C6 Quality Gates in CI | Line coverage counts a line covered when any of it runs, so a `?` refusal on a line that otherwise runs is never seen untested; tw-mcp's blind-mode refusals (`blind.rs`) are covered by line and not by test | `crates/tw-mcp/src/blind.rs` at 99.8% line coverage with no test of its `?` refusals, 2026-12-09; done: region floors and tests of each refusal (`b657e7f`, `8e1ba3f`) | VERIFIED | P1.14 (WP-Q1) |
+| F52 | MEDIUM | Verification and Reliability (P8) | The Java receipt verifier threw `InvalidKeyException` on a key whose Ed25519 half the JDK cannot decode, where every other verifier refuses it as not the signer. Done on `feat/v0.0.38` | `sdk_receipts.rs` under an unreadable key, 2026-12-10; fixed by: `1358c11` | VERIFIED | P1.14 (WP-Q1) |
 | F50 | MEDIUM | Verification and Reliability (P8) | A closed stdout panicked the CLI on its next status line (`println!`), so a gateway stopped with SIGTERM after its reader left exited 101 instead of 0, against rule 3. Done on `feat/v0.0.38` | `a_gateway_whose_stdout_reader_left_still_stops_cleanly` failed with "failed printing to stdout: Broken pipe", 2026-12-10; fixed by: `say!`, `show!`, `say_err!` (`6828f05`) | VERIFIED | P1.14 (WP-Q1) |
 | F51 | MEDIUM | Verification and Reliability (P8) | `tunnelward dev`, `control` and `operator` died on SIGTERM (status 143) where the gateway and connector drain and exit 0 (FR-7). Done on `feat/v0.0.38` | three `*_stops_cleanly_on_sigterm` tests failed with exit status 15, 2026-12-10; fixed by: `ac56777` | VERIFIED | P1.14 (WP-Q1) |
 | F32 | LOW | Security and Supply Chain (P2) | Entra ID and Okta guides never run against a live tenant; Splunk and Sentinel alerts never run in a live SIEM | CHANGELOG 0.0.29, 0.0.30 | READ | P1.18 (WP-ID27) |
@@ -754,12 +759,12 @@ Every item is marked KEPT, MODIFIED, ADDED or CUT against plan 3.3, and carries 
 | P1.6 The protocol limits in the gateway file (WP-L1) | KEPT | DONE | `[limits.protocol]` table | Each limit set from the file; skew test passes<br>**Done in v0.0.36.** F37 found and fixed on the way |
 | P1.7 Credentials that never reach the agent (WP-TT34) | MODIFIED | DONE | Connector holds the downstream credential (`[target.credential]`); `tools/list` filtered by policy (`filter_lists`) | List filtered; credential absent from gateway and agent traffic<br>**Done in v0.0.37.** PR #56, ADR 0022; `listed.rs`, `credential.rs`, `credential_files.rs`; Vault and OpenBao live. Modified: interface names changed (section 3) |
 | P1.8 Attested tool sets and scoped trust roots (WP-TT35) | MODIFIED | PART | Serve the attested set intersected with policy; scoped keys | Out-of-scope admission refused. v0.0.38; needs passmcp per-tool digests<br>**Part done on `feat/v0.0.38`** (`aebded9`): `[[attestation.routes]] keys` scopes keys to routes. Attested tool sets and sensitivity limits wait for passmcp statements that name each tool's digest (none in passmcp v0.0.11, 2026-12-09) |
-| P1.9 Evidence that holds without the gateway (WP-TT36) | KEPT | OPEN | Connector-signed answers; RFC 3161 checkpoints; CBOM | A tampered receipt fails verification; checkpoints carry a TSA token. v0.0.38; RFC 3161 needs D16 |
+| P1.9 Evidence that holds without the gateway (WP-TT36) | MODIFIED | PARTIAL | Connector-signed answers in `tw-answer` (D31); RFC 3161 checkpoints; CBOM | Signed answers done: a changed answer or request fails `answer verify` and every SDK (`e2685e8`, `d80dbf0`). Checkpoints carry a TSA token: open, needs D16. CBOM open |
 | P1.10 Benchmarks on a quiet host (WP-B1) | KEPT | BLOCKED | Latency, scaling, restart, burst, soak, size and start time | Each NFR row has a number with spread. Blocked on D12: no quiet 8-core Linux host |
 | P1.11 Operations (WP-OP28) | KEPT | PARTIAL | In-house ACME client for the agent ingress | Test issues and renews a certificate. Admin reload and rotation, `on_invalid`, SLOs, runbooks (v0.0.26); Gateway API, SIEM content, skew job, multi-region (v0.0.30); ACME open |
 | P1.12 Supply chain (WP-SC26) | KEPT | PARTIAL | Best Practices registration; branch protection as far as one maintainer allows | CII-Best-Practices above 0, badge passing. OpenVEX, tag signers, reproducible build (v0.0.28); SLSA Build Level 3 (v0.0.29); signed rpms (v0.0.32) |
 | P1.13 ClusterFuzzLite (WP-FZ1) | KEPT | OPEN | `.clusterfuzzlite/` and a PR workflow | Job runs on pull requests and is a required check |
-| P1.14 Coverage threshold (WP-Q1) | MODIFIED | PARTIAL | Per-crate floors in the gate; every crate above 90% of lines (D29); SDKs measured; tests for F49's hidden refusals | Every crate above 90%, unreachable lines named in `.coverage-floor`. Gate step and floors done (`b706dc6`); all thirteen crates above 90% (`d21fbb0`); SDKs and F49 open |
+| P1.14 Coverage threshold (WP-Q1) | MODIFIED | DONE | Per-crate floors in the gate; every crate above 90% of lines (D29); SDKs measured; tests for F49's hidden refusals | Every crate above 90%, unreachable lines named in `.coverage-floor`. Gate step and floors done (`b706dc6`); all thirteen crates above 90% (`d21fbb0`); SDKs measured and held (`8e1ba3f`, CI `0401f34`); F49's refusals tested |
 | P1.15 Rendered manual (WP-D1) | KEPT | OPEN | Render `docs/manual/` under `tunnelward.com/docs/` | Every chapter returns 200; site link check passes. Architecture page and link check done in v0.0.26; D13 made, so rendering is no longer blocked |
 | P1.16 Community and governance files (WP-G1) | KEPT | PARTIAL | Devcontainer, pre-commit, docs lint | Docs-lint step in the gate and green. SUPPORT, CITATION, templates done in v0.0.26 |
 | P1.17 Distribution packages (WP-PK29) | KEPT | PARTIAL | Signed APT and DNF repositories; winget on Windows; one distro submission prepared | `apt` and `dnf` install in CI; winget install recorded. deb, rpm, AUR, Nix, winget checked in containers (v0.0.31); signed rpms and AUR from CI (v0.0.32) |
@@ -955,15 +960,16 @@ From the previous plan's milestone notes. M4: only the external review is left; 
 #### P1.9. Evidence That Holds Without the Gateway (WP-TT36)
 
 - **Problem:** F14; a compromised gateway could rewrite answers [S4, S8].
-- **Change:** the connector signs each answer's digest with its composite key into the receipt; RFC 3161 timestamps on checkpoints; a CycloneDX cryptographic bill of materials. Target v0.0.38; RFC 3161 needs D16.
-- **Files:** `crates/tw-connector/`, `crates/tw-audit/`, `crates/tw-crypto/`, an ADR with test vectors (AGENTS.md rule 8)
-- **Interface:** receipt field `connector_sig`; `[audit.tsa] url = "..."`
-- **Test first:** a receipt whose answer digest the gateway changed still verifies today.
-- **Done when:** `tunnelward receipt verify` fails on it and checkpoints carry a TSA token.
-- **Gate:** `tw-audit/tests`, `tw-gateway/tests/audit.rs`
-- **Breaking:** receipt format version bump; old receipts still verify.
-- **Rollback:** stop requiring `connector_sig`.
-- **Effort:** M · **Depends on:** D16 · **Owner:** Sebastien Rousseau
+- **Change:** the connector signs each `tools/call` answer it holds whole (ADR 0023): the SHA-256 of the request it got and of the answer it sent, with a composite key of its own, in a `tw-answer` header (D31); the gateway passes it on and records its digest and key in the log entry and the receipt. Then RFC 3161 timestamps on checkpoints and a CycloneDX cryptographic bill of materials. RFC 3161 needs D16.
+- **Files:** `crates/tw-mcp/src/answer.rs`, `crates/tw-connector/src/answers.rs`, `crates/tw-gateway/src/audit.rs`, `crates/tw-audit/`, `crates/tw-cli/src/answers.rs`, the three SDKs, ADR 0023 with `crates/tw-mcp/tests/vectors/answer-v1.txt` (AGENTS.md rule 8)
+- **Interface:** `[answers] key`, `max_bytes` in the connector's file; `tunnelward answer keygen --out`, `tunnelward answer verify --key --request --answer <token>`; receipt fields `answer_digest`, `answer_key`; `verifyAnswer`, `TunnelwardAnswer.verify`, `Answer.Verify`; later `[audit.tsa] url = "..."`
+- **Test first:** an answer the gateway changed reached the agent with nothing to check it against.
+- **Done when:** signed answers: a changed answer or request fails `tunnelward answer verify` and each SDK, on every vector (done, `e2685e8`, `d80dbf0`); checkpoints carry a TSA token (open, D16); the CBOM is published (open).
+- **Gate:** `tw-mcp/tests/answer.rs`, `answer_vectors.rs`, `tw-connector/tests/answers.rs`, `tw-gateway/tests/audit.rs`, `tw-cli/tests/answer_files.rs`; the SDKs through `scripts/sdk-interop.sh`
+- **Breaking:** none for agents: receipts stay format version 1. The 0.0.37 CLI's `receipt verify` refuses a receipt carrying the new fields; the SDKs ignore them.
+- **Rollback:** remove `[answers]` from the connector's file; answers go unsigned.
+- **CHANGELOG for 0.0.38** (it lands with the version commit, as `scripts/docs-check.sh` requires): Added: connector-signed answers (ADR 0023): `[answers]` in the connector's file signs each `tools/call` answer it holds whole in a `tw-answer` header, HTTP and stdio targets alike; the gateway passes it on and the log entry and receipt name its digest and key; `tunnelward answer keygen` and `tunnelward answer verify`; `verifyAnswer` in the TypeScript SDK, `TunnelwardAnswer.verify` in Java, `Answer.Verify` in .NET; 32 shared vectors; `tunnelward-bench answers`. `tunnelward_mcp::answer`, `tunnelward_connector::AnswerSigner`, `tunnelward_crypto::sha256`. Changed: receipts and log entries may carry `answer_digest` and `answer_key`; a 0.0.37 `tunnelward receipt verify` refuses such a receipt. Fixed: the Java receipt verifier threw on a key with an unreadable Ed25519 half (F52).
+- **Effort:** M · **Depends on:** D16 for RFC 3161 · **Owner:** Sebastien Rousseau
 
 #### P1.10. Benchmarks on a Quiet Host (WP-B1)
 
@@ -1356,8 +1362,8 @@ From the previous plan's milestone notes. M4: only the external review is left; 
 | 0.0.37 | P1 (M4c) | P1.7 (WP-TT34); F40 fixed | `Policy` and `TargetPart` gain fields; `filter_lists` off by default | Architecture and Features (P14), Security and Supply Chain (P2) | released 2026-12-09 |
 | 0.0.38 | P1 (M4c) | P1.8 (WP-TT35) | `Rule` gains `keys`; unscoped routes unchanged, no warning (the config loader has no warnings channel) | Architecture and Features (P14), Security and Supply Chain (P1) | keys scoped (`aebded9`); tool sets with a passmcp release naming per-tool digests |
 | 0.0.38 | P1 (M4c) | P1.22 (WP-DOC1) | No | C2, C4, Product, DX and Observability (P7) | done (`4ddd1f4`, `5a831d2`) |
-| 0.0.38 | P1 (M4b) | P1.14 (WP-Q1): line coverage measured in the gate (83.4% on 2026-12-09, `cargo llvm-cov`); libraries to 100%, connector and CLI to at least 95%; the TypeScript, Java and .NET SDKs measured and raised | No | Verification and Reliability (8), C6 | next |
-| 0.0.38 | P1 (M4c) | P1.9 (WP-TT36) | Receipt format version | Security and Supply Chain (P4), Architecture and Features | signed answers first; RFC 3161 after D16 |
+| 0.0.38 | P1 (M4b) | P1.14 (WP-Q1): line coverage measured in the gate (83.4% on 2026-12-09, `cargo llvm-cov`); libraries to 100%, connector and CLI to at least 95%; the TypeScript, Java and .NET SDKs measured and raised | No | Verification and Reliability (8), C6 | done on `feat/v0.0.38` |
+| 0.0.38 | P1 (M4c) | P1.9 (WP-TT36) | No: receipts stay version 1 (D31) | Security and Supply Chain (P4), Architecture and Features | signed answers done; RFC 3161 after D16; CBOM |
 | 0.0.38 | P2 (M5) | P2.6 (WP-M5-MCP): the 2026-07-28 revision through the gateway | No | Architecture and Features (P9) | D19 trigger met (F48) |
 | 0.0.38 | P1 (M4b) | P1.10 (WP-B1) | No | Performance and Resources (P13), Verification and Reliability (P5) | the host is D12 |
 | 0.0.38 | P1 (M4b) | P1.13 (WP-FZ1) | No | C6, Verification and Reliability (P6) | the owner commits the workflow |
@@ -1372,7 +1378,7 @@ From the previous plan's milestone notes. M4: only the external review is left; 
 | site | P0, P2 (MW) | P0.5, P0.6, P2.9 to P2.16 (WP-W2 to WP-W11) | No | Website (W1 to W4) | with each release; launch after D2, D17 |
 | after 0.0.38 | P2 (M5) | P2.1 to P2.8 (WP-M5-*) | Opt-in | Security and Supply Chain (P1), Verification and Reliability (P6), Architecture and Features (P9) | on request |
 
-**This week:** (1) v0.0.38 on `feat/v0.0.38` (PR #57) as D28 sets it: the coverage gate is in, the remaining crates raised to their targets (P1.14); (2) owner: engage a review firm (D10), an auditor through a design partner (D5) and counsel (D17); start the D2 trademark search; Scorecard: a second reviewer, the OpenSSF Best Practices badge and protection of the site's `main` (P0.9); the Maven cache in CI (P1.23); choose the benchmark host (D12), the timestamp authority (D16) and the package repository host (P1.17); remove the nine old worktrees (F28).
+**This week:** (1) v0.0.38 on `feat/v0.0.38` (PR #57) as D28 sets it: P1.14 and P1.9's signed answers are done; MCP 2026-07-28, ClusterFuzzLite, the manual and the rest of P1.8 next; (2) owner: engage a review firm (D10), an auditor through a design partner (D5) and counsel (D17); start the D2 trademark search; Scorecard: a second reviewer, the OpenSSF Best Practices badge and protection of the site's `main` (P0.9); the Maven cache in CI (P1.23); choose the benchmark host (D12), the timestamp authority (D16) and the package repository host (P1.17); remove the nine old worktrees (F28).
 
 ## 8. Risks and Trade-offs
 | Risk or Trade-off | Likelihood | Impact | Mitigation | Trigger to Act |
@@ -1456,6 +1462,7 @@ The plan is complete when:
 ## 14. Plan History
 | Plan Version | Date | Change |
 | --- | --- | --- |
+| 6.2 | 2026-12-10 | Status rewritten: P1.14 done (SDK coverage, F49 tested, F52 found and fixed); P1.9 partial with signed answers done (ADR 0023 accepted, D31), its detail rewritten to match; D30 to D32 made; F31 and F49 done. Scores not re-scored |
 | 6.1 | 2026-12-10 | Status rewritten for v0.0.38 in progress: the coverage gate and per-crate coverage measured; F31 partly done; F49 added; P1.14 modified and partial; D16 no longer covers a coverage tool. Scores not re-scored |
 | 6 | 2026-12-09 | Title changed to "tunnelward - Plan" on the owner's instruction (standards PR #31). Accuracy pass at `d0832b4` (v0.0.37 released): every status figure measured again; 187 claims of plan 5 checked (12 wrong, 25 stale, all corrected); market, horizon and research rechecked against dated sources; Feature Inventory and Release Record added to the Snapshot (section 3); F41 to F48 with P0.8, P0.9, P1.22 and P1.23; P2.6 to NEXT; risk triggers for the review and the release pace marked fired. Scores not re-scored |
 | 5 | 2026-12-09 | Plan 3.4 and 3.5 carried into this layout: v0.0.36 released and recorded; D27 made; P1.7 (WP-TT34) done on `feat/v0.0.37` (ADR 0022) with its interface names corrected; F33 to F38 done in v0.0.36; F40 added and fixed; P1.8 moved to v0.0.38; release count corrected from 9 to 11; title restored to the template's, "tunnelward Implementation Plan"; `docs/IMPLEMENTATION-PLAN.md` rewritten in this layout. Scores not re-scored |
