@@ -32,9 +32,9 @@
 #   reads any key of the right length, and refuses a bad Ed25519 point
 #   only when verifying starts (the catch the tests reach).
 # - sdk/dotnet: the refusal of a platform without ML-KEM (blind) or
-#   ML-DSA (receipt), which the test image has; receipt's three
-#   exception constructors .NET's design rules require and the SDK
-#   never calls, and its catch for an ML-DSA key the platform cannot
+#   ML-DSA (receipt, answer), which the test image has; receipt's and
+#   answer's three exception constructors .NET's design rules require
+#   and the SDK never calls, and its catch for an ML-DSA key the platform cannot
 #   import (any of the right length imports); x25519's length check,
 #   which the interop's fixed-size input never fails.
 # - tw-conformance: encoding a fixed frame failing, the gateway
@@ -54,9 +54,10 @@ tw-proto 98.8 97.3
 tw-risk 100.0 100.0
 tw-testpki 99.2 97.3
 sdk/typescript/blind 100.0
-sdk/typescript/receipt 98.6
+sdk/typescript/receipt 98.8
 sdk/java/blind 100.0
-sdk/java/receipt 96.9
+sdk/java/receipt 98.5
+sdk/dotnet/answer 88.9
 sdk/dotnet/blind 98.6
 sdk/dotnet/ed25519 100.0
 sdk/dotnet/receipt 87.1

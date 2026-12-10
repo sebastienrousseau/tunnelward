@@ -10,7 +10,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageId>Tunnelward</PackageId>
     <Authors>Sebastien Rousseau</Authors>
-    <Description>Tunnelward for .NET: signed-receipt verification and the agent side of gateway-blind mode, with nothing but the runtime.</Description>
+    <Description>Tunnelward for .NET: signed-receipt and signed-answer verification and the agent side of gateway-blind mode, with nothing but the runtime.</Description>
     <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/sebastienrousseau/tunnelward</RepositoryUrl>
     <RepositoryType>git</RepositoryType>

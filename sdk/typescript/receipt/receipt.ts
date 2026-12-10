@@ -83,8 +83,8 @@ const ML_DSA_65_SIGNATURE = 3309;
 const ED25519_SPKI = Buffer.from("302a300506032b6570032100", "hex");
 const ML_DSA_65_SPKI = Buffer.from("308207b2300b0609608648016503040312038207a100", "hex");
 
-/** Unpadded base64url, strictly: `null` for anything else. */
-function fromBase64url(text: string): Buffer | null {
+/** Unpadded base64url, strictly: `null` for anything else. Shared with answer.ts. */
+export function fromBase64url(text: string): Buffer | null {
   if (!/^[A-Za-z0-9_-]*$/.test(text) || text.length % 4 === 1) {
     return null;
   }
@@ -96,8 +96,8 @@ export function keyId(publicKey: Uint8Array): string {
   return createHash("sha256").update(publicKey).digest("hex").slice(0, 16);
 }
 
-/** Whether `signature` is a composite signature over `message` by `publicKey`. */
-function compositeVerify(publicKey: Uint8Array, message: Buffer, signature: Buffer): boolean {
+/** Whether `signature` is a composite signature over `message` by `publicKey`. Shared with answer.ts. */
+export function compositeVerify(publicKey: Uint8Array, message: Buffer, signature: Buffer): boolean {
   if (publicKey.length !== ED25519_PUBLIC + ML_DSA_65_PUBLIC || signature.length !== ED25519_SIGNATURE + ML_DSA_65_SIGNATURE) {
     return false;
   }

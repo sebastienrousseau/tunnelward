@@ -123,18 +123,29 @@ public final class TunnelwardReceipt {
   }
 
   private static byte[] fromBase64url(String text) throws InvalidReceiptException {
-    if (!BASE64URL.matcher(text).matches() || text.length() % 4 == 1) {
+    byte[] bytes = decodeBase64url(text);
+    if (bytes == null) {
       throw new InvalidReceiptException(Kind.MALFORMED);
+    }
+    return bytes;
+  }
+
+  /** Unpadded base64url, strictly: {@code null} for anything else. Shared with answers. */
+  static byte[] decodeBase64url(String text) {
+    if (!BASE64URL.matcher(text).matches() || text.length() % 4 == 1) {
+      return null;
     }
     return Base64.getUrlDecoder().decode(text);
   }
 
-  private static String group(Pattern pattern, String text) {
+  /** The first group of {@code pattern}'s first match in {@code text}, or {@code null}. */
+  static String group(Pattern pattern, String text) {
     Matcher m = pattern.matcher(text);
     return m.find() ? m.group(1) : null;
   }
 
-  private static boolean compositeVerify(byte[] publicKey, byte[] message, byte[] signature)
+  /** Whether {@code signature} is a composite one over {@code message} by {@code publicKey}. */
+  static boolean compositeVerify(byte[] publicKey, byte[] message, byte[] signature)
       throws GeneralSecurityException {
     if (publicKey.length != ED25519_PUBLIC + ML_DSA_65_PUBLIC
         || signature.length != ED25519_SIGNATURE + ML_DSA_65_SIGNATURE) {
@@ -185,7 +196,7 @@ public final class TunnelwardReceipt {
     }
   }
 
-  private static byte[] concat(byte[] a, byte[] b) {
+  static byte[] concat(byte[] a, byte[] b) {
     byte[] out = Arrays.copyOf(a, a.length + b.length);
     System.arraycopy(b, 0, out, a.length, b.length);
     return out;

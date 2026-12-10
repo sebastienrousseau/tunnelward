@@ -72,6 +72,7 @@ typescript() {
   step "$node" --test sdk/typescript
   step env NODE="$node" cargo test -q --locked -p tunnelward-mcp --test sdk_interop -- --ignored the_typescript
   step env NODE="$node" cargo test -q --locked -p tunnelward-audit --test sdk_receipts -- --ignored the_typescript
+  step env NODE="$node" cargo test -q --locked -p tunnelward-mcp --test answer_vectors -- --ignored the_typescript
   unset NODE_V8_COVERAGE
   local package covered lines
   while read -r package covered lines; do
@@ -117,6 +118,7 @@ java_sdk() {
   chmod +x "$wrapper"
   step env JAVA="$wrapper" cargo test -q --locked -p tunnelward-mcp --test sdk_interop -- --ignored the_java
   step env JAVA="$wrapper" cargo test -q --locked -p tunnelward-audit --test sdk_receipts -- --ignored the_java
+  step env JAVA="$wrapper" cargo test -q --locked -p tunnelward-mcp --test answer_vectors -- --ignored the_java
   # The SDK's classes, not the Interop drivers, which are test code. The
   # path is anchored at the dump: a checkout's own path may hold
   # /tunnelward/ (CI's does).
@@ -161,6 +163,7 @@ dotnet_sdk() {
   local cover="$PWD/scripts/dotnet-cover.sh"
   step env DOTNET="$cover" cargo test -q --locked -p tunnelward-mcp --test sdk_interop -- --ignored the_dotnet
   step env DOTNET="$cover" cargo test -q --locked -p tunnelward-audit --test sdk_receipts -- --ignored the_dotnet
+  step env DOTNET="$cover" cargo test -q --locked -p tunnelward-mcp --test answer_vectors -- --ignored the_dotnet
   step env DOTNET="$cover" cargo test -q --locked -p tunnelward-audit --test sdk_ed25519 -- --ignored
   step env DOTNET="$cover" cargo test -q --locked -p tunnelward-crypto --test sdk_x25519 -- --ignored
   step docker run --rm -v "$tools/dotnet:/tools:ro" -v "$out/dotnet:/cov" "$image" \
