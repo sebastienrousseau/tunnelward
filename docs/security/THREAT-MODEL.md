@@ -95,6 +95,7 @@ own logic.
 | Abuse through allowed tools | An injected agent exports data one permitted call at a time | Risk score, canaries, out-of-band approval (FR-16, FR-17) | Built: `tw-gateway/tests/risk.rs`, `approval.rs` |
 | Credential exposure | A static key for the downstream system sits in the agent's config | Agent tokens are never forwarded to connectors. The connector holds the downstream key (`[target.credential]`, a file or a Vault or OpenBao secret, rotated in place) and sets it on every request to the target in place of any copy the agent sent; it never crosses the tunnel (ADR 0022). HTTP targets only | Built: `tw-gateway/tests/credential.rs` (each hop captured), `tw-cli/tests/credential_files.rs`, Vault and OpenBao live (`scripts/identity-e2e.sh`) |
 | Tools seen but not allowed | An agent reads the name and description of tools it may not call, and an instruction injected into what it reads names them | `filter_lists`: `tools/list` holds only the tools the policy lets this caller call; an unreadable list is withheld, `TW-P009` (ADR 0022). Opt-in per path; not on gateway-blind paths | Built: `tw-gateway/tests/listed.rs` |
+| Headers that name another call | An MCP 2026-07-28 request whose `Mcp-Method` or `Mcp-Name` header names one call while its body makes another, so a proxy, a WAF or a log that reads headers sees the wrong tool | The gateway holds both headers to the body before policy, on `tools/call`, `resources/read` and `prompts/get` (values compared decoded, case-sensitive); a mismatch is refused with 400 and -32020, `TW-I015`. A batch cannot be mirrored | Built: `tw-mcp/src/headers_tests.rs`, `tw-gateway/tests/mcp.rs` |
 | Denial of service | Header floods, stream floods, slow peers, registration storms | Hard limits checked before allocation (`tw-proto/src/limits.rs`), `h2`'s rapid-reset mitigation, timeouts on every wait, per-address token buckets; per-OAuth-client buckets (`[limits.per_client]`) | Built: `tw-gateway/tests/ingress_limits.rs`, `per_client.rs`, `cranker.rs`, `tw-proto/tests/properties.rs` |
 | A stolen connector key | An SVID key copied from a host | Short-lived SVIDs (enrolment default 3,600 s); revoking an enrolment stops renewal; drain by connector, route or peer | Built: `tw-gateway/tests/enrolment.rs`, `drain.rs` |
 
@@ -108,5 +109,6 @@ The planned rows above, and:
   cannot pin the tool set yet: it waits for passmcp statements that name
   each tool's digest (none does as of passmcp v0.0.11).
 - Audit checkpoints are signed but not anchored to an outside timestamp
-  authority (RFC 3161, planned, v0.0.38).
+  authority (RFC 3161): it waits for the choice of authority (plan
+  decision D16).
 - No formal model of the register handshake or gateway-blind mode.

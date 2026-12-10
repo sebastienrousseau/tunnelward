@@ -284,8 +284,10 @@ never sees it. The policy decides on the body while a router or server
 behind the gateway may act on the headers, so a request whose two
 disagree could be judged as one call and run as another. A client of an
 earlier revision may omit the headers, but one it sends must match. An
-`=?base64?...?=` value is compared decoded. Fix the client: it is out of
-step with the specification.
+`=?base64?...?=` value is compared decoded. `Mcp-Name` is held to the
+body on `tools/call`, `resources/read` and `prompts/get` only, the
+methods it mirrors; on any other (an extension's `tasks/get`, say) it
+is passed on. Fix the client: it is out of step with the specification.
 
 ## Policy (`TW-P`)
 
