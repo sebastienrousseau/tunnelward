@@ -7,7 +7,7 @@
 | --- | --- |
 | Status | Accepted |
 | As of | 2026-12-10 |
-| Baseline | `sebastienrousseau/tunnelward` at `d0832b4` (merge of PR #56), release v0.0.37; v0.0.38 in progress on `feat/v0.0.38` at `27c045f` (PR #57) |
+| Baseline | `sebastienrousseau/tunnelward` at `d0832b4` (merge of PR #56), release v0.0.37; v0.0.38 in progress on `feat/v0.0.38` at `d21fbb0` (PR #57) |
 | Scope | The tunnelward workspace (gateway, connector, CLI, SDKs, operator, Helm chart, packages) and the tunnelward.com website (`sebastienrousseau/tunnelward.github.io`), which ships at the same version |
 | Owner | Sebastien Rousseau |
 | Next review | 2027-01-08 or the v0.0.38 release, whichever comes first |
@@ -40,16 +40,16 @@ Carried over from plan 3.3 (2026-12-09), mapped onto these categories and not re
 ## 1. Status
 ### Status on 2026-12-10
 
-v0.0.38 is in progress on `feat/v0.0.38` (PR #57, 10 commits ahead of `main`, last `27c045f`, every commit signed). The coverage gate (P1.14) is in: `scripts/coverage.sh` measures each crate's line coverage with the toolchain's own `llvm-tools` (no new dependency, so D16 no longer covers a coverage tool), and the gate fails a crate below its floor in `.coverage-floor`. Floors sit 0.2 below the measure and may only rise; lines no test can reach are listed there by name. Since the gate went in, tests took tw-attest, tw-mcp, tw-proto and tw-testpki to 99% or more, tw-policy and tw-risk to 100%, and tw-crypto and tw-audit to their reachable ceilings. Every new assertion was seen failing when the line it covers was broken. Also on the branch: route-scoped attestation keys (part of P1.8, `aebded9`) and the D28 scope.
+v0.0.38 is in progress on `feat/v0.0.38` (PR #57, 25 commits ahead of `main`, last `d21fbb0`, every commit signed). The coverage gate (P1.14) is in and every crate is above 90% of its lines (D29): `scripts/coverage.sh` measures each crate with the toolchain's own `llvm-tools` (no new dependency), and the gate fails a crate below its floor in `.coverage-floor`. Floors sit 0.2 below the measure and may only rise; lines no test can reach are listed there by name. tw-cli went from 70.1% to 90.3% today, a fifth of that from measurement: the test guard killed spawned commands with SIGKILL, so they never wrote a profile; it now sends SIGTERM first. That change found two defects, both fixed with a test seen failing first (F50, F51). Every new assertion was seen failing when the line it covers was broken. Also on the branch: route-scoped attestation keys (part of P1.8, `aebded9`) and the D28 scope.
 
-One test found a risk the code already handled: an audit log the gateway may append to but not read must stop the writer from starting, or the chain would restart from genesis on top of the old log; a test now holds that. Line coverage also hides untested `?` refusals that share a line with code that runs (F49); tw-mcp's blind-mode refusals are the case found.
+Two defects found by the coverage work: a closed stdout made any status line panic the CLI (`tunnelward gateway | head -1`, or a supervisor closing the pipe), so a gateway stopped after its reader left exited 101, against rule 3 (F50, fixed in `6828f05`); and `dev`, `control` and `operator` died on SIGTERM with status 143 where the gateway and connector drain (F51, fixed in `ac56777`). Line coverage also hides untested `?` refusals that share a line with code that runs (F49). One renewal line stays unproven by mutation: the background loop keeping its new SVID, which needs a controllable clock to tell apart.
 
 | Measure | Value | How it was measured |
 | --- | --- | --- |
-| Coverage, workspace | 86.0% of product lines (test files excluded) | `scripts/coverage.sh` on `27c045f`, 2026-12-10 |
-| Coverage at 100% or its ceiling | tw-policy 100.0, tw-risk 100.0, tw-attest 99.8, tw-mcp 99.8, tw-testpki 99.2, tw-proto 99.0, tw-audit 97.8 (ceiling: fault paths), tw-crypto 96.1 (ceiling: aws-lc failure paths) | same run |
-| Coverage still to raise | tw-identity 90.9 (98.2 measured on uncommitted tests), tw-gateway 90.8, tw-connector 90.4 (target 95), tw-conformance 80.5, tw-cli 70.1 (target 95); SDKs not yet measured | same run |
-| Gate | 21 steps (coverage added), all passing on `27c045f` | `cargo xtask ci`, 2026-12-10 |
+| Coverage, workspace | 92.9% of product lines (test files excluded) | `scripts/coverage.sh` on `d21fbb0`, 2026-12-10 |
+| Coverage at 100% or its ceiling | tw-policy 100.0, tw-risk 100.0, tw-attest 99.8, tw-mcp 99.8, tw-testpki 99.4, tw-proto 99.0, tw-identity 98.4, tw-audit 97.8 (ceiling: fault paths), tw-crypto 96.1 (ceiling: aws-lc failure paths) | same run |
+| Coverage above 90%, still raisable | tw-conformance 94.7, tw-gateway 92.0, tw-connector 90.5, tw-cli 90.3 (the rest needs SPIRE, Vault or a live issuer: `testing.rs`, the ignored tests); SDKs not yet measured | same run |
+| Gate | 21 steps (coverage added), all passing on `d21fbb0` | `cargo xtask ci`, 2026-12-10 |
 | Test functions | 774 before this week's additions, moved unchanged into sibling `_tests.rs` files (`ccec7ea`) | `cargo test` counts before and after the move, 2026-12-09 |
 
 *Milestones of the previous plan (M0 to MW), now regrouped into phases P0 to P2 (section 7).*
@@ -84,7 +84,7 @@ Open requirements from the original specification (every other G, FR and NFR row
 | G19 Cranker V3 listener | OPEN | not built | P2.4 (WP-M5-INTEROP) |
 | G20 benchmark against mu-cranker-router | OPEN | not built | P1.10 (WP-B1) |
 
-**Next:** tw-identity committed, then tw-conformance (needs a deliberately broken fake gateway), tw-gateway, tw-connector and tw-cli to 95%, and SDK coverage; then the rest of D28: P1.9, MCP 2026-07-28, benchmarks, ClusterFuzzLite, the rendered manual, the rest of P1.8 and the ecosystem at 0.0.38; then 0.0.39 Java connector, 0.0.40 ACME, 0.0.41 control-plane console.
+**Next:** SDK coverage and tests for F49's hidden refusals, which close P1.14; then the rest of D28: P1.9, MCP 2026-07-28, benchmarks, ClusterFuzzLite, the rendered manual, the rest of P1.8 and the ecosystem at 0.0.38; then 0.0.39 Java connector, 0.0.40 ACME, 0.0.41 control-plane console.
 
 ### Earlier Status
 
@@ -150,6 +150,7 @@ In the order they should be made.
 | D26 | Result checks keep withholding by default under `[register.describe]`, as shipped in v0.0.34; `enabled = false` restores 0.0.33 | 2026-12-09 | M4c default rule amended; P1.4 (WP-TT32A) no longer waits on it |
 | D27 | Plain-English injection in tool results (F39): the per-call policy stays the control; no classifier now; P1.7 (WP-TT34) becomes the core of v0.0.37 | 2026-12-09 | P1.7 moved up and done on `feat/v0.0.37`; F39 answered by D27 and P1.7 |
 | D28 | v0.0.38 scope: the coverage gate (libraries 100% of lines, connector and CLI at least 95%, SDKs measured and raised), P1.9, MCP 2026-07-28, benchmarks, ClusterFuzzLite, the rendered manual, the rest of P1.8 with passmcp, and the ecosystem at 0.0.38; the large items spread one per release over 0.0.39 to 0.0.41; the owner starts the outside actions (D10, D5, D17, Scorecard) this week. New tools each approved by name when reached (AGENTS.md section 11) | 2026-12-09 | Section 7 release map; P1.14 targets; owner actions in **This week** |
+| D29 | Coverage target for now: every crate above 90% of lines, in place of D28's 100% for libraries and 95% for connector and CLI; crates already higher keep their floors, which only rise | 2026-12-10 | P1.14 done when tw-conformance and tw-cli pass 90%; the owner's words: "greater than 90% is good for now" |
 
 ## 3. Snapshot
 **What it does.** MCP servers and internal tools behind a firewall dial out to a gateway, prove their workload identity and passmcp attestation, and serve AI agents with no inbound port, hybrid post-quantum TLS on every hop, per-tool policy, tool lists filtered by that policy, deterministic tool checks, a downstream key the agent never holds, and an audit log anyone can verify offline. The Feature Inventory below lists every capability with its evidence. ADRs 0019 (tool-metadata checks), 0020 (result checks), 0021 (delegated identity) and 0022 (listed tools and held credentials) define the tool-trust work.
@@ -702,8 +703,10 @@ F1 to F24 keep their IDs from plan 2, F25 to F40 from plan 3 and F41 to F48 from
 | F28 | LOW | C8 Community and Governance | `git pull` over SSH (Secretive agent) was reported to hang in the main checkout; on 2026-12-09 `git pull --ff-only` there reached `fc328cc` without a hang. Nine old worktrees (`tunnelward-0.0.27` to `-0.0.36`, no `-0.0.30`) and one prunable remain beside the active `-0.0.37`; later on 2026-12-09 `git fetch` and commit signing waited on the agent's approval prompt and then worked | `git worktree list`, 2026-12-09; the hang not reproduced | CLAIMED | P0.3 (WP-H2) |
 | F29 | MEDIUM | Website (W) | The public comparisons page names Cranker 13 times (on 9 lines; 16 times across the site) before D14 and D17 are decided | `grep -oi cranker _posts/comparisons.md \| wc -l`, 2026-12-09 | VERIFIED | P0.6 (WP-W2) |
 | F30 | LOW | Website (W) | The site's CSP allows `'unsafe-inline'` scripts | `curl -sI https://tunnelward.com` | VERIFIED | P2.11 (WP-W5) |
-| F31 | LOW | C6 Quality Gates in CI | No coverage threshold in the gate or CI. Partly done on `feat/v0.0.38`: a per-crate floor in the gate; five crates still below the D28 targets | `grep -n coverage crates/xtask/src/main.rs` empty (2026-12-09); fixed in part by: `scripts/coverage.sh`, `.coverage-floor` (`b706dc6`) | VERIFIED | P1.14 (WP-Q1) |
+| F31 | LOW | C6 Quality Gates in CI | No coverage threshold in the gate or CI. Partly done on `feat/v0.0.38`: a per-crate floor in the gate, every crate above 90% (D29); SDKs not yet measured | `grep -n coverage crates/xtask/src/main.rs` empty (2026-12-09); fixed in part by: `scripts/coverage.sh`, `.coverage-floor` (`b706dc6`) | VERIFIED | P1.14 (WP-Q1) |
 | F49 | LOW | C6 Quality Gates in CI | Line coverage counts a line covered when any of it runs, so a `?` refusal on a line that otherwise runs is never seen untested; tw-mcp's blind-mode refusals (`blind.rs`) are covered by line and not by test | `crates/tw-mcp/src/blind.rs` at 99.8% line coverage with no test of its `?` refusals, 2026-12-09 | VERIFIED | P1.14 (WP-Q1) |
+| F50 | MEDIUM | Verification and Reliability (P8) | A closed stdout panicked the CLI on its next status line (`println!`), so a gateway stopped with SIGTERM after its reader left exited 101 instead of 0, against rule 3. Done on `feat/v0.0.38` | `a_gateway_whose_stdout_reader_left_still_stops_cleanly` failed with "failed printing to stdout: Broken pipe", 2026-12-10; fixed by: `say!`, `show!`, `say_err!` (`6828f05`) | VERIFIED | P1.14 (WP-Q1) |
+| F51 | MEDIUM | Verification and Reliability (P8) | `tunnelward dev`, `control` and `operator` died on SIGTERM (status 143) where the gateway and connector drain and exit 0 (FR-7). Done on `feat/v0.0.38` | three `*_stops_cleanly_on_sigterm` tests failed with exit status 15, 2026-12-10; fixed by: `ac56777` | VERIFIED | P1.14 (WP-Q1) |
 | F32 | LOW | Security and Supply Chain (P2) | Entra ID and Okta guides never run against a live tenant; Splunk and Sentinel alerts never run in a live SIEM | CHANGELOG 0.0.29, 0.0.30 | READ | P1.18 (WP-ID27) |
 | F33 | MEDIUM | Security and Supply Chain (P4) | A withheld or reported result is printed by the connector, not written to the hash-chained audit log; the gateway sees only error TW-C011, so the finding's kind and pointer are not in the evidence an auditor reads. Done in v0.0.36 | `crates/tw-connector/src/results.rs` broadcasts findings; no audit write (`grep audit` empty); fixed by: the connector names each finding, the gateway writes it to `result_findings` (`tw-gateway/tests/result_findings.rs`, ADR 0020 amended) | VERIFIED | P1.4 (WP-TT32A) |
 | F34 | MEDIUM | Architecture and Features (P14) | Result-check rates exist only on corpora the rules were tuned on (14 of 24 caught before tuning, 17 after); 6 of the 7 misses are plain English, which phrase rules cannot read. Done in v0.0.36 | `docs/tool-checks.md`; `results_corpus.rs`; fixed by: measured on untuned text (`scripts/results-untuned.sh`); what it showed is F39 | VERIFIED | P1.4 (WP-TT32A) |
@@ -756,7 +759,7 @@ Every item is marked KEPT, MODIFIED, ADDED or CUT against plan 3.3, and carries 
 | P1.11 Operations (WP-OP28) | KEPT | PARTIAL | In-house ACME client for the agent ingress | Test issues and renews a certificate. Admin reload and rotation, `on_invalid`, SLOs, runbooks (v0.0.26); Gateway API, SIEM content, skew job, multi-region (v0.0.30); ACME open |
 | P1.12 Supply chain (WP-SC26) | KEPT | PARTIAL | Best Practices registration; branch protection as far as one maintainer allows | CII-Best-Practices above 0, badge passing. OpenVEX, tag signers, reproducible build (v0.0.28); SLSA Build Level 3 (v0.0.29); signed rpms (v0.0.32) |
 | P1.13 ClusterFuzzLite (WP-FZ1) | KEPT | OPEN | `.clusterfuzzlite/` and a PR workflow | Job runs on pull requests and is a required check |
-| P1.14 Coverage threshold (WP-Q1) | MODIFIED | PARTIAL | Per-crate floors in the gate, raised to D28's targets: libraries 100% of reachable lines, connector and CLI 95%, SDKs measured; tests for F49's hidden refusals | Every crate at its target, unreachable lines named in `.coverage-floor`. Gate step and floors done (`b706dc6`); seven crates at 100% or their ceiling |
+| P1.14 Coverage threshold (WP-Q1) | MODIFIED | PARTIAL | Per-crate floors in the gate; every crate above 90% of lines (D29); SDKs measured; tests for F49's hidden refusals | Every crate above 90%, unreachable lines named in `.coverage-floor`. Gate step and floors done (`b706dc6`); all thirteen crates above 90% (`d21fbb0`); SDKs and F49 open |
 | P1.15 Rendered manual (WP-D1) | KEPT | OPEN | Render `docs/manual/` under `tunnelward.com/docs/` | Every chapter returns 200; site link check passes. Architecture page and link check done in v0.0.26; D13 made, so rendering is no longer blocked |
 | P1.16 Community and governance files (WP-G1) | KEPT | PARTIAL | Devcontainer, pre-commit, docs lint | Docs-lint step in the gate and green. SUPPORT, CITATION, templates done in v0.0.26 |
 | P1.17 Distribution packages (WP-PK29) | KEPT | PARTIAL | Signed APT and DNF repositories; winget on Windows; one distro submission prepared | `apt` and `dnf` install in CI; winget install recorded. deb, rpm, AUR, Nix, winget checked in containers (v0.0.31); signed rpms and AUR from CI (v0.0.32) |
@@ -1018,11 +1021,11 @@ From the previous plan's milestone notes. M4: only the external review is left; 
 
 - **Problem:** F31.
 - **Problem:** F49 too.
-- **Change:** measure each crate's line coverage with the toolchain's `llvm-tools` (no new dependency), gate each on a floor in `.coverage-floor` that may only rise, and raise every crate to D28's target: libraries 100% of the lines a test can reach, tw-connector and tw-cli 95%, the SDKs measured and raised. Lines no test can reach (aws-lc failures, I/O faults) are named in `.coverage-floor`.
+- **Change:** measure each crate's line coverage with the toolchain's `llvm-tools` (no new dependency), gate each on a floor in `.coverage-floor` that may only rise, and raise every crate above 90% of its lines (D29, which replaces D28's 100% and 95% for now), the SDKs measured and raised. Lines no test can reach (aws-lc failures, I/O faults) are named in `.coverage-floor`.
 - **Files:** `scripts/coverage.sh`, `.coverage-floor`, `crates/xtask/src/main.rs`, `DEVELOPMENT.md`
 - **Interface:** `scripts/coverage.sh`, the `coverage` step of `cargo xtask ci`
 - **Test first:** the step fails when a floor is set above the measure, when a crate has no floor, and when a floor is lower than `main`'s. Each new test is seen failing with the line it covers broken.
-- **Done when:** every crate meets its D28 target.
+- **Done when:** every crate is above 90% (D29).
 - **Gate:** the `coverage` step in `cargo xtask ci`.
 - **Breaking:** none.
 - **Rollback:** remove the step.
