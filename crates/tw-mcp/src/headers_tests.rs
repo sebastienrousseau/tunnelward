@@ -87,11 +87,6 @@ fn headers_that_name_another_call_are_refused() {
         "values are case-sensitive"
     );
     assert_eq!(
-        check_body(LIST, NEW, Some("tools/list"), Some("get_weather")),
-        Err(HeaderMismatch::Differs(NAME_HEADER)),
-        "a name where the body has none"
-    );
-    assert_eq!(
         check_body(
             CALL,
             NEW,
@@ -201,4 +196,27 @@ fn the_body_names_what_each_header_mirrors() {
     assert_eq!(target(READ).as_deref(), Some("file:///a b.txt"));
     assert_eq!(target(PROMPT).as_deref(), Some("résumé"));
     assert_eq!(target(LIST), None);
+}
+
+/// The revision mirrors `Mcp-Name` for `tools/call`, `resources/read` and
+/// `prompts/get` only. An extension's method may send it too (passmcp
+/// sends a task's id on `tasks/get`): there it mirrors nothing the
+/// gateway knows, so it is passed on, never called a contradiction.
+#[test]
+fn a_name_on_a_method_that_mirrors_none_is_left_alone() {
+    const TASK: &str = r#"{"jsonrpc":"2.0","id":6,"method":"tasks/get","params":{"taskId":"t-1"}}"#;
+    assert_eq!(
+        check_body(TASK, NEW, Some("tasks/get"), Some("t-1")),
+        Ok(())
+    );
+    assert_eq!(
+        check_body(LIST, NEW, Some("tools/list"), Some("anything")),
+        Ok(()),
+        "tools/list mirrors no name either"
+    );
+    assert_eq!(
+        check_body(CALL, NEW, Some("tools/call"), Some("read_file")),
+        Err(HeaderMismatch::Differs(NAME_HEADER)),
+        "a mirrored method's name is still held to its body"
+    );
 }

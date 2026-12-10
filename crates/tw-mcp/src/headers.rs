@@ -105,6 +105,11 @@ fn check_one(headers: Mirrored<'_>, message: &Message) -> Result<(), HeaderMisma
         required,
         METHOD_HEADER,
     )?;
+    // `Mcp-Name` mirrors a field on three methods only; on any other (an
+    // extension's, say) it names nothing the body is held to.
+    if crate::envelope::named_field(message.method.as_deref()).is_none() {
+        return Ok(());
+    }
     let name = headers.name.map(decoded).transpose()?;
     let target = message.target.as_deref();
     mirrors(name, target, required && target.is_some(), NAME_HEADER)
