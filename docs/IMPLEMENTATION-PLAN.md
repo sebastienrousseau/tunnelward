@@ -7,11 +7,11 @@
 | --- | --- |
 | Status | Accepted |
 | As of | 2026-12-10 |
-| Baseline | `sebastienrousseau/tunnelward` at `d0832b4` (merge of PR #56), release v0.0.37; v0.0.38 in progress on `feat/v0.0.38` at `402e59a` (PR #57) |
+| Baseline | `sebastienrousseau/tunnelward` at `d0832b4` (merge of PR #56), release v0.0.37; v0.0.38 in progress on `feat/v0.0.38` at `0ab7abe` (PR #57, 26 of 26 checks passing) |
 | Scope | The tunnelward workspace (gateway, connector, CLI, SDKs, operator, Helm chart, packages) and the tunnelward.com website (`sebastienrousseau/tunnelward.github.io`), which ships at the same version |
 | Owner | Sebastien Rousseau |
 | Next review | 2027-01-08 or the v0.0.38 release, whichever comes first |
-| Plan version | 6.2 (history in section 14) |
+| Plan version | 6.3 (history in section 14) |
 | View | <https://claude.ai/artifact/WWVaqCWXWztSwSCxqQk5Zw> |
 
 **v0.0.37 is released: agents see only the tools they may call and never hold the downstream key. This audit found the post-quantum lead gone (agentgateway, Teleport and Cloudflare ship hybrid ML-KEM by default) and attested admission already proposed in the research, so the case now rests on admission by attestation actually shipped, evidence anyone can verify offline, and a self-hosted, outbound-only form; the gap to 10 is still mostly people: a trademark search, counsel, an external review and a design partner.**
@@ -26,21 +26,21 @@ Plan 6 is an accuracy pass at `d0832b4` on 2026-12-09: every status figure measu
 
 **Engineering scorecard, today against 10** (section 5).
 
-| Category | Score |
-| --- | --- |
-| Architecture and Features | 6 |
-| Performance and Resources | 5 |
-| Security and Supply Chain | 8 |
-| Verification and Reliability | 6 |
-| Product, DX and Observability | 5 |
-| Average | 6.0 |
+| Category | Score | Was (2026-12-09) | Gap to 10 |
+| --- | --- | --- | --- |
+| Architecture and Features | 6 | 6 | 4 |
+| Performance and Resources | 5 | 5 | 5 |
+| Security and Supply Chain | 8 | 8 | 2 |
+| Verification and Reliability | 7 | 6 | 3 |
+| Product, DX and Observability | 5 | 5 | 5 |
+| **Average** | **6.2** | 6.0 | 3.8 |
 
-Carried over from plan 3.3 (2026-12-09), mapped onto these categories and not re-scored: scores are Claude's judgement, not the maintainer's.
+Scored by Claude on 2026-12-10 from the evidence in section 5 (was 6, 5, 8, 6, 5 on 2026-12-09); not re-scored by the maintainer. One category moved: Verification and Reliability 6 to 7, for the per-crate coverage gate and the SDKs held to floors in CI. The others hold because their blockers are still open (section 5). The repository standard moved from 7.9 to 8.0 (C6 8 to 9).
 
 ## 1. Status
 ### Status on 2026-12-10
 
-v0.0.38 is in progress on `feat/v0.0.38` (PR #57, 36 commits ahead of `main`, last `402e59a`, every commit signed). Two items are done since plan 6.1. **P1.14 is done:** the Java and .NET SDKs are measured in the gate's companion script and in CI (JaCoCo and dotnet-coverage, approved by name, D30), TypeScript in `scripts/sdk-interop.sh`, each held to a floor; tests now reach F49's hidden refusals, and the first of them found a Java receipt verifier that threw on a key with an unreadable Ed25519 half instead of refusing it (F52, fixed in `1358c11`). **P1.9's connector-signed answers are done (ADR 0023, accepted):** a connector with an `[answers]` key signs the digests of each `tools/call` request it got and answer it sent, in a `tw-answer` header (D31); the gateway passes it on and records it in the log entry and the receipt, which stays format version 1; `tunnelward answer keygen` and `answer verify`; `verifyAnswer` in the TypeScript, Java and .NET SDKs, held with Rust to 32 shared vectors (`e2685e8`, `d80dbf0`). Signing costs what a receipt does up to 64 KiB and 0.7 to 1.0 ms at the 1 MiB limit (`97a1376`). RFC 3161 still waits on D16; the CBOM is open. One line no test can reach (an aws-lc signing failure) put tw-mcp below its floor; on the owner's decision the floor went back to 99.6 (D32).
+v0.0.38 is in progress on `feat/v0.0.38` (PR #57, 40 commits ahead of `main` at `0ab7abe`, every commit signed; 26 of 26 checks passing). **PR #57's CI is green again:** six checks had failed on `6b5f893`, and three fixes cleared them. Every long-running command watched for SIGTERM only after printing its ready line, so a stop in that gap killed it without draining (F53, 298 of 300 runs before, 0 of 300 after, `769684f`). A Vault test needed the host's CA bundle, which the Windows runner lacks (F54, `4e1fc28`). A restored CI cache left a partial dotnet-coverage install that the installer refused (F55, `0ab7abe`). The four CodeQL alerts on `hpke_tests.rs` were test buffers and were dismissed as false positives by the owner. Two items are done since plan 6.1. **P1.14 is done:** the Java and .NET SDKs are measured in the gate's companion script and in CI (JaCoCo and dotnet-coverage, approved by name, D30), TypeScript in `scripts/sdk-interop.sh`, each held to a floor; tests now reach F49's hidden refusals, and the first of them found a Java receipt verifier that threw on a key with an unreadable Ed25519 half instead of refusing it (F52, fixed in `1358c11`). **P1.9's connector-signed answers are done (ADR 0023, accepted):** a connector with an `[answers]` key signs the digests of each `tools/call` request it got and answer it sent, in a `tw-answer` header (D31); the gateway passes it on and records it in the log entry and the receipt, which stays format version 1; `tunnelward answer keygen` and `answer verify`; `verifyAnswer` in the TypeScript, Java and .NET SDKs, held with Rust to 32 shared vectors (`e2685e8`, `d80dbf0`). Signing costs what a receipt does up to 64 KiB and 0.7 to 1.0 ms at the 1 MiB limit (`97a1376`). RFC 3161 still waits on D16; the CBOM is open. One line no test can reach (an aws-lc signing failure) put tw-mcp below its floor; on the owner's decision the floor went back to 99.6 (D32).
 
 | Measure | Value | How it was measured |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ v0.0.38 is in progress on `feat/v0.0.38` (PR #57, 36 commits ahead of `main`, la
 | Coverage above 90%, still raisable | tw-conformance 94.7, tw-gateway 92.0, tw-connector 90.5, tw-cli 90.3 (the rest needs SPIRE, Vault or a live issuer: `testing.rs`, the ignored tests) | same run |
 | SDK coverage | TypeScript blind 100.0, receipt 98.8; Java blind 100.0, receipt 98.5; .NET ed25519 100.0, x25519 99.1, blind 98.8, answer 88.9, receipt 87.5 (the rest: unused exception constructors, the no-ML-DSA refusal) | `scripts/sdk-coverage.sh`, 2026-12-10 |
 | Answer vectors | 32 cases; Rust, TypeScript, Java and .NET reach every verdict | `answer_vectors.rs`, `scripts/sdk-interop.sh`, 2026-12-10 |
-| Gate | 21 steps, all passing on `402e59a` | `cargo xtask ci`, 2026-12-10 |
+| Gate | 21 steps, all passing on `0ab7abe`; PR #57 26 of 26 checks | `cargo xtask ci`, `gh pr checks 57`, 2026-12-10 |
 | Test functions | 774 before this week's additions, moved unchanged into sibling `_tests.rs` files (`ccec7ea`) | `cargo test` counts before and after the move, 2026-12-09 |
 
 *Milestones of the previous plan (M0 to MW), now regrouped into phases P0 to P2 (section 7).*
@@ -88,6 +88,7 @@ Open requirements from the original specification (every other G, FR and NFR row
 
 ### Earlier Status
 
+- 2026-12-10 (plan 6.2): P1.14 done (SDK coverage, F52 found and fixed); P1.9's connector-signed answers done (ADR 0023); PR #57 red on six checks at `6b5f893`.
 - 2026-12-10: the coverage gate in and every crate above 90% of lines (D29, `d21fbb0`); F50 and F51 found and fixed.
 - 2026-12-09: v0.0.37 released (PR #56 as `d0832b4`, 25 checks passed; 21 assets; every registry and tunnelward.com at 0.0.37); the accuracy pass (plan 6) found F41 to F48; D28 set the v0.0.38 scope; the coverage gate went in on `feat/v0.0.38`.
 - 2026-12-09: v0.0.37 prepared on `feat/v0.0.37` (P1.7 done, ADR 0022; plan 5 in the new layout); a Windows-only test failure on PR #56 fixed (`8199cf7`).
@@ -525,7 +526,7 @@ All seven arXiv IDs resolve and the first authors match the plan's earlier citat
 | InjecAgent, Zhan, Liang, Ying and Kang, Findings of ACL 2024, arXiv 2403.02691 | The untuned measure of the result checks (F39) | ADDED |
 
 ## 5. Scored Audit
-Carried over from the plan of 2026-12-09, mapped onto these categories; not re-scored. The old plan scored fourteen product categories (P1 to P14) and the eight repository-standard categories with the REPO-STANDARD.md rubric. Each engineering category below takes the rounded mean of the old product categories that feed it: Architecture and Features from P3, P8, P9, P14 (6, 5, 6, 6: 5.75, so 6); Performance and Resources from P13 (5); Security and Supply Chain from P1, P2, P4 (7, 8, 8: 7.67, so 8); Verification and Reliability from P5, P6 (6, 6: 6); Product, DX and Observability from P7, P10, P11, P12 (3, 7, 3, 7: 5). Average (6 + 5 + 8 + 6 + 5) / 5 = 6.0. Website categories W1 to W4 stay excluded (n/a): the site's own checks were not run for the plan. A score resting on trust instead of a gate caps at 8.
+Scored by Claude on 2026-12-10 against the evidence on `feat/v0.0.38` at `0ab7abe`; not re-scored by the maintainer. One old category moved: formal assurance (P6) 6 to 7, because every crate's line and region coverage is now held to a floor in the required gate (D29, every crate above 90%), the Java and .NET SDKs are measured and held in CI, and 32 shared answer vectors reach every verdict in four languages. Verification and Reliability is now (6 + 7) / 2 = 6.5, rounded half up to 7. Signed answers (P1.9) close a threat-model row but leave Security at 8: the cap for a score resting on trust holds until an external review (D10). Architecture stays 6 (P1.8's attested sets and the Java connector are still open), Performance 5 (nothing beyond p50 measured) and Product 5 (no rendered manual, API-only control plane). The rest of this paragraph is how the categories map from the old scale. The old plan scored fourteen product categories (P1 to P14) and the eight repository-standard categories with the REPO-STANDARD.md rubric. Each engineering category below takes the rounded mean of the old product categories that feed it: Architecture and Features from P3, P8, P9, P14 (6, 5, 6, 6: 5.75, so 6); Performance and Resources from P13 (5); Security and Supply Chain from P1, P2, P4 (7, 8, 8: 7.67, so 8); Verification and Reliability from P5, P6 (6, 7: 6.5, so 7); Product, DX and Observability from P7, P10, P11, P12 (3, 7, 3, 7: 5). Average (6 + 5 + 8 + 7 + 5) / 5 = 6.2. Website categories W1 to W4 stay excluded (n/a): the site's own checks were not run for the plan. A score resting on trust instead of a gate caps at 8.
 
 ### Engineering Scorecard
 
@@ -534,7 +535,7 @@ Carried over from the plan of 2026-12-09, mapped onto these categories; not re-s
 | Architecture and Features | 6/10 | Result checks read wording, not intent (F39, answered by D27); attested tool sets not built; no Java connector (F17); no Terraform provider, which most competitors ship | Finish M4c in v0.0.38 (P1.8, P1.9) |
 | Performance and Resources | 5/10 | p99, scaling, restart and soak unmeasured (F13); no quiet host (D12) | Benchmarks on a quiet host in a scheduled job (P1.10) |
 | Security and Supply Chain | 8/10 | No external review (F3); no RFC 3161 timestamps (F14) | External review closed (P0.4); P1.9 |
-| Verification and Reliability | 6/10 | No protocol models (D20); no scaling, restart or soak numbers (F13) | Formal models after the review (P2.8); P1.10 |
+| Verification and Reliability | 7/10 | No protocol models (D20); no scaling, restart or soak numbers (F13); fuzzing not on ClusterFuzzLite (F27) | Formal models after the review (P2.8); P1.10; ClusterFuzzLite in v0.0.38 |
 | Product, DX and Observability | 5/10 | Compliance pack unreviewed (F21); control plane has an API only (F20); CLA texts await counsel (D17) | Auditor review with a design partner (P1.21, D5); D17 |
 
 ### Architecture and Features 6 → 10
@@ -583,15 +584,15 @@ Carried over from the plan of 2026-12-09, mapped onto these categories; not re-s
 
 **The 10/10 bar.** (1) External review findings closed; a second review with no high findings (old P1). (2) Running in a design partner's production identity stack with delegation (P2). (3) Receipts accepted in a partner's dispute process, with RFC 3161 timestamps (P4). **Gate:** Miri, Kani and fuzz jobs; `identity` CI job; `tw-audit/tests`, `sdk_receipts.rs`.
 
-### Verification and Reliability 6 → 10
+### Verification and Reliability 7 → 10
 
-**Strong.** Reliability and scale (old P5, 6): gateway-kill test, shared state on Valkey, skew test both ways, Gateway API on k3s. Formal assurance (old P6, 6): 8 fuzz targets, Miri, Kani.
+**Strong.** Reliability and scale (old P5, 6): gateway-kill test, shared state on Valkey, skew test both ways, Gateway API on k3s; every long-running command drains on SIGTERM, from its first line on (F51, F53). Formal assurance (old P6, 7): 8 fuzz targets, Miri, Kani; since v0.0.38 a line and region floor per crate in the gate, every crate above 90% of lines (92.9% workspace), the Java and .NET SDKs held to floors in CI, and 32 answer vectors shared by four languages.
 
 **Blockers.**
 
 - F13: no scaling, restart or soak numbers.
 - No protocol models (D20: after the review).
-- F27: fuzzing not on ClusterFuzzLite; F31: coverage gated per crate since v0.0.38, but five crates are below their D28 targets; F49: line coverage hides `?` refusals.
+- F27: fuzzing not on ClusterFuzzLite. (F31 and F49 done on `feat/v0.0.38`: every crate above its D29 target, region floors and tests of each refusal.)
 
 **Plan blind spots.** Tests run against the code, not against a running main: F40 and F46 turned main red for reasons outside the code (a rate-limited GitHub API, a rate-limited Maven Central), and no plan counted CI's dependence on third-party services as a reliability risk.
 
@@ -621,10 +622,10 @@ Carried over from the plan of 2026-12-09, mapped onto these categories; not re-s
 | C3 | Build and Install UX | 9 | `GNUmakefile` with `PREFIX` and `DESTDIR`, generated man page and completions, install smoke test, quickstart run by the gate | `scripts/install-smoke.sh`, `scripts/quickstart.py` |
 | C4 | Releases and Pre-built Binaries | 10 | Signed tags, tag-triggered release, preflight, musl static, SBOM, SLSA Build Level 3, reproduced on a second runner, OpenVEX, trusted publishing; every version has its CHANGELOG section, checked by the gate (F25 fixed), which meets the C4 bar | `release.yml`, `scripts/release-preflight.sh`, `scripts/docs-check.sh` |
 | C5 | Packaging and Distribution | 7 | deb, rpm (signed), AUR, Nix, winget, Homebrew, GHCR image, Helm, NuGet, Maven Central, `docs/PACKAGING.md`; no APT or DNF repository, no distro submission (F7) | `packages` CI job |
-| C6 | Quality Gates in CI | 8 | 21-step gate with a per-crate coverage floor (since v0.0.38), macOS, Windows, MSRV, Miri, Kani, fuzz replay, CodeQL, semver checks; coverage below the D28 targets in five crates (F31), no ClusterFuzzLite (F27) | 9 required checks |
+| C6 | Quality Gates in CI | 9 | 21-step gate with per-crate line and region floors (since v0.0.38) and a stated threshold with its reason (D29: every crate above 90%), SDK coverage job, macOS, Windows, MSRV, Miri, Kani, fuzz replay, CodeQL, semver checks; no ClusterFuzzLite (F27), the other half of the 10/10 bar | 9 required checks |
 | C7 | Supply Chain and Security | 7 | cargo-deny, cargo-vet, baseline 101, pinned actions, REUSE, signers checked; Scorecard 7.6 with Best Practices 0 (F18) | gate, Scorecard workflow |
 | C8 | Community and Governance | 7 | CoC, CONTRIBUTING, GOVERNANCE, SUPPORT, CITATION, AGENTS, templates, `.editorconfig`, CLA; no devcontainer, pre-commit or docs lint (F8) | `cla` required check |
-|  | **Average** | 7.9 | (8 + 7 + 9 + 10 + 7 + 8 + 7 + 7) / 8 = 63 / 8 = 7.875, so 7.9 |  |
+|  | **Average** | 8.0 | (8 + 7 + 9 + 10 + 7 + 9 + 7 + 7) / 8 = 64 / 8 = 8.0 (was 7.9 on 2026-12-09) |  |
 
 #### Repository Standard: the 10/10 Bar
 
@@ -653,6 +654,7 @@ The site exists and carries its own axe, Lighthouse, contrast and SEO scripts (s
 
 | Date | Engineering | Repository | Change and Reason |
 | --- | --- | --- | --- |
+| 2026-12-10 (plan 6.3) | 6.2 | 8.0 | Re-scored on `feat/v0.0.38` at `0ab7abe`. Verification and Reliability 6 to 7 (old P6 6 to 7: per-crate coverage floors in the gate, SDKs held in CI, shared answer vectors); C6 8 to 9 (a stated, enforced coverage threshold, D29). The other four engineering categories and seven repository categories hold: their blockers are open |
 | 2026-12-09 (plan 6) | 6.0 | 7.9 | Not re-scored. The accuracy pass corrected figures (C2's ADR count, the ceilings' miss count) without changing a score; F41 (documents behind the releases) and F42 (CHANGELOG without dates) are held against C2 and C4 at their next scoring |
 | 2026-12-09 (plan 4) | 6.0 | 7.9 | Reformatted, not re-scored (includes plan 3.3's P2 7 to 8 for delegation shipped in v0.0.35, old-scale average 5.9): old P1 to P14 mapped onto the five categories by rounded mean (P3, P8, P9, P14; P13; P1, P2, P4; P5, P6; P7, P10, P11, P12); C1 to C8 carried over unchanged |
 | 2026-12-09 (v0.0.34) | 5.9 | 7.9 | Old product scale (P1 to P14). C4 +2 (CHANGELOG section restored, checked by the gate: the C4 bar); P14 +1 (result checks) |
@@ -712,6 +714,9 @@ F1 to F24 keep their IDs from plan 2, F25 to F40 from plan 3 and F41 to F48 from
 | F52 | MEDIUM | Verification and Reliability (P8) | The Java receipt verifier threw `InvalidKeyException` on a key whose Ed25519 half the JDK cannot decode, where every other verifier refuses it as not the signer. Done on `feat/v0.0.38` | `sdk_receipts.rs` under an unreadable key, 2026-12-10; fixed by: `1358c11` | VERIFIED | P1.14 (WP-Q1) |
 | F50 | MEDIUM | Verification and Reliability (P8) | A closed stdout panicked the CLI on its next status line (`println!`), so a gateway stopped with SIGTERM after its reader left exited 101 instead of 0, against rule 3. Done on `feat/v0.0.38` | `a_gateway_whose_stdout_reader_left_still_stops_cleanly` failed with "failed printing to stdout: Broken pipe", 2026-12-10; fixed by: `say!`, `show!`, `say_err!` (`6828f05`) | VERIFIED | P1.14 (WP-Q1) |
 | F51 | MEDIUM | Verification and Reliability (P8) | `tunnelward dev`, `control` and `operator` died on SIGTERM (status 143) where the gateway and connector drain and exit 0 (FR-7). Done on `feat/v0.0.38` | three `*_stops_cleanly_on_sigterm` tests failed with exit status 15, 2026-12-10; fixed by: `ac56777` | VERIFIED | P1.14 (WP-Q1) |
+| F53 | MEDIUM | Verification and Reliability (P5) | Every long-running command (gateway, dev, connector, control, operator) printed its ready line before it watched for SIGTERM, so a stop in that gap took the default action and exited without draining: a pod stopped just after it started lost its requests in flight. F51's fix left the gap. Done on `feat/v0.0.38` | the operator sent SIGTERM on its first line died of the signal in 298 of 300 runs; `signals.rs` failed on PR #57's Gate, MSRV and arm jobs, 2026-12-10; fixed by: `769684f` (0 of 300 after) | VERIFIED | P1.14 (WP-Q1) |
+| F54 | LOW | C6 Quality Gates in CI | A Vault test relied on the host's CA bundle, which the Windows runner lacks, so PR #57's Windows job failed; 8199cf7 had fixed the same shape in another test. Done on `feat/v0.0.38` | the test failed on macOS with `SSL_CERT_FILE` at a missing file, 2026-12-10; fixed by: `4e1fc28` | VERIFIED | P1.14 (WP-Q1) |
+| F55 | LOW | C6 Quality Gates in CI | The SDK coverage job reinstalled dotnet-coverage only when its shim was missing; a restored `target/` cache left a partial tool store that the installer refused, so every run with a cache hit failed. Done on `feat/v0.0.38` | the CI error reproduced in the pinned SDK image, 2026-12-10; fixed by: `0ab7abe` | VERIFIED | P1.14 (WP-Q1) |
 | F32 | LOW | Security and Supply Chain (P2) | Entra ID and Okta guides never run against a live tenant; Splunk and Sentinel alerts never run in a live SIEM | CHANGELOG 0.0.29, 0.0.30 | READ | P1.18 (WP-ID27) |
 | F33 | MEDIUM | Security and Supply Chain (P4) | A withheld or reported result is printed by the connector, not written to the hash-chained audit log; the gateway sees only error TW-C011, so the finding's kind and pointer are not in the evidence an auditor reads. Done in v0.0.36 | `crates/tw-connector/src/results.rs` broadcasts findings; no audit write (`grep audit` empty); fixed by: the connector names each finding, the gateway writes it to `result_findings` (`tw-gateway/tests/result_findings.rs`, ADR 0020 amended) | VERIFIED | P1.4 (WP-TT32A) |
 | F34 | MEDIUM | Architecture and Features (P14) | Result-check rates exist only on corpora the rules were tuned on (14 of 24 caught before tuning, 17 after); 6 of the 7 misses are plain English, which phrase rules cannot read. Done in v0.0.36 | `docs/tool-checks.md`; `results_corpus.rs`; fixed by: measured on untuned text (`scripts/results-untuned.sh`); what it showed is F39 | VERIFIED | P1.4 (WP-TT32A) |
@@ -1462,6 +1467,7 @@ The plan is complete when:
 ## 14. Plan History
 | Plan Version | Date | Change |
 | --- | --- | --- |
+| 6.3 | 2026-12-10 | Re-scored (engineering 6.0 to 6.2, repository 7.9 to 8.0); the header scorecard shows the previous score and the gap to 10, as the template asks. PR #57 green again: F53 to F55 found and fixed. Status rewritten |
 | 6.2 | 2026-12-10 | Status rewritten: P1.14 done (SDK coverage, F49 tested, F52 found and fixed); P1.9 partial with signed answers done (ADR 0023 accepted, D31), its detail rewritten to match; D30 to D32 made; F31 and F49 done. Scores not re-scored |
 | 6.1 | 2026-12-10 | Status rewritten for v0.0.38 in progress: the coverage gate and per-crate coverage measured; F31 partly done; F49 added; P1.14 modified and partial; D16 no longer covers a coverage tool. Scores not re-scored |
 | 6 | 2026-12-09 | Title changed to "tunnelward - Plan" on the owner's instruction (standards PR #31). Accuracy pass at `d0832b4` (v0.0.37 released): every status figure measured again; 187 claims of plan 5 checked (12 wrong, 25 stale, all corrected); market, horizon and research rechecked against dated sources; Feature Inventory and Release Record added to the Snapshot (section 3); F41 to F48 with P0.8, P0.9, P1.22 and P1.23; P2.6 to NEXT; risk triggers for the review and the release pace marked fired. Scores not re-scored |
