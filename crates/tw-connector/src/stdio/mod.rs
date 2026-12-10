@@ -304,10 +304,11 @@ impl StdioBridge {
         let stateless = named.is_none() && is_stateless(&request);
         let request_id = crate::answers::request_id(request.headers());
         let (messages, batch, body) = self.read(request.into_body()).await?;
-        // Only an `initialize` opens a session the client names later.
-        let opened = named.is_none() && !stateless;
         // A stateless request's process ends with `_one_off`, whatever happens.
-        let (id, session, _one_off) = self.serving(named, stateless, &messages)?;
+        let (id, session, _one_off, opened) = match self.serving(named, stateless, &messages) {
+            Ok(serving) => serving,
+            Err(refusal) => return Ok(refusal),
+        };
         let answers = self.exchange(&session, &messages).await?;
         if let Some(refused) = self.guard(&messages, &answers, batch) {
             return Ok(refused);

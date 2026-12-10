@@ -229,16 +229,43 @@ async fn post_stateless(addr: &str, body: &Value) -> Res<(StatusCode, Option<Str
 /// MCP 2026-07-28 has no `initialize` and no session: each request
 /// stands alone. It gets a process of its own, ended once answered, so
 /// no two clients share a stdio stream or its request ids.
+/// `echo` as MCP 2026-07-28 sends it: the revision and the client's
+/// capabilities in `_meta`.
+fn stateless_echo(id: u32, text: &str) -> Value {
+    let mut call = echo(id, text);
+    call["params"]["_meta"] = json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {},
+    });
+    call
+}
+
+/// A stateless request without the `_meta` the revision requires is
+/// malformed: 400 with -32602, as the HTTP binding asks, and no process
+/// is started for it.
+#[tokio::test]
+async fn a_stateless_request_without_its_meta_is_refused() -> Res<()> {
+    let mut config = StdioConfig::new("/nonexistent/stdio-server", Vec::new());
+    config.max_sessions = 1;
+    let (addr, _) = serve(config).await?;
+    let (status, _, body) = post_stateless(&addr, &echo(1, "x")).await?;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    let answer: Value = serde_json::from_str(&body)?;
+    assert_eq!(answer["error"]["code"], -32602, "{body}");
+    assert_eq!(answer["id"], 1, "{body}");
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_stateless_request_gets_a_process_of_its_own() -> Res<()> {
     let (addr, bridge) = bridge().await?;
-    let (status, session, body) = post_stateless(&addr, &echo(1, "hello")).await?;
+    let (status, session, body) = post_stateless(&addr, &stateless_echo(1, "hello")).await?;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert!(body.contains("hello"), "{body}");
     assert_eq!(session, None, "no session is opened");
     assert_eq!(bridge.sessions(), 0, "its process is ended");
 
-    let (first, second) = (echo(1, "first"), echo(1, "second"));
+    let (first, second) = (stateless_echo(1, "first"), stateless_echo(1, "second"));
     let (a, b) = tokio::join!(
         post_stateless(&addr, &first),
         post_stateless(&addr, &second)
