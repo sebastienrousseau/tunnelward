@@ -13,6 +13,7 @@ use tunnelward_gateway::{AdminAction, AdminRequest, Gateway};
 
 use crate::config;
 use crate::serve::{Listeners, bind, until_stopped};
+use crate::signal::Stop;
 
 /// Binds every listener, then serves until one fails or a stop is asked.
 pub(crate) async fn run(path: &Path) -> Result<(), String> {
@@ -29,6 +30,7 @@ pub(crate) async fn run(path: &Path) -> Result<(), String> {
     let (actions, asked) = mpsc::channel(4);
     checked.admin.actions = Some(actions);
     let listeners = listeners(&checked.listen, checked.admin).await?;
+    let stop = Stop::watch();
     say!("tunnelward gateway: {}", listeners.describe());
     let running = Running {
         path: path.to_owned(),
@@ -53,7 +55,7 @@ pub(crate) async fn run(path: &Path) -> Result<(), String> {
             .map(|c| tokio::spawn(crate::control::pull::keep_pulling(c, gateway.clone()))),
     );
     let drain = Duration::from_secs(checked.listen.drain_secs.unwrap_or(30));
-    let stopped = until_stopped(&gateway, listeners, drain).await;
+    let stopped = until_stopped(&gateway, listeners, drain, stop).await;
     tasks.iter().for_each(tokio::task::JoinHandle::abort);
     // A last checkpoint signs everything written.
     if let Some(sink) = &audit {

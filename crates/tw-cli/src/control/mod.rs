@@ -64,6 +64,7 @@ async fn run(path: &Path) -> Result<(), String> {
     });
     let api = server::bind(checked.api).await?;
     let fleet = server::bind(checked.fleet).await?;
+    let stop = crate::signal::Stop::watch();
     say!(
         "tunnelward control: operators on {}, gateways on {}",
         addr(&api),
@@ -74,7 +75,7 @@ async fn run(path: &Path) -> Result<(), String> {
     tokio::select! {
         r = api_task => r.map_err(|e| format!("operator listener: {e}")),
         r = fleet_task => r.map_err(|e| format!("fleet listener: {e}")),
-        () = crate::signal::stop_asked() => {
+        () = stop.asked() => {
             say!("tunnelward control: stopped");
             Ok(())
         }

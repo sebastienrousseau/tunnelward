@@ -26,6 +26,7 @@ use tunnelward_proto::{ALPNS, ConnectorId, Limits, PROTOCOL_VERSION, Register};
 use crate::args::{Args, UsageError};
 use crate::devcert::self_signed;
 use crate::serve::{Listeners, bind, until_stopped};
+use crate::signal::Stop;
 
 /// The name in the development gateway's certificate.
 const GATEWAY_NAME: &str = "gateway.dev.tunnelward.invalid";
@@ -282,7 +283,9 @@ pub(crate) async fn run(dev: Dev) -> Result<(), Error> {
     let (gateway, gateway_cert) = gateway(connector_cert, sink)?;
     let (listeners, at, agents) = listeners(&dev).await?;
     let serving = gateway.clone();
-    let servers = tokio::spawn(async move { until_stopped(&serving, listeners, DRAIN).await });
+    let stop = Stop::watch();
+    let servers =
+        tokio::spawn(async move { until_stopped(&serving, listeners, DRAIN, stop).await });
     let _connector =
         start_connector(&dev, &gateway, at, (connector_identity, gateway_cert), &to).await?;
     say!(

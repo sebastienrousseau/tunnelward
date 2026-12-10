@@ -5,27 +5,60 @@
 //! on Unix, Ctrl-C on Windows. The gateway and the connector then stop
 //! taking new work and let what is in flight finish (FR-7, G7).
 
-/// Resolves when the process is asked to stop. If the signal cannot be
-/// watched it never resolves, and the process stops as it did before.
-pub(crate) async fn stop_asked() {
+/// The stop signals, watched from the moment [`Stop::watch`] returns.
+///
+/// Make one before announcing readiness: a signal that arrives before its
+/// handler is installed takes the default action and kills the process
+/// without draining, so a pod stopped just after it starts would not
+/// drain.
+pub(crate) struct Stop {
     #[cfg(unix)]
-    {
-        use tokio::signal::unix::{SignalKind, signal};
-        let (Ok(mut term), Ok(mut int)) = (
-            signal(SignalKind::terminate()),
-            signal(SignalKind::interrupt()),
-        ) else {
-            return std::future::pending().await;
-        };
-        tokio::select! {
-            _ = term.recv() => {}
-            _ = int.recv() => {}
+    signals: Option<(tokio::signal::unix::Signal, tokio::signal::unix::Signal)>,
+    #[cfg(not(unix))]
+    ctrl_c: Option<tokio::signal::windows::CtrlC>,
+}
+
+impl Stop {
+    /// Installs the handlers now. Must run inside a Tokio runtime.
+    pub(crate) fn watch() -> Self {
+        #[cfg(unix)]
+        {
+            use tokio::signal::unix::{SignalKind, signal};
+            let term = signal(SignalKind::terminate());
+            let int = signal(SignalKind::interrupt());
+            Self {
+                signals: term.ok().zip(int.ok()),
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            Self {
+                ctrl_c: tokio::signal::windows::ctrl_c().ok(),
+            }
         }
     }
-    #[cfg(not(unix))]
-    {
-        if tokio::signal::ctrl_c().await.is_err() {
-            std::future::pending::<()>().await;
+
+    /// Resolves when the process is asked to stop. If the signals could not
+    /// be watched it never resolves, and the process stops as it did before.
+    pub(crate) async fn asked(self) {
+        #[cfg(unix)]
+        {
+            let Some((mut term, mut int)) = self.signals else {
+                return std::future::pending().await;
+            };
+            tokio::select! {
+                _ = term.recv() => {}
+                _ = int.recv() => {}
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            match self.ctrl_c {
+                Some(mut ctrl_c) => {
+                    let _asked = ctrl_c.recv().await;
+                }
+                None => std::future::pending::<()>().await,
+            }
         }
     }
 }

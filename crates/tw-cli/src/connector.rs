@@ -347,6 +347,7 @@ pub(crate) async fn run(path: &Path) -> Result<(), String> {
     let describe = checked.describe.take();
     let answers = checked.answers.take();
     let mut config = config(checked, identity)?;
+    let asked = crate::signal::Stop::watch();
     say!("tunnelward connector: {}", backend.describe());
     let pinned = crate::describe::pinned_any(&backend, describe, credential.as_ref()).await?;
     config.session.pinned.clone_from(&pinned);
@@ -360,7 +361,7 @@ pub(crate) async fn run(path: &Path) -> Result<(), String> {
     let events = connector.events();
     tokio::select! {
         () = report(events) => {}
-        () = crate::signal::stop_asked() => stop(connector).await,
+        () = asked.asked() => stop(connector).await,
     }
     keeper.abort();
     Ok(())

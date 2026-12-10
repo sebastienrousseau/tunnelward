@@ -52,10 +52,11 @@ pub(crate) async fn until_stopped(
     gateway: &Gateway,
     listeners: Listeners,
     drain: Duration,
+    stop: crate::signal::Stop,
 ) -> Result<(), String> {
     tokio::select! {
         stopped = until_one_stops(gateway, listeners) => stopped,
-        () = crate::signal::stop_asked() => {
+        () = stop.asked() => {
             say!("tunnelward gateway: stopping, draining connections for up to {}s", drain.as_secs());
             gateway.set_ready(false);
             let report = gateway.drain_all(drain).await;

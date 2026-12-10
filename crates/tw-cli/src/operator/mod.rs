@@ -52,16 +52,17 @@ pub(crate) fn command(args: &[String]) -> Result<(), Outcome> {
     if let Some(secs) = args.parsed::<u64>("every-secs")? {
         operator.every = Duration::from_secs(secs.clamp(1, 3600));
     }
-    say!(
-        "tunnelward operator: watching namespace {}",
-        operator.namespace
-    );
     // Applies are server-side and idempotent: a pass cut short is redone
     // by the next operator to start.
     runtime()?.block_on(async {
+        let stop = crate::signal::Stop::watch();
+        say!(
+            "tunnelward operator: watching namespace {}",
+            operator.namespace
+        );
         tokio::select! {
             () = operator.run() => {}
-            () = crate::signal::stop_asked() => say!("tunnelward operator: stopped"),
+            () = stop.asked() => say!("tunnelward operator: stopped"),
         }
     });
     Ok(())
