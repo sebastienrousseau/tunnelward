@@ -98,6 +98,22 @@ fn searches(public: &str, log: &Path) -> Res<()> {
     Ok(())
 }
 
+/// `receipt verify` prints what the receipt signs, given as text, and
+/// refuses it under another key.
+fn receipts(dir: &Path, public: &str, kept: &str) -> Res<()> {
+    let (ok, out, err) = run(&["receipt", "verify", "--key", public, kept])?;
+    assert!(ok, "{err}");
+    let signed: serde_json::Value = serde_json::from_str(&out)?;
+    assert_eq!(signed["request_id"], "R1", "{out}");
+    let other = dir.join("other.key");
+    let (ok, _, err) = run(&["audit", "keygen", "--out", &s(&other)])?;
+    assert!(ok, "{err}");
+    let other_public = s(&dir.join("other.key.pub"));
+    let (ok, out, _) = run(&["receipt", "verify", "--key", &other_public, kept])?;
+    assert!(!ok, "a receipt under another key: {out}");
+    Ok(())
+}
+
 /// A bundle for R1 with its receipt, written once, checking offline.
 fn disputes(dir: &Path, public: &str, log: &Path, kept: &str) -> Res<std::path::PathBuf> {
     let receipt = dir.join("r1.receipt");
@@ -150,6 +166,7 @@ fn search_then_a_dispute_bundle_that_checks_offline() -> Res<()> {
     let log = dir.join("audit.jsonl");
     let kept = write_log(&key, &log)?;
     searches(&public, &log)?;
+    receipts(&dir, &public, &kept)?;
     let bundle = disputes(&dir, &public, &log, &kept)?;
     refuses_edits(&dir, &public, &log, &bundle)?;
     Ok(std::fs::remove_dir_all(dir)?)

@@ -64,3 +64,37 @@ fn a_commands_help_prints_usage() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn a_command_missing_what_it_needs_is_a_usage_error() -> TestResult {
+    let providers = "usage: tunnelward providers keygen|build|sign";
+    let policy = "usage: tunnelward policy test --policy <file> <cases>";
+    let receipt = "usage: tunnelward receipt verify --key <file.pub> <receipt>";
+    for (args, wanted) in [
+        (&["gateway"][..], "gateway needs '--config <file>'"),
+        (&["connector"][..], "connector needs '--config <file>'"),
+        (&["config"][..], "usage: tunnelward config check <file>"),
+        (
+            &["config", "lint", "x"][..],
+            "unknown config command 'lint'",
+        ),
+        (&["providers"][..], providers),
+        (&["providers", "build"][..], providers),
+        (&["enrol"][..], "usage: tunnelward enrol ca|token|revoke"),
+        (&["policy", "test", "cases.json"][..], policy),
+        (&["policy", "run", "--policy", "p", "c"][..], policy),
+        (&["receipt", "verify", "r"][..], receipt),
+        (&["receipt", "check", "--key", "k", "r"][..], receipt),
+        (&["attest", "verify"][..], "usage: tunnelward attest verify"),
+        (
+            &["attest", "check", "--key", "k", "b"][..],
+            "usage: tunnelward attest verify",
+        ),
+    ] {
+        let out = run(args)?;
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(err.contains(wanted), "{args:?}: {err}");
+    }
+    Ok(())
+}
