@@ -60,6 +60,20 @@ cargo xtask fuzz 60     # replay seeds, then 60 s per fuzz target
 A fuzz crash leaves its input in `fuzz/artifacts/`. Fix the bug, then
 commit that input to `fuzz/seeds/<target>/` so every run replays it.
 
+The same targets run in three places. Every pull request replays the
+seeds and fuzzes each target for 60 s (`ci.yml`), and ClusterFuzzLite
+fuzzes the code the pull request changed for 10 minutes, starting from
+the seeds (`cflite.yml`, built by `.clusterfuzzlite/`). Every week each
+target also runs for 30 minutes (`fuzz.yml`). To build the
+ClusterFuzzLite image and its fuzzers locally:
+
+```bash
+docker build --platform linux/amd64 -f .clusterfuzzlite/Dockerfile -t tunnelward-cflite .
+docker run --rm --platform linux/amd64 -e FUZZING_ENGINE=libfuzzer \
+  -e SANITIZER=address -e ARCHITECTURE=x86_64 -e FUZZING_LANGUAGE=rust \
+  -v /tmp/tunnelward-cflite:/out tunnelward-cflite compile
+```
+
 ## The operator against a cluster
 
 `scripts/operator-e2e.sh` runs `tunnelward operator` from this tree

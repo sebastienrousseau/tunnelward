@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# ClusterFuzzLite (https://google.github.io/clusterfuzzlite/): the
+# cargo-fuzz targets in fuzz/, built by build.sh in the image Dockerfile
+# names. The pull-request workflow is .github/workflows/cflite.yml.
+language: rust

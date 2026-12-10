@@ -92,7 +92,7 @@ request unless stated.
 | clippy denies `unwrap_used`, `expect_used`, `panic` outside tests | No panicking shortcuts on input |
 | Kani 0.68.0, 2 proofs (`cargo xtask kani`) | Frame length checks and framing in `tw-proto` never panic or over-read |
 | Miri (`cargo xtask miri`) | `tw-proto`'s tests under Miri |
-| cargo-fuzz, 7 targets, seeds replayed and 60 s each per PR (`fuzz/`) | Frame decoder, PROXY protocol, MCP envelope, SVID reader, signing-request reader, certificate readers, blind-mode open |
+| cargo-fuzz, 8 targets, seeds replayed and 60 s each per PR (`fuzz/`); ClusterFuzzLite on each PR's changed code, 10 min (`cflite.yml`); 30 min each weekly (`fuzz.yml`) | Frame decoder, PROXY protocol, MCP envelope, SVID reader, signing-request reader, certificate readers, blind-mode open, tool-metadata and result checks |
 | Property tests (`tw-proto/tests/properties.rs`) | Valid frames round-trip; no input panics or reads past its limit |
 | RFC 9180 test vectors | The HPKE key schedule (with DHKEM(X25519) for the vectors) |
 | draft-connolly-cfrg-xwing-kem-11 known answers | X-Wing encapsulation and decapsulation, the draft's seeds expanded through kyberlib (test only) |
