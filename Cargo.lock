@@ -809,6 +809,7 @@ dependencies = [
  "tunnelward-connector",
  "tunnelward-crypto",
  "tunnelward-gateway",
+ "tunnelward-mcp",
  "tunnelward-proto",
  "tunnelward-testpki",
 ]

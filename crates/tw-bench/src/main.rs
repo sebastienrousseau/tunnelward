@@ -5,10 +5,11 @@
 //! as Markdown. Run with `cargo xtask bench` (a release build).
 //!
 //! ```text
-//! tunnelward-bench latency | memory | scaling | receipts | all
+//! tunnelward-bench latency | memory | scaling | receipts | answers | all
 //! ```
 
 mod alloc;
+mod answers;
 mod latency;
 mod memory;
 mod receipts;
@@ -110,8 +111,16 @@ async fn run(what: &str) -> Res<()> {
     if matches!(what, "scaling" | "all") {
         scaling_report().await?;
     }
+    signatures(what)
+}
+
+/// The signature benchmarks `what` names: receipts and answers.
+fn signatures(what: &str) -> Res<()> {
     if matches!(what, "receipts" | "all") {
         receipts::report(&receipts::run()?);
+    }
+    if matches!(what, "answers" | "all") {
+        answers::report(&answers::run()?);
     }
     Ok(())
 }
@@ -127,9 +136,11 @@ fn main() -> Res<()> {
     {
         ["peers", connectors, ingress] => runtime()?.block_on(memory::peers(connectors, ingress)),
         ["gateway", workers] => scaling::serve(workers.parse()?),
-        [what @ ("latency" | "memory" | "scaling" | "receipts" | "all")] => {
+        [what @ ("latency" | "memory" | "scaling" | "receipts" | "answers" | "all")] => {
             runtime()?.block_on(run(what))
         }
-        _ => Err("usage: tunnelward-bench latency | memory | scaling | receipts | all".into()),
+        _ => Err(
+            "usage: tunnelward-bench latency | memory | scaling | receipts | answers | all".into(),
+        ),
     }
 }

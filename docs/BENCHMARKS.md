@@ -125,3 +125,39 @@ off by default. The latency figures above were measured without them.
 Writing the audit log itself happens off the request path, on the
 writer's own thread; its cost to a request (hashing the body, queueing
 an entry) is not measured separately yet.
+
+## Connector-signed answers (ADR 0023)
+
+**What:** signing and checking one `tw-answer` token for a `tools/call`
+answer of 1 KiB, 64 KiB and 1 MiB (the default `[answers] max_bytes`):
+hashing the request and the answer, then one composite signature.
+Signing is on the connector's path for every answer it signs; checking
+is what the agent does. Measured at v0.0.38 with
+`tunnelward-bench answers`: five runs of 200 each per size, on the
+machine above with Rust 1.100.0.
+
+| Answer | Sign | Check | Header |
+| ---: | ---: | ---: | ---: |
+| 1 KiB | 163 µs | 241 µs | 4869 B |
+| 1 KiB | 165 µs | 233 µs | 4869 B |
+| 1 KiB | 156 µs | 218 µs | 4869 B |
+| 1 KiB | 146 µs | 183 µs | 4869 B |
+| 1 KiB | 145 µs | 187 µs | 4869 B |
+| 64 KiB | 165 µs | 228 µs | 4869 B |
+| 64 KiB | 176 µs | 238 µs | 4869 B |
+| 64 KiB | 168 µs | 263 µs | 4869 B |
+| 64 KiB | 190 µs | 279 µs | 4869 B |
+| 64 KiB | 224 µs | 276 µs | 4869 B |
+| 1024 KiB | 1004 µs | 773 µs | 4869 B |
+| 1024 KiB | 736 µs | 858 µs | 4869 B |
+| 1024 KiB | 761 µs | 853 µs | 4869 B |
+| 1024 KiB | 786 µs | 866 µs | 4869 B |
+| 1024 KiB | 765 µs | 821 µs | 4869 B |
+
+**Reading:** up to 64 KiB, signing an answer costs what issuing a
+receipt does: `tunnelward-bench receipts` in the same session took 154
+to 164 µs per receipt (slower than the v0.0.14 figures above, on the
+same laptop, so the comparison is within the session). At the 1 MiB
+limit, hashing the answer dominates and signing takes 0.7 to 1.0 ms.
+The token adds a 4.9 KB header. The connector pays this, not the
+gateway, and only with `[answers]` set.
