@@ -7,7 +7,7 @@ What is planned after the current release, in order. Plans change; the
 [CHANGELOG](CHANGELOG.md) records what shipped. Each release adds 0.0.1
 to the version.
 
-## Tool trust and delegated identity (v0.0.38)
+## Next releases
 
 (Identity integrations, the Keycloak, Entra ID and Okta guides and SLSA
 Build Level 3 shipped in v0.0.29; OpenVEX, the signing keys and the
@@ -34,22 +34,28 @@ log and the result checks measured on text they were not tuned on:
 they catch injection wording, not intent, so the per-call policy stays
 the control. v0.0.37 shipped tool lists filtered by the policy, so
 agents see only the tools they may call, and the downstream key held
-by the connector, so agents never hold it.)
+by the connector, so agents never hold it. v0.0.38 shipped answers the
+connector signs, beside the gateway's receipts; signing keys scoped to
+routes; and MCP's 2026-07-28 revision through the gateway and the
+connector.)
 
 From a review of the research on MCP security: enforcement belongs
 outside the model, so each of these is a deterministic check at the
 gateway or connector.
 
-- **v0.0.38**: attestations that name the tool set, signing keys scoped
-  to routes and sensitivity levels, sensitivity labels on tools;
-  connector-signed answers in call receipts; external timestamps on
-  audit checkpoints; a cryptographic bill of materials.
+- **v0.0.39**: a connector in Java. **v0.0.40**: certificates by ACME.
+  **v0.0.41**: a control-plane console.
+- **When what they need exists**: attestations that name the tool set,
+  sensitivity levels and labels on tools (a passmcp release whose
+  statements name each tool's digest); external timestamps on audit
+  checkpoints (the choice of a timestamp authority); a cryptographic
+  bill of materials.
 
 ## Later
 
 A gateway in a confidential-computing enclave, attested to connectors;
 post-quantum certificates once the standards and SPIRE support them;
 continuous re-attestation; approvers signing with their own hardware
-key; revocation pushed through OpenID Shared Signals; MCP's 2026-07-28
-revision once clients adopt it; formal models of the register handshake
-and gateway-blind mode; a second maintainer from another organisation.
+key; revocation pushed through OpenID Shared Signals; formal models of
+the register handshake and gateway-blind mode; a second maintainer from
+another organisation.

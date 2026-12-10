@@ -7,6 +7,79 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.38] - 2026-12-10
+
+### Added
+
+- MCP 2026-07-28, the stateless revision, through the gateway. It holds
+  `Mcp-Method` and `Mcp-Name` to the request body before risk, policy
+  and audit read it, on `tools/call`, `resources/read` and
+  `prompts/get`, and refuses a mismatch with 400 and MCP's
+  `HeaderMismatch` (-32020), `TW-I015`; a value sent as
+  `=?base64?...?=` is compared decoded. CORS allows both headers. A
+  client's self-description is read from `_meta`
+  (`io.modelcontextprotocol/clientInfo`) on any message, so the claim
+  check (FR-14) covers stateless clients too.
+- The connector's stdio bridge serves stateless clients: a POST that
+  states 2026-07-28 or later and names no session gets a server process
+  of its own, ended once it is answered; one without the `_meta` the
+  revision requires gets 400 and -32602 before anything starts; `GET`
+  and `DELETE` from such a client get 405. Earlier clients keep their
+  sessions.
+- Describing and pinning a server (ADR 0017) asks `server/discover`
+  first and lists its tools statelessly; a server of an earlier
+  revision gets `initialize` as before. The pinning guard also checks
+  the server that `server/discover` names.
+- Connector-signed answers (P1.9, ADR 0023): a connector with an
+  `[answers]` key signs its answer to each `tools/call` it holds whole
+  (up to `[answers] max_bytes`, 1 MiB by default) in a `tw-answer`
+  header, a composite ML-DSA-65 and Ed25519 signature over both bodies'
+  digests, the gateway's request id and the status. The gateway passes
+  it on and records the answer's digest and key id in the audit entry
+  and the receipt (two optional fields; the receipt format stays v1).
+  `tunnelward answer keygen` writes the key; `tunnelward answer verify`
+  checks a token offline.
+- The TypeScript, Java and .NET SDKs verify answers (`verifyAnswer`,
+  `TunnelwardAnswer.verify`, `Answer.Verify`), held to the same 32
+  vectors as Rust (`crates/tw-mcp/tests/vectors/answer-v1.txt`).
+- `[[attestation.routes]] keys`: the passmcp keys that may admit a
+  connector to that route. A statement signed only by other trusted
+  keys is refused with `TW-R007`; a route that names no keys trusts
+  them all, as before.
+- Each crate's line and region coverage is held to a floor in
+  `cargo xtask ci` (`scripts/coverage.sh`, `.coverage-floor`), every
+  crate above 90% of its lines; the Java and .NET SDKs are held to
+  floors in CI.
+- ClusterFuzzLite fuzzes the code each pull request changes with the 8
+  cargo-fuzz targets, starting from their seeds (`.clusterfuzzlite/`).
+- `tunnelward-bench answers` measures signing and checking an answer.
+- `scripts/passmcp-check.sh` checks an MCP server that speaks only
+  2026-07-28, on its own and through the whole tunnel.
+- Each manual chapter states its page title and description, from which
+  tunnelward.com renders the manual under `/docs/`.
+
+### Changed
+
+- **Breaking:** `tunnelward_attest::Rule` has a new public field,
+  `keys`: code that builds one with a struct literal sets it, or uses
+  `Rule::new`.
+
+### Fixed
+
+- `tunnelward dev`, `tunnelward control` and `tunnelward operator` died
+  on SIGTERM with status 143; they now stop and exit 0, `dev` after
+  draining its requests.
+- Every long-running command installed its SIGTERM handler only after
+  printing its ready line, so a SIGTERM in that gap killed it without
+  draining. The handler is installed first.
+- The CLI panicked on its next status line once the reader of its
+  stdout had gone (a pipe into `head`); a line to a closed stream is
+  dropped.
+- The Java receipt verifier threw on a key whose Ed25519 half is not a
+  point; it refuses the receipt, as the other verifiers do.
+- `scripts/passmcp-check.sh` built only the example, so its third step
+  ran whatever `tunnelward` binary was left over.
+
 ## [0.0.37] - 2026-12-09
 
 ### Added
@@ -1647,6 +1720,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 - Licence GPL-3.0-only, REUSE metadata, security policy, contribution
   guide, code of conduct and agent instructions.
 
+[0.0.38]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.37...v0.0.38
 [0.0.37]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.36...v0.0.37
 [0.0.36]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.35...v0.0.36
 [0.0.35]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.34...v0.0.35

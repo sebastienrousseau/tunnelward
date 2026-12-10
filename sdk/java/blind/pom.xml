@@ -13,7 +13,7 @@ JDK alone (javac, jar, javadoc), since the SDK depends on nothing.
   <modelVersion>4.0.0</modelVersion>
   <groupId>io.github.sebastienrousseau</groupId>
   <artifactId>tunnelward-blind</artifactId>
-  <version>0.0.37</version>
+  <version>0.0.38</version>
   <packaging>jar</packaging>
   <name>Tunnelward gateway-blind helper</name>
   <description>Seals MCP tool calls to a Tunnelward connector's X-Wing key and opens the sealed answers, with the JDK alone</description>
