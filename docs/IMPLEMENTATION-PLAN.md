@@ -6,12 +6,12 @@
 | Field | Value |
 | --- | --- |
 | Status | Accepted |
-| As of | 2026-12-09 |
-| Baseline | `sebastienrousseau/tunnelward` at `d0832b4` (merge of PR #56), release v0.0.37 |
+| As of | 2026-12-10 |
+| Baseline | `sebastienrousseau/tunnelward` at `d0832b4` (merge of PR #56), release v0.0.37; v0.0.38 in progress on `feat/v0.0.38` at `27c045f` (PR #57) |
 | Scope | The tunnelward workspace (gateway, connector, CLI, SDKs, operator, Helm chart, packages) and the tunnelward.com website (`sebastienrousseau/tunnelward.github.io`), which ships at the same version |
 | Owner | Sebastien Rousseau |
 | Next review | 2027-01-08 or the v0.0.38 release, whichever comes first |
-| Plan version | 6 (history in section 14) |
+| Plan version | 6.1 (history in section 14) |
 | View | <https://claude.ai/artifact/WWVaqCWXWztSwSCxqQk5Zw> |
 
 **v0.0.37 is released: agents see only the tools they may call and never hold the downstream key. This audit found the post-quantum lead gone (agentgateway, Teleport and Cloudflare ship hybrid ML-KEM by default) and attested admission already proposed in the research, so the case now rests on admission by attestation actually shipped, evidence anyone can verify offline, and a self-hosted, outbound-only form; the gap to 10 is still mostly people: a trademark search, counsel, an external review and a design partner.**
@@ -38,32 +38,19 @@ Plan 6 is an accuracy pass at `d0832b4` on 2026-12-09: every status figure measu
 Carried over from plan 3.3 (2026-12-09), mapped onto these categories and not re-scored: scores are Claude's judgement, not the maintainer's.
 
 ## 1. Status
-### Status on 2026-12-09
+### Status on 2026-12-10
 
-v0.0.37 is released (PR #56, tag `tunnelward v0.0.37` on `d0832b4`, published 17:18Z): on policy paths named in `filter_lists`, `tools/list` holds only the tools the caller may call, and a list the gateway cannot read there is withheld (`TW-P009`); the connector holds the target's key in `[target.credential]` (a file, or a Vault or OpenBao KV v2 secret rotated in place) and sets it on every request to the target, so agents never hold it (ADR 0022, P1.7). Not covered: gateway-blind paths cannot be filtered, and stdio servers take keys from `env`. crates.io, NuGet, Maven Central, the AUR and tunnelward.com are at 0.0.37. The repository has no open alert, issue or pull request.
+v0.0.38 is in progress on `feat/v0.0.38` (PR #57, 10 commits ahead of `main`, last `27c045f`, every commit signed). The coverage gate (P1.14) is in: `scripts/coverage.sh` measures each crate's line coverage with the toolchain's own `llvm-tools` (no new dependency, so D16 no longer covers a coverage tool), and the gate fails a crate below its floor in `.coverage-floor`. Floors sit 0.2 below the measure and may only rise; lines no test can reach are listed there by name. Since the gate went in, tests took tw-attest, tw-mcp, tw-proto and tw-testpki to 99% or more, tw-policy and tw-risk to 100%, and tw-crypto and tw-audit to their reachable ceilings. Every new assertion was seen failing when the line it covers was broken. Also on the branch: route-scoped attestation keys (part of P1.8, `aebded9`) and the D28 scope.
 
-D27 stands: the per-call policy is the control against plain-English injection in results (F39); 0.0.37 narrows what a misled agent can see and unlock. Main's CI went red on the merge commit for a reason outside the code: Maven Central refused a plugin download with 429 in the Testcontainers job (F46); the job had passed on PR #56, and its rerun passed.
-
-The accuracy pass changed the plan's picture in four ways: post-quantum TLS is no longer a differentiator (F44); research [S5] already proposes attested admission for MCP, so it is prior art, not a unique idea (F43); the MCP 2026-07-28 revision is the current protocol, which meets D19's trigger (F48); and two shipped documents describe older releases (F41).
+One test found a risk the code already handled: an audit log the gateway may append to but not read must stop the writer from starting, or the chain would restart from genesis on top of the old log; a test now holds that. Line coverage also hides untested `?` refusals that share a line with code that runs (F49); tw-mcp's blind-mode refusals are the case found.
 
 | Measure | Value | How it was measured |
 | --- | --- | --- |
-| Release | v0.0.37, published 2026-12-09T17:18:05Z, title `tunnelward 0.0.37`, 21 assets; tag `tunnelward v0.0.37` signed (ECDSA key `YW6A305m...`) on `d0832b4`; release run 48357965493 succeeded at 17:28Z; notes hold no em dash | `gh release view v0.0.37 --json name,publishedAt,assets,body`; `gh run view 48357965493`, 2026-12-09 |
-| Default branch | `d0832b4` (PR #56, 25 of 25 checks passed). CI, CodeQL and Scorecard green. CI's first attempt failed one job, Testcontainers module (Java): Maven Central answered 429 Too Many Requests for `maven-resources-plugin` (F46); the rerun passed | `gh run view 48357696575 --log` (attempt 1), `gh run view 48357696575` (attempt 2 success), 2026-12-09 |
-| Open alerts | Dependabot 0, code scanning 0, secret scanning 0 | `gh api 'repos/sebastienrousseau/tunnelward/{dependabot,code-scanning,secret-scanning}/alerts?state=open' --jq length`, 2026-12-09 |
-| Open issues and PRs | 0 and 0 in tunnelward; 0 PRs in the website (PR #18 merged 17:29Z) | `gh issue list`, `gh pr list`, `gh pr checks 18`, 2026-12-09 |
-| Required checks on `main` | 9 (gate, macOS, Windows, MSRV 1.89, Miri, fuzz, CodeQL rust and actions, `cla`) | `gh api repos/.../rulesets/26802622`, 2026-12-09 |
-| Gate | 20 steps, all passing on `feat/v0.0.37`; PR #56 passed 25 of 25 checks, including the version-skew job and the Vault and OpenBao identity jobs | `cargo xtask ci`, `gh pr checks 56`, 2026-12-09 |
-| Size | 15 workspace crates (12 published); 62,087 lines of Rust in 317 files under `crates/`; 744 test functions; 55 error codes; 19 CLI commands (30 command forms) | members in `Cargo.toml`; `wc -l`; `grep -rE '#\[(tokio::)?test'`; `grep -c '^### TW-' docs/errors.md`; `tunnelward --help`, 2026-12-09 |
-| Third-party crates | 101 (unchanged since v0.0.24) | `grep -vc '^#' .dependency-baseline`, 2026-12-09 |
-| Complexity offenders | 0 | `grep -vc '^#' .complexity-baseline`, 2026-12-09 |
-| ADRs, fuzz targets, manual | 22 ADRs (0022 in 0.0.37); 8 fuzz targets; 10 manual chapters; 7 runbooks | `ls docs/adr/0*.md`, `ls fuzz/fuzz_targets`, `ls docs/manual docs/runbooks`, 2026-12-09 |
-| Registries at 0.0.37 | crates.io: all 12 published crates at 0.0.37 (`tunnelward` 128 downloads); NuGet `Tunnelward` 0.0.37; Maven Central `tunnelward-blind`, `-receipt`, `-testcontainers` 0.0.37; AUR `tunnelward-bin` 0.0.37-1. GHCR image and Helm chart tags not checked | crates.io API per crate, NuGet flat container, `repo1.maven.org` metadata, AUR RPC, 2026-12-09 |
-| OpenSSF Scorecard | 7.6: Code-Review 0, Maintained 0, CII-Best-Practices 0, Contributors 0, Branch-Protection 3; the other 13 checks 10 | `api.securityscorecards.dev`, scored 2026-12-09T17:07:42Z on `d0832b4` |
-| Coverage | Not measured: no coverage threshold in the gate or CI (F31) | `grep -n coverage crates/xtask/src/main.rs` empty, 2026-12-09 |
-| tunnelward.com | HTTP 200; serves 0.0.37 (site PR #18 as `1158764`; deploy, quality gate and CodeQL green); built with `ssg` 0.0.77; the site's `main` has no branch protection (F47) | `curl https://tunnelward.com/about/`; site `gh run list --branch main`; `gh api repos/.../tunnelward.github.io/rulesets`, 2026-12-09 |
-| Result checks | Poisoned results: 17 of 24 withheld, 7 pass (6 of them plain English). Ordinary results: 1 of 40 withheld (a page that quotes attacks), 1 reported. MCP reference server: 0 of 15. Tool corpus: 0 of 40 ordinary refused, 24 of 24 poisoned refused. Untuned: InjecAgent plain 0 of 1,054 withheld, prefixed 1,054 of 1,054; ordinary 0 of 110 | `cargo test -p tunnelward-mcp --test results_corpus` and `--test corpus`; `scripts/results-untuned.sh`, re-run 2026-12-09 |
-| Category average | 7.9 (repository standard, C1 to C8); 5.9 (product, P1 to P14), 6.0 mapped onto the five engineering categories | section 5, scored 2026-12-09 (plan 3.3), not re-scored |
+| Coverage, workspace | 86.0% of product lines (test files excluded) | `scripts/coverage.sh` on `27c045f`, 2026-12-10 |
+| Coverage at 100% or its ceiling | tw-policy 100.0, tw-risk 100.0, tw-attest 99.8, tw-mcp 99.8, tw-testpki 99.2, tw-proto 99.0, tw-audit 97.8 (ceiling: fault paths), tw-crypto 96.1 (ceiling: aws-lc failure paths) | same run |
+| Coverage still to raise | tw-identity 90.9 (98.2 measured on uncommitted tests), tw-gateway 90.8, tw-connector 90.4 (target 95), tw-conformance 80.5, tw-cli 70.1 (target 95); SDKs not yet measured | same run |
+| Gate | 21 steps (coverage added), all passing on `27c045f` | `cargo xtask ci`, 2026-12-10 |
+| Test functions | 774 before this week's additions, moved unchanged into sibling `_tests.rs` files (`ccec7ea`) | `cargo test` counts before and after the move, 2026-12-09 |
 
 *Milestones of the previous plan (M0 to MW), now regrouped into phases P0 to P2 (section 7).*
 
@@ -75,7 +62,7 @@ The accuracy pass changed the plan's picture in four ways: post-quantum TLS is n
 | M3 Attested, audited, observable (v0.0.14 to v0.0.18) | PARTIAL | tags v0.0.14 to v0.0.18 | RFC 3161 timestamps (P1.9, WP-TT36, v0.0.38); a design partner run (D5) |
 | M4 Enterprise readiness (v0.0.19 to v0.0.25) | PARTIAL | tags v0.0.19 to v0.0.25 | External review (P0.4, WP-REV, D10) |
 | M4b Readiness (v0.0.26 to v0.0.32) | PARTIAL | PRs #42 to #51; tags v0.0.26 to v0.0.32 | Java connector and Terraform (P1.20, WP-SDK25); ACME (P1.11, WP-OP28); APT and DNF repositories, winget on Windows (P1.17, WP-PK29); auditor review (P1.21, WP-CO30, D5); rendered manual (P1.15, WP-D1); devcontainer and docs lint (P1.16, WP-G1); benchmarks (P1.10, WP-B1, D12) |
-| M4c Tool trust and delegated identity (v0.0.33 to v0.0.38) | PARTIAL | v0.0.33 (PR #52, ADR 0019); v0.0.34 (PR #53, ADR 0020); v0.0.35 (PR #54, ADR 0021); v0.0.36 (PR #55); v0.0.37 (PR #56, ADR 0022) | P1.8 (WP-TT35) and P1.9 (WP-TT36) for v0.0.38 |
+| M4c Tool trust and delegated identity (v0.0.33 to v0.0.38) | PARTIAL | v0.0.33 (PR #52, ADR 0019); v0.0.34 (PR #53, ADR 0020); v0.0.35 (PR #54, ADR 0021); v0.0.36 (PR #55); v0.0.37 (PR #56, ADR 0022); route-scoped keys on `feat/v0.0.38` (`aebded9`) | The rest of P1.8 (WP-TT35) and P1.9 (WP-TT36) for v0.0.38 |
 | M5 Differentiators | OPEN | `ROADMAP.md` "Later" | Whole milestone (P2.1 to P2.8) |
 | MW Website (tunnelward.com) | PARTIAL | site repo first commit 2026-12-06; live on Workers; at 0.0.37 via site PR #18 | Trademark search (D2), legal review (D17), claims register, Trust Center, interactive proofs, launch gates |
 
@@ -97,10 +84,11 @@ Open requirements from the original specification (every other G, FR and NFR row
 | G19 Cranker V3 listener | OPEN | not built | P2.4 (WP-M5-INTEROP) |
 | G20 benchmark against mu-cranker-router | OPEN | not built | P1.10 (WP-B1) |
 
-**Next:** v0.0.38 as D28 sets it: coverage gate first, then P1.9, MCP 2026-07-28, benchmarks, ClusterFuzzLite, the rendered manual, the rest of P1.8 and the ecosystem at 0.0.38; then 0.0.39 Java connector, 0.0.40 ACME, 0.0.41 control-plane console.
+**Next:** tw-identity committed, then tw-conformance (needs a deliberately broken fake gateway), tw-gateway, tw-connector and tw-cli to 95%, and SDK coverage; then the rest of D28: P1.9, MCP 2026-07-28, benchmarks, ClusterFuzzLite, the rendered manual, the rest of P1.8 and the ecosystem at 0.0.38; then 0.0.39 Java connector, 0.0.40 ACME, 0.0.41 control-plane console.
 
 ### Earlier Status
 
+- 2026-12-09: v0.0.37 released (PR #56 as `d0832b4`, 25 checks passed; 21 assets; every registry and tunnelward.com at 0.0.37); the accuracy pass (plan 6) found F41 to F48; D28 set the v0.0.38 scope; the coverage gate went in on `feat/v0.0.38`.
 - 2026-12-09: v0.0.37 prepared on `feat/v0.0.37` (P1.7 done, ADR 0022; plan 5 in the new layout); a Windows-only test failure on PR #56 fixed (`8199cf7`).
 - 2026-12-09: v0.0.36 released (PR #55 as `6babb80`, 25 checks passed; 21 assets; every registry and tunnelward.com at 0.0.36). D27 made; v0.0.37 started on `feat/v0.0.37`.
 - 2026-12-09: v0.0.35 released (PR #54 as `80eae9d`, 25 checks passed; 21 assets; every registry and tunnelward.com at 0.0.35). v0.0.36 started on `feat/v0.0.36` from `80eae9d`.
@@ -133,7 +121,7 @@ In the order they should be made.
 | D17 | Legal review | CLA texts; IP and employment review for any Cranker or HSBC link; comparative advertising | Book counsel now: the public comparisons page names Cranker (F29) and the CLA texts in `docs/cla/` are drafts | P0.6 (WP-W2), P0.5 (WP-W11) |
 | D14 | Name Cranker or HSBC on the public site? | Generic "first-generation reverse-tunnel proxies"; named with counsel's approval | Generic until D17 clears it; the site names Cranker 9 times today (F29) | P0.6 (WP-W2) |
 | D10 | Engage the external security review | A paid firm on `docs/security/REVIEW-SCOPE.md`; a community review; defer | A paid firm scoped to `tunnelward-crypto`, `-identity`, `-proto`, the in-house HPKE and X-Wing first; P1 and P4 (old scale) cap at 8 without it | P0.4 (WP-REV), P2.8 (WP-M5-FORMAL), v0.1.0 |
-| D16 | Approve named dependencies that later work needs | RFC 3161 client crate or in-house ASN.1 (v0.0.38); `cargo-llvm-cov` (coverage gate); `aws-lc-fips-sys` (FIPS); Terraform plugin framework (Go); TLC (TLA+) | In-house ASN.1 for the RFC 3161 request and response (small, fuzzable); decide the coverage tool before P1.14; the rest one by one at the release that needs it | P1.9 (WP-TT36), P1.14 (WP-Q1), P2.1 (WP-M5-PQC), P1.20 (WP-SDK25) |
+| D16 | Approve named dependencies that later work needs | RFC 3161 client crate or in-house ASN.1 (v0.0.38); `aws-lc-fips-sys` (FIPS); Terraform plugin framework (Go); TLC (TLA+) | In-house ASN.1 for the RFC 3161 request and response (small, fuzzable); the rest one by one at the release that needs it | P1.9 (WP-TT36), P2.1 (WP-M5-PQC), P1.20 (WP-SDK25) |
 | D5 | First design partner | A regulated bank or insurer team running internal MCP servers; none | Pursue one before v0.0.38; M3, the auditor review and most product 9s need one | M3, P1.21 (WP-CO30), P2.4 (WP-M5-INTEROP) |
 | D12 | Provide a quiet Linux host with 8 or more cores for benchmarks | Owned machine; rented bare metal per release; none | Rent bare metal for a day per release; laptop numbers swamp p99 | P1.10 (WP-B1) |
 | D15 | How an LTS fix is numbered after v0.1.0 | Branch line `0.1.N`; a fourth component; next main version | Decide before v0.1.0; it changes `release.yml` and the release-title check | v0.1.0 |
@@ -598,7 +586,7 @@ Carried over from the plan of 2026-12-09, mapped onto these categories; not re-s
 
 - F13: no scaling, restart or soak numbers.
 - No protocol models (D20: after the review).
-- F27: fuzzing not on ClusterFuzzLite; F31: no coverage threshold.
+- F27: fuzzing not on ClusterFuzzLite; F31: coverage gated per crate since v0.0.38, but five crates are below their D28 targets; F49: line coverage hides `?` refusals.
 
 **Plan blind spots.** Tests run against the code, not against a running main: F40 and F46 turned main red for reasons outside the code (a rate-limited GitHub API, a rate-limited Maven Central), and no plan counted CI's dependence on third-party services as a reliability risk.
 
@@ -628,7 +616,7 @@ Carried over from the plan of 2026-12-09, mapped onto these categories; not re-s
 | C3 | Build and Install UX | 9 | `GNUmakefile` with `PREFIX` and `DESTDIR`, generated man page and completions, install smoke test, quickstart run by the gate | `scripts/install-smoke.sh`, `scripts/quickstart.py` |
 | C4 | Releases and Pre-built Binaries | 10 | Signed tags, tag-triggered release, preflight, musl static, SBOM, SLSA Build Level 3, reproduced on a second runner, OpenVEX, trusted publishing; every version has its CHANGELOG section, checked by the gate (F25 fixed), which meets the C4 bar | `release.yml`, `scripts/release-preflight.sh`, `scripts/docs-check.sh` |
 | C5 | Packaging and Distribution | 7 | deb, rpm (signed), AUR, Nix, winget, Homebrew, GHCR image, Helm, NuGet, Maven Central, `docs/PACKAGING.md`; no APT or DNF repository, no distro submission (F7) | `packages` CI job |
-| C6 | Quality Gates in CI | 8 | 20-step gate, macOS, Windows, MSRV, Miri, Kani, fuzz replay, CodeQL, semver checks; no coverage threshold (F31), no ClusterFuzzLite (F27) | 9 required checks |
+| C6 | Quality Gates in CI | 8 | 21-step gate with a per-crate coverage floor (since v0.0.38), macOS, Windows, MSRV, Miri, Kani, fuzz replay, CodeQL, semver checks; coverage below the D28 targets in five crates (F31), no ClusterFuzzLite (F27) | 9 required checks |
 | C7 | Supply Chain and Security | 7 | cargo-deny, cargo-vet, baseline 101, pinned actions, REUSE, signers checked; Scorecard 7.6 with Best Practices 0 (F18) | gate, Scorecard workflow |
 | C8 | Community and Governance | 7 | CoC, CONTRIBUTING, GOVERNANCE, SUPPORT, CITATION, AGENTS, templates, `.editorconfig`, CLA; no devcontainer, pre-commit or docs lint (F8) | `cla` required check |
 |  | **Average** | 7.9 | (8 + 7 + 9 + 10 + 7 + 8 + 7 + 7) / 8 = 63 / 8 = 7.875, so 7.9 |  |
@@ -714,7 +702,8 @@ F1 to F24 keep their IDs from plan 2, F25 to F40 from plan 3 and F41 to F48 from
 | F28 | LOW | C8 Community and Governance | `git pull` over SSH (Secretive agent) was reported to hang in the main checkout; on 2026-12-09 `git pull --ff-only` there reached `fc328cc` without a hang. Nine old worktrees (`tunnelward-0.0.27` to `-0.0.36`, no `-0.0.30`) and one prunable remain beside the active `-0.0.37`; later on 2026-12-09 `git fetch` and commit signing waited on the agent's approval prompt and then worked | `git worktree list`, 2026-12-09; the hang not reproduced | CLAIMED | P0.3 (WP-H2) |
 | F29 | MEDIUM | Website (W) | The public comparisons page names Cranker 13 times (on 9 lines; 16 times across the site) before D14 and D17 are decided | `grep -oi cranker _posts/comparisons.md \| wc -l`, 2026-12-09 | VERIFIED | P0.6 (WP-W2) |
 | F30 | LOW | Website (W) | The site's CSP allows `'unsafe-inline'` scripts | `curl -sI https://tunnelward.com` | VERIFIED | P2.11 (WP-W5) |
-| F31 | LOW | C6 Quality Gates in CI | No coverage threshold in the gate or CI | `grep -n coverage crates/xtask/src/main.rs` empty | READ | P1.14 (WP-Q1) |
+| F31 | LOW | C6 Quality Gates in CI | No coverage threshold in the gate or CI. Partly done on `feat/v0.0.38`: a per-crate floor in the gate; five crates still below the D28 targets | `grep -n coverage crates/xtask/src/main.rs` empty (2026-12-09); fixed in part by: `scripts/coverage.sh`, `.coverage-floor` (`b706dc6`) | VERIFIED | P1.14 (WP-Q1) |
+| F49 | LOW | C6 Quality Gates in CI | Line coverage counts a line covered when any of it runs, so a `?` refusal on a line that otherwise runs is never seen untested; tw-mcp's blind-mode refusals (`blind.rs`) are covered by line and not by test | `crates/tw-mcp/src/blind.rs` at 99.8% line coverage with no test of its `?` refusals, 2026-12-09 | VERIFIED | P1.14 (WP-Q1) |
 | F32 | LOW | Security and Supply Chain (P2) | Entra ID and Okta guides never run against a live tenant; Splunk and Sentinel alerts never run in a live SIEM | CHANGELOG 0.0.29, 0.0.30 | READ | P1.18 (WP-ID27) |
 | F33 | MEDIUM | Security and Supply Chain (P4) | A withheld or reported result is printed by the connector, not written to the hash-chained audit log; the gateway sees only error TW-C011, so the finding's kind and pointer are not in the evidence an auditor reads. Done in v0.0.36 | `crates/tw-connector/src/results.rs` broadcasts findings; no audit write (`grep audit` empty); fixed by: the connector names each finding, the gateway writes it to `result_findings` (`tw-gateway/tests/result_findings.rs`, ADR 0020 amended) | VERIFIED | P1.4 (WP-TT32A) |
 | F34 | MEDIUM | Architecture and Features (P14) | Result-check rates exist only on corpora the rules were tuned on (14 of 24 caught before tuning, 17 after); 6 of the 7 misses are plain English, which phrase rules cannot read. Done in v0.0.36 | `docs/tool-checks.md`; `results_corpus.rs`; fixed by: measured on untuned text (`scripts/results-untuned.sh`); what it showed is F39 | VERIFIED | P1.4 (WP-TT32A) |
@@ -767,7 +756,7 @@ Every item is marked KEPT, MODIFIED, ADDED or CUT against plan 3.3, and carries 
 | P1.11 Operations (WP-OP28) | KEPT | PARTIAL | In-house ACME client for the agent ingress | Test issues and renews a certificate. Admin reload and rotation, `on_invalid`, SLOs, runbooks (v0.0.26); Gateway API, SIEM content, skew job, multi-region (v0.0.30); ACME open |
 | P1.12 Supply chain (WP-SC26) | KEPT | PARTIAL | Best Practices registration; branch protection as far as one maintainer allows | CII-Best-Practices above 0, badge passing. OpenVEX, tag signers, reproducible build (v0.0.28); SLSA Build Level 3 (v0.0.29); signed rpms (v0.0.32) |
 | P1.13 ClusterFuzzLite (WP-FZ1) | KEPT | OPEN | `.clusterfuzzlite/` and a PR workflow | Job runs on pull requests and is a required check |
-| P1.14 Coverage threshold (WP-Q1) | KEPT | OPEN | Measure, choose a threshold with a reason, gate on it | Step runs in CI at the stated threshold |
+| P1.14 Coverage threshold (WP-Q1) | MODIFIED | PARTIAL | Per-crate floors in the gate, raised to D28's targets: libraries 100% of reachable lines, connector and CLI 95%, SDKs measured; tests for F49's hidden refusals | Every crate at its target, unreachable lines named in `.coverage-floor`. Gate step and floors done (`b706dc6`); seven crates at 100% or their ceiling |
 | P1.15 Rendered manual (WP-D1) | KEPT | OPEN | Render `docs/manual/` under `tunnelward.com/docs/` | Every chapter returns 200; site link check passes. Architecture page and link check done in v0.0.26; D13 made, so rendering is no longer blocked |
 | P1.16 Community and governance files (WP-G1) | KEPT | PARTIAL | Devcontainer, pre-commit, docs lint | Docs-lint step in the gate and green. SUPPORT, CITATION, templates done in v0.0.26 |
 | P1.17 Distribution packages (WP-PK29) | KEPT | PARTIAL | Signed APT and DNF repositories; winget on Windows; one distro submission prepared | `apt` and `dnf` install in CI; winget install recorded. deb, rpm, AUR, Nix, winget checked in containers (v0.0.31); signed rpms and AUR from CI (v0.0.32) |
@@ -1028,15 +1017,16 @@ From the previous plan's milestone notes. M4: only the external review is left; 
 #### P1.14. Coverage Threshold (WP-Q1)
 
 - **Problem:** F31.
-- **Change:** measure line coverage, choose a threshold with a written reason in `DEVELOPMENT.md`, and gate on it.
-- **Files:** `crates/xtask/src/main.rs`, `DEVELOPMENT.md`
-- **Interface:** `cargo xtask coverage`
-- **Test first:** the step fails when the threshold is set one point above today's measure.
-- **Done when:** the step runs in CI at the stated threshold.
-- **Gate:** a `coverage` CI job.
+- **Problem:** F49 too.
+- **Change:** measure each crate's line coverage with the toolchain's `llvm-tools` (no new dependency), gate each on a floor in `.coverage-floor` that may only rise, and raise every crate to D28's target: libraries 100% of the lines a test can reach, tw-connector and tw-cli 95%, the SDKs measured and raised. Lines no test can reach (aws-lc failures, I/O faults) are named in `.coverage-floor`.
+- **Files:** `scripts/coverage.sh`, `.coverage-floor`, `crates/xtask/src/main.rs`, `DEVELOPMENT.md`
+- **Interface:** `scripts/coverage.sh`, the `coverage` step of `cargo xtask ci`
+- **Test first:** the step fails when a floor is set above the measure, when a crate has no floor, and when a floor is lower than `main`'s. Each new test is seen failing with the line it covers broken.
+- **Done when:** every crate meets its D28 target.
+- **Gate:** the `coverage` step in `cargo xtask ci`.
 - **Breaking:** none.
 - **Rollback:** remove the step.
-- **Effort:** S · **Depends on:** D16 (coverage tool) · **Owner:** Sebastien Rousseau
+- **Effort:** M · **Depends on:** none · **Owner:** Sebastien Rousseau
 
 #### P1.15. Rendered Manual (WP-D1)
 
@@ -1379,7 +1369,7 @@ From the previous plan's milestone notes. M4: only the external review is left; 
 | site | P0, P2 (MW) | P0.5, P0.6, P2.9 to P2.16 (WP-W2 to WP-W11) | No | Website (W1 to W4) | with each release; launch after D2, D17 |
 | after 0.0.38 | P2 (M5) | P2.1 to P2.8 (WP-M5-*) | Opt-in | Security and Supply Chain (P1), Verification and Reliability (P6), Architecture and Features (P9) | on request |
 
-**This week:** (1) v0.0.38 on `feat/v0.0.38` (PR #57) as D28 sets it, starting with the coverage gate (P1.14); (2) owner: engage a review firm (D10), an auditor through a design partner (D5) and counsel (D17); start the D2 trademark search; Scorecard: a second reviewer, the OpenSSF Best Practices badge and protection of the site's `main` (P0.9); the Maven cache in CI (P1.23); choose the benchmark host (D12), the timestamp authority (D16) and the package repository host (P1.17); remove the nine old worktrees (F28).
+**This week:** (1) v0.0.38 on `feat/v0.0.38` (PR #57) as D28 sets it: the coverage gate is in, the remaining crates raised to their targets (P1.14); (2) owner: engage a review firm (D10), an auditor through a design partner (D5) and counsel (D17); start the D2 trademark search; Scorecard: a second reviewer, the OpenSSF Best Practices badge and protection of the site's `main` (P0.9); the Maven cache in CI (P1.23); choose the benchmark host (D12), the timestamp authority (D16) and the package repository host (P1.17); remove the nine old worktrees (F28).
 
 ## 8. Risks and Trade-offs
 | Risk or Trade-off | Likelihood | Impact | Mitigation | Trigger to Act |
@@ -1463,6 +1453,7 @@ The plan is complete when:
 ## 14. Plan History
 | Plan Version | Date | Change |
 | --- | --- | --- |
+| 6.1 | 2026-12-10 | Status rewritten for v0.0.38 in progress: the coverage gate and per-crate coverage measured; F31 partly done; F49 added; P1.14 modified and partial; D16 no longer covers a coverage tool. Scores not re-scored |
 | 6 | 2026-12-09 | Title changed to "tunnelward - Plan" on the owner's instruction (standards PR #31). Accuracy pass at `d0832b4` (v0.0.37 released): every status figure measured again; 187 claims of plan 5 checked (12 wrong, 25 stale, all corrected); market, horizon and research rechecked against dated sources; Feature Inventory and Release Record added to the Snapshot (section 3); F41 to F48 with P0.8, P0.9, P1.22 and P1.23; P2.6 to NEXT; risk triggers for the review and the release pace marked fired. Scores not re-scored |
 | 5 | 2026-12-09 | Plan 3.4 and 3.5 carried into this layout: v0.0.36 released and recorded; D27 made; P1.7 (WP-TT34) done on `feat/v0.0.37` (ADR 0022) with its interface names corrected; F33 to F38 done in v0.0.36; F40 added and fixed; P1.8 moved to v0.0.38; release count corrected from 9 to 11; title restored to the template's, "tunnelward Implementation Plan"; `docs/IMPLEMENTATION-PLAN.md` rewritten in this layout. Scores not re-scored |
 | 4 | 2026-12-09 | Reformatted to the tunnelward - Plan standard; content and scores carried over, not re-verified. Title "Tunnelward Implementation Plan" became "tunnelward - Plan"; milestones regrouped into phases P0 to P2 with WP IDs in brackets; P1 to P14 mapped onto the five engineering categories (6.0); C1 to C8 unchanged (7.9) |
