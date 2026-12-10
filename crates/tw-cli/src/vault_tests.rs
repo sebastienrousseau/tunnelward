@@ -112,9 +112,17 @@ async fn a_refusal_is_vaults_and_a_missing_token_file_is_named() -> Res {
 
 #[test]
 fn the_vault_section_needs_https_and_mounts_pki_by_default() -> Res {
+    // Its own CA, so the test does not depend on the host's bundle.
+    let ca = std::env::temp_dir().join(format!("tw-vault-ca-{}.pem", std::process::id()));
+    std::fs::write(
+        &ca,
+        tunnelward_testpki::pem("CERTIFICATE", tunnelward_testpki::CA),
+    )?;
+    // A literal string: Windows backslashes need no escaping.
+    let ca_toml = ca.display();
     let part = |addr: &str| -> Result<VaultPart, toml::de::Error> {
         toml::from_str(&format!(
-            "addr = \"{addr}\"\nrole = \"connector\"\nstate_dir = \"state\"\n"
+            "addr = \"{addr}\"\nrole = \"connector\"\nstate_dir = \"state\"\nca = '{ca_toml}'\n"
         ))
     };
     let base = Path::new("/etc/tunnelward");
@@ -131,5 +139,5 @@ fn the_vault_section_needs_https_and_mounts_pki_by_default() -> Res {
     };
     assert_eq!(vault.mount, "pki");
     assert_eq!(enrol.state_dir, base.join("state"));
-    Ok(())
+    Ok(std::fs::remove_file(ca)?)
 }
