@@ -176,7 +176,7 @@ impl Described {
     /// Why `answer` differs from this server, if it does.
     fn differs(&self, asked: Asked, result: &Value) -> Option<String> {
         match asked {
-            Asked::Initialize => self.other_server(result),
+            Asked::Identity => self.other_server(result),
             Asked::Tools => {
                 let tools = result.get("tools").and_then(Value::as_array)?;
                 tools.iter().find_map(|tool| self.changed_tool(tool))
@@ -211,7 +211,7 @@ impl Described {
     fn merged(&self, asked: Asked, result: &Value) -> Self {
         let mut next = self.clone();
         match asked {
-            Asked::Initialize => {
+            Asked::Identity => {
                 let (name, version) = server_info(result);
                 (next.name, next.version) = (name.to_owned(), version.to_owned());
             }
@@ -228,9 +228,14 @@ impl Described {
     }
 }
 
-/// `serverInfo`'s name and version in an `initialize` result.
+/// The server's name and version: `serverInfo` in an `initialize`
+/// result, `_meta`'s in a `server/discover` one (MCP 2026-07-28).
 pub(crate) fn server_info(result: &Value) -> (&str, &str) {
-    let info = result.get("serverInfo");
+    let info = result.get("serverInfo").or_else(|| {
+        result
+            .get("_meta")
+            .and_then(|m| m.get("io.modelcontextprotocol/serverInfo"))
+    });
     let field = |k| {
         info.and_then(|i| i.get(k))
             .and_then(Value::as_str)
@@ -251,10 +256,12 @@ fn tool_digest(tool: &Value) -> Result<(String, [u8; 32]), String> {
     Ok((name.to_owned(), d))
 }
 
-/// The two requests the guard reads the answers of.
+/// The kinds of request the guard reads the answers of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Asked {
-    Initialize,
+    /// Where the server names itself: `initialize`, or `server/discover`
+    /// from MCP 2026-07-28 on.
+    Identity,
     Tools,
 }
 
@@ -264,7 +271,7 @@ pub(crate) fn asked(messages: &[Value]) -> Vec<(Value, Asked)> {
         .iter()
         .filter_map(|m| {
             let asked = match m.get("method").and_then(Value::as_str)? {
-                "initialize" => Asked::Initialize,
+                "initialize" | "server/discover" => Asked::Identity,
                 "tools/list" => Asked::Tools,
                 _ => return None,
             };
