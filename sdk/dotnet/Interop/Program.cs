@@ -14,18 +14,31 @@
 //   ed25519                   reads "<public> <message> <signature>" in
 //                             hex per line; prints "ok" or "bad"
 //                             (crates/tw-audit/tests/sdk_ed25519.rs)
+//
+// A refusal ends the run with 1 and the reason on stderr, not with an
+// unhandled exception: the process then exits normally, so a coverage
+// run (scripts/sdk-coverage.sh) still writes what it counted.
 using System;
 using System.IO;
+using System.Security.Cryptography;
 using Tunnelward;
 
-return args switch
+try
 {
-    ["receipt", string key] => Receipts(key),
-    ["blind", string key] => Exchange(key),
-    ["x25519"] => Agreements(),
-    ["ed25519"] => Signatures(),
-    _ => Usage(),
-};
+    return args switch
+    {
+        ["receipt", string key] => Receipts(key),
+        ["blind", string key] => Exchange(key),
+        ["x25519"] => Agreements(),
+        ["ed25519"] => Signatures(),
+        _ => Usage(),
+    };
+}
+catch (Exception e) when (e is ArgumentException or CryptographicException or InvalidDataException)
+{
+    Console.Error.WriteLine(e.Message);
+    return 1;
+}
 
 static int Usage()
 {

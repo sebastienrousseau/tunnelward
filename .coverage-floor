@@ -1,8 +1,9 @@
 # Coverage floors in percent. Per crate, read by scripts/coverage.sh:
 # the line floor, then the region floor (regions show the `?` refusals
-# line coverage hides, plan F49). Per TypeScript SDK package, read by
-# scripts/sdk-coverage.sh: the line floor.
-# Each is 0.2 below the value measured on 2026-12-09 (100 stays 100),
+# line coverage hides, plan F49). Per SDK package (sdk/<language>/
+# <package>), read by scripts/sdk-coverage.sh: the line floor.
+# Each is 0.2 below the value measured on 2026-12-09, the Java and .NET
+# packages on 2026-12-10 (100 stays 100),
 # test code excluded: timing-dependent
 # paths move a crate by 0.1 between runs. A floor may only rise.
 # Target (plan D29): every crate and package above 90%.
@@ -27,6 +28,15 @@
 #   accept() to fail.
 # - sdk/typescript/receipt: receipt.ts's catch for a key node:crypto
 #   cannot read; no key of the right length makes it throw.
+# - sdk/java/receipt: the catch for a key the JDK cannot read; the JDK
+#   reads any key of the right length, and refuses a bad Ed25519 point
+#   only when verifying starts (the catch the tests reach).
+# - sdk/dotnet: the refusal of a platform without ML-KEM (blind) or
+#   ML-DSA (receipt), which the test image has; receipt's three
+#   exception constructors .NET's design rules require and the SDK
+#   never calls, and its catch for an ML-DSA key the platform cannot
+#   import (any of the right length imports); x25519's length check,
+#   which the interop's fixed-size input never fails.
 # - tw-conformance: encoding a fixed frame failing, the gateway
 #   agreeing to tw/1 when it was not offered (rustls refuses that), and
 #   a TLS configuration the test PKI cannot fail to build.
@@ -45,3 +55,9 @@ tw-risk 100.0 100.0
 tw-testpki 99.2 97.3
 sdk/typescript/blind 100.0
 sdk/typescript/receipt 98.6
+sdk/java/blind 100.0
+sdk/java/receipt 96.9
+sdk/dotnet/blind 98.6
+sdk/dotnet/ed25519 100.0
+sdk/dotnet/receipt 87.1
+sdk/dotnet/x25519 98.9

@@ -110,6 +110,16 @@ CI runs the Java blind helper only; its Node has no ML-KEM, so run the
 script before every release and after any change to `sdk/` or either
 wire format.
 
+It ends with `scripts/sdk-coverage.sh`, which holds every SDK package to
+its line floor in `.coverage-floor` over those runs: TypeScript with
+Node's own V8 coverage, Java with the JaCoCo agent, and .NET with
+Microsoft's `dotnet-coverage`, statically instrumented in the .NET image
+of `scripts/dotnet-linux.sh` (its profiler is x64 only), so it needs
+docker on every platform. JaCoCo 0.8.16 (from Maven Central, checked
+against the SHA-256 in the script) and `dotnet-coverage` 18.12.0 (from
+NuGet) were approved by name for tests only on 2026-12-10 (plan
+decision D30); both are cached under `target/sdk-tools`.
+
 ## MCP compliance: passmcp and the conformance suite
 
 `scripts/passmcp-check.sh` runs passmcp, the suite's MCP validator, on

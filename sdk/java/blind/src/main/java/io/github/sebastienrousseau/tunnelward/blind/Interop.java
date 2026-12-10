@@ -24,6 +24,12 @@ final class Interop {
     byte[] publicKey = Base64.getUrlDecoder().decode(args[0]);
     BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
     String call = in.readLine();
+    // TunnelwardBlind.seal takes the tool's name, not the call: a client
+    // seals only a tools/call, as this one does.
+    if (!call.contains("\"method\":\"tools/call\"")) {
+      System.err.println("not a tools/call");
+      System.exit(1);
+    }
     String tool = group(call, "\"name\":\"([^\"]+)\"");
     String arguments = object(call, "\"arguments\":");
     TunnelwardBlind.Sealed sealed = TunnelwardBlind.seal(publicKey, tool, arguments);

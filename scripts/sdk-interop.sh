@@ -12,8 +12,9 @@
 # - the .NET SDK's own Ed25519 and X25519, which .NET lacks, agree with
 #   aws-lc (crates/tw-audit/tests/sdk_ed25519.rs,
 #   crates/tw-crypto/tests/sdk_x25519.rs);
-# - the TypeScript SDK's unit tests and line coverage, held to its
-#   floors (scripts/sdk-coverage.sh).
+# - each SDK's line coverage over those runs (and the TypeScript unit
+#   tests), held to its floors (scripts/sdk-coverage.sh, which measures
+#   .NET in docker on every platform).
 # Needs Node 24.7 or later (node:crypto's ML-KEM and ML-DSA), JDK 25 or
 # later and .NET 10; NODE, JAVA and DOTNET name other binaries. .NET's
 # ML-DSA and ML-KEM need Windows or Linux with OpenSSL 3.5: on macOS the
@@ -52,4 +53,5 @@ NODE="$node" JAVA="$java" DOTNET="$dotnet_pq" cargo test -q --locked -p tunnelwa
 NODE="$node" JAVA="$java" DOTNET="$dotnet_pq" cargo test -q --locked -p tunnelward-audit --test sdk_receipts -- --ignored
 DOTNET="$dotnet" cargo test -q --locked -p tunnelward-audit --test sdk_ed25519 -- --ignored
 DOTNET="$dotnet" cargo test -q --locked -p tunnelward-crypto --test sdk_x25519 -- --ignored
-NODE="$node" bash scripts/sdk-coverage.sh
+docker info >/dev/null 2>&1 || fail "docker is not running: scripts/sdk-coverage.sh measures .NET in it"
+NODE="$node" JAVA="$java" bash scripts/sdk-coverage.sh
