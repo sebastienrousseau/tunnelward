@@ -40,11 +40,29 @@ fn passmcp(url: &str) -> Res<(serde_json::Value, bool)> {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs passmcp on the PATH: scripts/passmcp-check.sh"]
 async fn passmcp_finds_nothing_failing_through_the_tunnel() -> Res<()> {
+    let report = through_the_tunnel(Vec::new()).await?;
+    assert_eq!(report["server"]["protocol_version"], "2025-06-18");
+    Ok(())
+}
+
+/// The same server speaking only MCP 2026-07-28: no `initialize`, no
+/// session, the mirrored headers and `_meta` on every request.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs passmcp on the PATH: scripts/passmcp-check.sh"]
+async fn passmcp_finds_nothing_failing_through_the_tunnel_on_2026_07_28() -> Res<()> {
+    let report = through_the_tunnel(vec![("STDIO_ECHO_STATELESS".into(), "1".into())]).await?;
+    assert_eq!(report["server"]["protocol_version"], "2026-07-28");
+    assert_eq!(report["server"]["session_id"], false, "{report:#}");
+    Ok(())
+}
+
+/// passmcp's report on `stdio-echo`, run with `env`, through the
+/// gateway's ingress, a connector and its stdio bridge; nothing may fail.
+async fn through_the_tunnel(env: Vec<(String, String)>) -> Res<serde_json::Value> {
     let (_gateway, connectors, ingress) = start_ingress(ingress_config(|_| {})?).await?;
-    let bridge = StdioBridge::new(StdioConfig::new(
-        echo_server()?.to_string_lossy(),
-        Vec::new(),
-    ));
+    let mut config = StdioConfig::new(echo_server()?.to_string_lossy(), Vec::new());
+    config.env = env;
+    let bridge = StdioBridge::new(config);
     let session = register(&connector_config(
         &connectors,
         registration(1, &["mcp"], &[]),
@@ -62,5 +80,5 @@ async fn passmcp_finds_nothing_failing_through_the_tunnel() -> Res<()> {
     );
     assert_eq!(counts["fail"], 0, "{report:#}");
     assert!(passed, "passmcp exited non-zero");
-    Ok(())
+    Ok(report)
 }

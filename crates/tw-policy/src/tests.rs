@@ -305,3 +305,22 @@ fn subject_kinds_round_trip_their_names() {
     }
     assert_eq!(SubjectKind::named("service"), None);
 }
+
+/// An engine that keeps the trait's defaults.
+#[derive(Debug)]
+struct DecideOnly;
+
+impl PolicyEngine for DecideOnly {
+    fn decide(&self, _call: &Call<'_>) -> Decision {
+        Decision::Deny("only decides".into())
+    }
+}
+
+#[test]
+fn an_engine_that_only_decides_shadows_marks_and_filters_nothing() {
+    let c = call("send_email", Evidence::Network);
+    assert_eq!(DecideOnly.decide(&c), Decision::Deny("only decides".into()));
+    assert!(!DecideOnly.shadowed(&c));
+    assert!(!DecideOnly.high_impact(&c));
+    assert!(!DecideOnly.filters_lists(&c));
+}

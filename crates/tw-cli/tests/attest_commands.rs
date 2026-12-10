@@ -90,6 +90,52 @@ fn verify_with_a_gateway_file_gives_its_decision() -> Res<()> {
     Ok(std::fs::remove_dir_all(dir)?)
 }
 
+/// Both vector keys trusted, and `mcp/payments` signed for only by `keys`.
+fn scoped(keys: &str) -> String {
+    format!(
+        "[attestation]\nkeys = [\"passmcp.pub\", \"other.pub\"]\n\
+         [[attestation.routes]]\nroute = \"mcp/payments\"\n\
+         targets = [{{ transport = \"http\", endpoint = \"https://mcp.example.com/mcp\" }}]\n\
+         max_age_days = 36500\nmax_fail = 1\nkeys = [{keys}]\n"
+    )
+}
+
+/// `tunnelward attest verify` of the cosign bundle for `mcp/payments`.
+fn decide_payments(path: &Path) -> Res<std::process::Output> {
+    let config = path.to_string_lossy().into_owned();
+    let bundle = vector("cosign-bundle.json");
+    Ok(tunnelward(&[
+        "attest",
+        "verify",
+        "--config",
+        &config,
+        "--route",
+        "mcp/payments",
+        &bundle,
+    ])?)
+}
+
+#[test]
+fn a_route_admits_only_by_the_keys_it_names() -> Res<()> {
+    let dir = dir_with_key("attest-scoped")?;
+    std::fs::copy(vector("ed25519.pub"), dir.join("other.pub"))?;
+    // The bundle is signed by the cosign key, passmcp.pub.
+    let out = decide_payments(&write_config(&dir, &scoped("\"other.pub\""))?)?;
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out.stdout));
+    let said = text(&out.stderr);
+    let refusal = "TW-R007 mcp/payments: signed by a key not trusted for route mcp/payments";
+    assert!(said.contains(refusal), "{said}");
+    let out = decide_payments(&write_config(&dir, &scoped("\"passmcp.pub\""))?)?;
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    let (code, said) = check(&write_config(&dir, &scoped("\"stranger.pub\""))?)?;
+    assert_eq!(code, Some(1));
+    assert!(
+        said.contains("keys: stranger.pub is not one of [attestation] keys"),
+        "{said}"
+    );
+    Ok(std::fs::remove_dir_all(dir)?)
+}
+
 #[test]
 fn the_attestation_section_checks_ok_or_lists_its_problems() -> Res<()> {
     let dir = dir_with_key("attest-section")?;

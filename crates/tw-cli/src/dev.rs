@@ -25,7 +25,8 @@ use tunnelward_proto::{ALPNS, ConnectorId, Limits, PROTOCOL_VERSION, Register};
 
 use crate::args::{Args, UsageError};
 use crate::devcert::self_signed;
-use crate::serve::{Listeners, bind, until_one_stops};
+use crate::serve::{Listeners, bind, until_stopped};
+use crate::signal::Stop;
 
 /// The name in the development gateway's certificate.
 const GATEWAY_NAME: &str = "gateway.dev.tunnelward.invalid";
@@ -35,6 +36,8 @@ const CONNECTOR_NAME: &str = "connector.dev.tunnelward.invalid";
 const CONNECTOR_ID: &str = "spiffe://dev.tunnelward.invalid/connector";
 /// How long the connector may take to register before `dev` gives up.
 const READY_WITHIN: Duration = Duration::from_secs(10);
+/// How long a stopping `dev` lets requests in flight finish.
+const DRAIN: Duration = Duration::from_secs(5);
 
 /// What `tunnelward dev` serves.
 pub(crate) enum Backend {
@@ -246,7 +249,6 @@ async fn start_connector(
     Ok(started)
 }
 
-/// Runs until a listener fails.
 /// The backend, checked: an address, or a stdio server's command.
 enum Served {
     Http(String),
@@ -272,6 +274,7 @@ impl Served {
     }
 }
 
+/// Runs until a listener fails or the process is asked to stop.
 pub(crate) async fn run(dev: Dev) -> Result<(), Error> {
     let to = Served::new(&dev.backend)?;
     loopback_only(&dev)?;
@@ -280,10 +283,12 @@ pub(crate) async fn run(dev: Dev) -> Result<(), Error> {
     let (gateway, gateway_cert) = gateway(connector_cert, sink)?;
     let (listeners, at, agents) = listeners(&dev).await?;
     let serving = gateway.clone();
-    let servers = tokio::spawn(async move { until_one_stops(&serving, listeners).await });
+    let stop = Stop::watch();
+    let servers =
+        tokio::spawn(async move { until_stopped(&serving, listeners, DRAIN, stop).await });
     let _connector =
         start_connector(&dev, &gateway, at, (connector_identity, gateway_cert), &to).await?;
-    println!(
+    say!(
         "tunnelward dev: ready. http://{agents} -> {} (route {})",
         to.describe(),
         dev.route

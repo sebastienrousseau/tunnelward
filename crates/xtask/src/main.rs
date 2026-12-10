@@ -156,6 +156,12 @@ const STEPS: &[Step] = &[
         args: &["scripts/deps-baseline.sh"],
         env: &[],
     },
+    Step {
+        name: "coverage",
+        program: "bash",
+        args: &["scripts/coverage.sh"],
+        env: &[],
+    },
 ];
 
 const MIRI: &[Step] = &[Step {

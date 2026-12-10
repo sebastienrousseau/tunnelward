@@ -17,7 +17,8 @@ use crate::RequestInfo;
 pub enum ClaimSource {
     /// The `User-Agent` header.
     UserAgent,
-    /// MCP `clientInfo.name`, from `initialize`.
+    /// MCP `clientInfo.name`, from `initialize`, or from a stateless
+    /// request's `_meta` (MCP 2026-07-28).
     ClientInfo,
 }
 
@@ -84,27 +85,5 @@ pub(crate) fn from_body(info: &mut RequestInfo, body: &[u8]) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn published_agent_names_name_their_provider() {
-        for ua in [
-            "Claude-User/1.0",
-            "ClaudeBot",
-            "Mozilla/5.0 (compatible; Claude-SearchBot)",
-        ] {
-            assert_eq!(claimed_provider(ua), Some("anthropic"), "{ua}");
-        }
-        for ua in [
-            "ChatGPT-User/1.0",
-            "GPTBot/1.1",
-            "OAI-SearchBot/1.0",
-            "openai-mcp",
-        ] {
-            assert_eq!(claimed_provider(ua), Some("openai"), "{ua}");
-        }
-        assert_eq!(claimed_provider("curl/8.7.1"), None);
-        assert_eq!(claimed_provider("Mozilla/5.0 Safari"), None);
-    }
-}
+#[path = "mismatch_tests.rs"]
+mod tests;

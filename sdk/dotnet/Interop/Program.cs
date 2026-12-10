@@ -5,6 +5,10 @@
 //   receipt <key, base64url>  reads one receipt per line; prints
 //                             "ok <payload JSON>" or "error <kind>"
 //                             (crates/tw-audit/tests/sdk_receipts.rs)
+//   answer                    reads "<key> <token> <request> <answer>",
+//                             key and bodies in base64url; prints
+//                             "ok <payload JSON>" or "error <kind>"
+//                             (crates/tw-mcp/tests/answer_vectors.rs)
 //   blind <key, base64url>    reads a tools/call, prints it sealed; reads
 //                             the sealed answer, prints it opened
 //                             (crates/tw-mcp/tests/sdk_interop.rs)
@@ -14,22 +18,36 @@
 //   ed25519                   reads "<public> <message> <signature>" in
 //                             hex per line; prints "ok" or "bad"
 //                             (crates/tw-audit/tests/sdk_ed25519.rs)
+//
+// A refusal ends the run with 1 and the reason on stderr, not with an
+// unhandled exception: the process then exits normally, so a coverage
+// run (scripts/sdk-coverage.sh) still writes what it counted.
 using System;
 using System.IO;
+using System.Security.Cryptography;
 using Tunnelward;
 
-return args switch
+try
 {
-    ["receipt", string key] => Receipts(key),
-    ["blind", string key] => Exchange(key),
-    ["x25519"] => Agreements(),
-    ["ed25519"] => Signatures(),
-    _ => Usage(),
-};
+    return args switch
+    {
+        ["receipt", string key] => Receipts(key),
+        ["answer"] => Answers(),
+        ["blind", string key] => Exchange(key),
+        ["x25519"] => Agreements(),
+        ["ed25519"] => Signatures(),
+        _ => Usage(),
+    };
+}
+catch (Exception e) when (e is ArgumentException or CryptographicException or InvalidDataException)
+{
+    Console.Error.WriteLine(e.Message);
+    return 1;
+}
 
 static int Usage()
 {
-    Console.Error.WriteLine("usage: Interop receipt <key> | blind <key> | x25519 | ed25519");
+    Console.Error.WriteLine("usage: Interop receipt <key> | answer | blind <key> | x25519 | ed25519");
     return 2;
 }
 
@@ -44,6 +62,25 @@ static int Receipts(string key)
             Console.WriteLine("ok " + Receipt.Verify(publicKey, line));
         }
         catch (InvalidReceiptException e)
+        {
+            Console.WriteLine("error " + e.Error.ToString().ToLowerInvariant());
+        }
+        Console.Out.Flush();
+    }
+    return 0;
+}
+
+static int Answers()
+{
+    TextReader input = Console.In;
+    for (string? line = input.ReadLine(); line != null; line = input.ReadLine())
+    {
+        string[] parts = line.Split(' ');
+        try
+        {
+            Console.WriteLine("ok " + Answer.Verify(FromBase64Url(parts[0]), parts[1], FromBase64Url(parts[2]), FromBase64Url(parts[3])));
+        }
+        catch (InvalidAnswerException e)
         {
             Console.WriteLine("error " + e.Error.ToString().ToLowerInvariant());
         }

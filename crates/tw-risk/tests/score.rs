@@ -44,6 +44,13 @@ fn each_velocity_limit_crossed_adds_its_weight_once() {
         })
         .collect();
     assert_eq!(scopes, [Scope::Subject, Scope::Prefix, Scope::Tool]);
+    let named: Vec<_> = a.signals.iter().map(ToString::to_string).collect();
+    let want = ["velocity:subject:121>120", "velocity:prefix:601>600"];
+    assert_eq!(named[..2], want, "{named:?}");
+    assert!(
+        named[2..].contains(&"velocity:tool:61>60".to_owned()),
+        "{named:?}"
+    );
 }
 
 #[test]
@@ -112,6 +119,21 @@ fn a_canary_scores_100_and_blocks_subject_and_session() {
     let canary = tools(&["export_all"]);
     let tool = risk.assess(&request("b", &canary, b""), &Counts::default());
     assert_eq!(tool.signals, [Signal::CanaryTool("export_all".into())]);
+}
+
+#[test]
+fn a_canary_without_a_session_blocks_only_its_subject() {
+    let risk = Risk::new(Settings {
+        canary_records: vec!["CANARY-4417".into()],
+        block: Duration::from_secs(60),
+        ..Settings::default()
+    });
+    let fine = tools(&["search"]);
+    let mut call = request("a", &fine, br#"{"q":"CANARY-4417"}"#);
+    call.session = None;
+    assert!(risk.assess(&call, &Counts::default()).canary());
+    assert!(risk.blocked("a", None, Instant::now()));
+    assert!(!risk.blocked("b", Some("session-1"), Instant::now()));
 }
 
 /// FR-16's acceptance run: a script searches fast, then bulk-exports.

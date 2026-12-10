@@ -32,6 +32,7 @@ impl Ingress {
         }
         let mut response = response;
         crate::audit::take_findings(&mut info, response.headers_mut());
+        crate::audit::note_answer(&mut info, response.headers());
         stamp_request_id(response.headers_mut(), &info);
         let audit = self.gateway.inner.config.audit.clone().map(|sink| {
             let status = response.status().as_u16();

@@ -1,5 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- title: Agent tokens from Keycloak, Entra ID and Okta -->
+<!-- description: Configure the gateway to accept agents' OAuth tokens from Keycloak, Microsoft Entra ID or Okta, and what to check when one of their tokens is refused. -->
 
 # 9. Agents' tokens from Keycloak, Entra ID and Okta
 
@@ -13,7 +15,7 @@ token whose `aud` is the gateway's `resource`.
 
 How the gateway reads the claims each provider uses:
 
-| | Keycloak | Entra ID | Okta |
+| What the gateway reads | Keycloak | Entra ID | Okta |
 | :--- | :--- | :--- | :--- |
 | Scopes | `scope` | `scp`, space-separated | `scp`, an array |
 | Agent (client) | `azp` | `appid` (v1 tokens) | `cid` |

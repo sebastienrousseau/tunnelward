@@ -61,8 +61,9 @@ the connector sent none. Give the connector the signed statement
 
 ### TW-R007
 
-**Attestation invalid.** The attestation is expired, revoked, unsigned or
-for another server; the reason says which. Re-run passmcp against the
+**Attestation invalid.** The attestation is expired, revoked, unsigned,
+signed by a key the route does not name in `keys`, or for another
+server; the reason says which. Re-run passmcp against the
 server the connector fronts, sign the statement with a key the gateway
 trusts, and check it the way the gateway will with `tunnelward attest
 verify --config <gateway.toml> --route <route> <bundle>`.
@@ -271,6 +272,22 @@ without one, the token's `sub`) is over its token-bucket rate, whatever
 address it calls from. 429 with `Retry-After`. Other clients keep their
 budgets; a request without a token is counted only by address
 (TW-I004).
+
+### TW-I015
+
+**MCP headers do not match the body.** An MCP request's `Mcp-Method`
+or `Mcp-Name` header names something its JSON-RPC body does not, or a
+request of revision 2026-07-28 or later (its `MCP-Protocol-Version`)
+lacks one its method needs. 400 with MCP's `HeaderMismatch` error
+(-32020), before policy, risk or audit read the body, and the connector
+never sees it. The policy decides on the body while a router or server
+behind the gateway may act on the headers, so a request whose two
+disagree could be judged as one call and run as another. A client of an
+earlier revision may omit the headers, but one it sends must match. An
+`=?base64?...?=` value is compared decoded. `Mcp-Name` is held to the
+body on `tools/call`, `resources/read` and `prompts/get` only, the
+methods it mirrors; on any other (an extension's `tasks/get`, say) it
+is passed on. Fix the client: it is out of step with the specification.
 
 ## Policy (`TW-P`)
 

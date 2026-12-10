@@ -9,6 +9,7 @@ use std::fmt;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use rustls::client::ResolvesClientCert;
+use rustls::pki_types::CertificateDer;
 use rustls::sign::CertifiedKey;
 use rustls::{ClientConfig, RootCertStore, SignatureScheme};
 
@@ -18,8 +19,11 @@ use crate::{Error, Identity, KeyExchange, provider};
 /// The client certificate a [`client_config_rotating`] configuration
 /// presents, replaceable with [`RotatingIdentity::set`].
 pub struct RotatingIdentity {
-    current: RwLock<Arc<CertifiedKey>>,
+    current: RwLock<Current>,
 }
+
+/// The key presented, and its leaf certificate.
+type Current = (Arc<CertifiedKey>, CertificateDer<'static>);
 
 impl fmt::Debug for RotatingIdentity {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -28,13 +32,13 @@ impl fmt::Debug for RotatingIdentity {
 }
 
 /// `identity` loaded for signing, its key checked against its certificate.
-fn certified(identity: Identity) -> Result<Arc<CertifiedKey>, Error> {
+fn certified(identity: Identity) -> Result<Current, Error> {
+    let Some(leaf) = identity.chain.first().cloned() else {
+        return Err(Error::Tls(rustls::Error::NoCertificatesPresented));
+    };
     let provider = provider(KeyExchange::default());
-    Ok(Arc::new(CertifiedKey::from_der(
-        identity.chain,
-        identity.key,
-        &provider,
-    )?))
+    let key = CertifiedKey::from_der(identity.chain, identity.key, &provider)?;
+    Ok((Arc::new(key), leaf))
 }
 
 impl RotatingIdentity {
@@ -54,11 +58,7 @@ impl RotatingIdentity {
     #[must_use]
     pub fn leaf(&self) -> rustls::pki_types::CertificateDer<'static> {
         let current = self.current.read().unwrap_or_else(PoisonError::into_inner);
-        current
-            .cert
-            .first()
-            .cloned()
-            .unwrap_or_else(|| Vec::new().into())
+        current.1.clone()
     }
 
     /// Presents `identity` from the next handshake on.
@@ -79,6 +79,7 @@ impl ResolvesClientCert for RotatingIdentity {
             self.current
                 .read()
                 .unwrap_or_else(PoisonError::into_inner)
+                .0
                 .clone(),
         )
     }

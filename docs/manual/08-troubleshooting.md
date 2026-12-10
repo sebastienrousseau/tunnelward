@@ -1,5 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- title: Troubleshooting Tunnelward by its error ids -->
+<!-- description: Every refusal carries a stable error id. What to check when a connector does not register, when requests fail and when a tool list is refused. -->
 
 # 8. Troubleshooting
 

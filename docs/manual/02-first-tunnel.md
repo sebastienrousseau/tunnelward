@@ -1,5 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- title: Install Tunnelward and run a first tunnel -->
+<!-- description: Check the download before running it, install the tunnelward binary, and serve a local service to an agent through a gateway and a connector. -->
 
 # 2. Install and a first tunnel
 

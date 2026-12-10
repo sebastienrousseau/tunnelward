@@ -24,7 +24,7 @@
 //! min_score = 80                    # optional
 //! ```
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -58,6 +58,8 @@ struct RoutePart {
     #[serde(default)]
     require: Vec<String>,
     min_score: Option<f64>,
+    #[serde(default)]
+    keys: Vec<PathBuf>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -85,15 +87,13 @@ pub(crate) fn check(
     if section.keys.is_empty() {
         problems.push("[attestation] keys: name at least one public key".into());
     }
-    let keys: Vec<TrustedKey> = (section.keys.iter())
-        .filter_map(|p| note(problems, key(&resolve(base, p))))
-        .collect();
+    let (keys, ids) = keys(base, section, problems);
     let limits = limits(section, problems);
     let revoked = match &section.revoked {
         Some(p) => note(problems, revoked(&resolve(base, p), limits.max_revoked)),
         None => Some(Revoked::default()),
     };
-    let rules = rules(&section.routes, problems);
+    let rules = rules(&section.routes, &ids, problems);
     let revoked = revoked.filter(|_| problems.len() == before)?;
     Some(Arc::new(Admission::new(keys, rules, revoked, limits)))
 }
@@ -118,6 +118,24 @@ fn note<T>(problems: &mut Problems, result: Result<T, String>) -> Option<T> {
     result.map_err(|e| problems.push(e)).ok()
 }
 
+/// The keys `[attestation] keys` names, and their ids by path.
+fn keys<'a>(
+    base: &'a Path,
+    section: &Section,
+    problems: &mut Problems,
+) -> (Vec<TrustedKey>, Ids<'a>) {
+    let loaded: Vec<(PathBuf, TrustedKey)> = (section.keys.iter())
+        .map(|p| resolve(base, p))
+        .filter_map(|p| note(problems, key(&p)).map(|k| (p, k)))
+        .collect();
+    let ids = loaded.iter().map(|(p, k)| (p.clone(), k.id().to_owned()));
+    let ids = Ids {
+        base,
+        ids: ids.collect(),
+    };
+    (loaded.into_iter().map(|(_, k)| k).collect(), ids)
+}
+
 fn key(path: &Path) -> Result<TrustedKey, String> {
     let pem =
         std::fs::read(path).map_err(|e| format!("[attestation] keys: {}: {e}", path.display()))?;
@@ -130,8 +148,29 @@ fn revoked(path: &Path, max: usize) -> Result<Revoked, String> {
     Revoked::parse(&text, max).map_err(at)
 }
 
+/// The ids of the keys `[attestation] keys` names, by resolved path.
+struct Ids<'a> {
+    base: &'a Path,
+    ids: HashMap<PathBuf, String>,
+}
+
+impl Ids<'_> {
+    /// The ids of the keys a route names, each one of `[attestation] keys`.
+    fn of(&self, at: &str, named: &[PathBuf], problems: &mut Problems) -> Vec<String> {
+        let id = |p: &PathBuf| self.ids.get(&resolve(self.base, p)).cloned();
+        let missing = named.iter().filter(|p| id(p).is_none());
+        for p in missing {
+            problems.push(format!(
+                "{at}: keys: {} is not one of [attestation] keys",
+                p.display()
+            ));
+        }
+        named.iter().filter_map(id).collect()
+    }
+}
+
 /// The `[[attestation.routes]]`, each route named once.
-fn rules(parts: &[RoutePart], problems: &mut Problems) -> Vec<Rule> {
+fn rules(parts: &[RoutePart], ids: &Ids<'_>, problems: &mut Problems) -> Vec<Rule> {
     if parts.is_empty() {
         problems.push("[attestation]: add a [[attestation.routes]] entry".into());
     }
@@ -144,10 +183,10 @@ fn rules(parts: &[RoutePart], problems: &mut Problems) -> Vec<Rule> {
             ));
         }
     }
-    parts.iter().map(|p| rule(p, problems)).collect()
+    parts.iter().map(|p| rule(p, ids, problems)).collect()
 }
 
-fn rule(part: &RoutePart, problems: &mut Problems) -> Rule {
+fn rule(part: &RoutePart, ids: &Ids<'_>, problems: &mut Problems) -> Rule {
     rule_problems(part, problems);
     let targets = part.targets.iter().map(|t| Target {
         transport: t.transport.clone(),
@@ -160,6 +199,11 @@ fn rule(part: &RoutePart, problems: &mut Problems) -> Rule {
     rule.max_fail = part.max_fail.unwrap_or(0);
     rule.require.clone_from(&part.require);
     rule.min_score = part.min_score;
+    rule.keys = ids.of(
+        &format!("[[attestation.routes]] route {:?}", part.route),
+        &part.keys,
+        problems,
+    );
     rule
 }
 

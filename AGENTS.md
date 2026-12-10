@@ -56,3 +56,5 @@ It is the source of truth; see [DEVELOPMENT.md](DEVELOPMENT.md).
 - `supply-chain/` and `Cargo.lock`: change them only through `cargo vet`
   and `cargo`, never by hand.
 - `.complexity-baseline`, `.dependency-baseline`: they may only shrink.
+- `.coverage-floor`: it may only rise (`scripts/coverage.sh` checks it
+  against `origin/main`).

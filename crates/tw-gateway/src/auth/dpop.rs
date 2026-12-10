@@ -152,20 +152,5 @@ pub(crate) fn normal(url: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn urls_compare_after_normalising() {
-        assert_eq!(
-            normal("HTTPS://MCP.Example.org:443/mcp?x=1#f").as_deref(),
-            Some("https://mcp.example.org/mcp")
-        );
-        assert_eq!(normal("https://h").as_deref(), Some("https://h/"));
-        assert_eq!(
-            normal("https://h:8443/a").as_deref(),
-            Some("https://h:8443/a")
-        );
-        assert_eq!(normal("/relative"), None);
-    }
-}
+#[path = "dpop_tests.rs"]
+mod tests;

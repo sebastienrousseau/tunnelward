@@ -20,9 +20,18 @@
 //! A session ends when its process exits, when it has been idle for
 //! [`StdioConfig::idle`], or on `DELETE`; its id then gets 404, as the
 //! specification asks, so the client starts a new one.
+//!
+//! MCP 2026-07-28 has no `initialize` and no session: a POST whose
+//! `MCP-Protocol-Version` is that revision or later, with no session id,
+//! gets a process of its own that is ended once it is answered. No two
+//! clients share a process, so their request ids cannot collide; each
+//! counts against [`StdioConfig::max_sessions`] while it runs. `GET` and
+//! `DELETE` from such a client get 405: the revision has neither.
 
+mod describing;
 mod session;
 mod sse;
+mod stateless;
 
 use core::future::Future;
 use core::pin::Pin;
@@ -42,6 +51,7 @@ use tunnelward_mcp::inspect::Reported;
 
 use session::Session;
 use sse::EventStream;
+use stateless::is_stateless;
 
 /// The header naming the session.
 const SESSION: &str = "mcp-session-id";
@@ -98,6 +108,7 @@ pub struct StdioBridge {
     config: Arc<StdioConfig>,
     sessions: Arc<Mutex<HashMap<String, Arc<Session>>>>,
     pinned: Option<crate::Pinned>,
+    signer: Option<Arc<crate::AnswerSigner>>,
 }
 
 impl std::fmt::Debug for StdioBridge {
@@ -188,6 +199,7 @@ impl StdioBridge {
             config: Arc::new(config),
             sessions: Arc::default(),
             pinned: None,
+            signer: None,
         }
     }
 
@@ -199,30 +211,12 @@ impl StdioBridge {
         self
     }
 
-    /// Starts the server once, asks who it is and what tools it has,
-    /// and ends it (ADR 0017).
-    ///
-    /// # Errors
-    ///
-    /// The step that failed.
-    pub async fn describe(&self) -> Result<crate::Described, String> {
-        let session = Session::start(&self.config)?;
-        let described = self.describe_on(&session).await;
-        session.end();
-        described
-    }
-
-    async fn describe_on(&self, session: &Session) -> Result<crate::Described, String> {
-        let mut ask = Asking {
-            bridge: self,
-            session,
-        };
-        let init = crate::describe::Ask::ask(&mut ask, crate::describe::initialize()).await?;
-        let (name, version) = crate::tools::server_info(&init);
-        let (name, version) = (name.to_owned(), version.to_owned());
-        session.send(&crate::describe::initialized()).await?;
-        let tools = crate::describe::tools(&mut ask).await?;
-        crate::Described::new(&name, &version, &tools)
+    /// Signs every answer to a `tools/call` (ADR 0023); see
+    /// [`Forward::with_answer_signer`](crate::Forward::with_answer_signer).
+    #[must_use]
+    pub fn with_answer_signer(mut self, signer: crate::AnswerSigner) -> Self {
+        self.signer = Some(Arc::new(signer));
+        self
     }
 
     /// Sessions open now.
@@ -287,8 +281,14 @@ impl StdioBridge {
     }
 
     async fn handle(&self, request: Request<Incoming>) -> Response<StdioBody> {
+        let sessionless = is_stateless(&request) && !request.headers().contains_key(SESSION);
         let outcome = match *request.method() {
             Method::POST => self.post(request).await,
+            // MCP 2026-07-28 has no server stream and no session to end.
+            Method::GET | Method::DELETE if sessionless => Err(refused(
+                StatusCode::METHOD_NOT_ALLOWED,
+                "MCP 2026-07-28 has no session: use POST",
+            )),
             Method::GET => self.get(&request),
             Method::DELETE => self.delete(&request),
             _ => Err(refused(
@@ -301,12 +301,13 @@ impl StdioBridge {
 
     async fn post(&self, request: Request<Incoming>) -> Result<Response<StdioBody>, Refused> {
         let named = self.named(&request)?;
-        let (messages, batch) = self.read(request.into_body()).await?;
-        let opened = named.is_none();
-        let (id, session) = match named {
-            Some(found) => found,
-            None if is_initialize(&messages) => self.open()?,
-            None => return Err(refused(StatusCode::BAD_REQUEST, "missing Mcp-Session-Id")),
+        let stateless = named.is_none() && is_stateless(&request);
+        let request_id = crate::answers::request_id(request.headers());
+        let (messages, batch, body) = self.read(request.into_body()).await?;
+        // A stateless request's process ends with `_one_off`, whatever happens.
+        let (id, session, _one_off, opened) = match self.serving(named, stateless, &messages) {
+            Ok(serving) => serving,
+            Err(refusal) => return Ok(refusal),
         };
         let answers = self.exchange(&session, &messages).await?;
         if let Some(refused) = self.guard(&messages, &answers, batch) {
@@ -315,7 +316,21 @@ impl StdioBridge {
         let (answers, reported) = self.screened(&messages, answers);
         let mut response = reply(&answers, batch, opened.then_some(id.as_str()));
         crate::results::report(response.headers_mut(), &reported);
-        Ok(response)
+        Ok(self.signed(request_id, body, &messages, response).await)
+    }
+
+    /// `response` with its token when answers are signed (ADR 0023).
+    async fn signed(
+        &self,
+        request_id: Option<String>,
+        body: Bytes,
+        messages: &[Value],
+        response: Response<StdioBody>,
+    ) -> Response<StdioBody> {
+        match &self.signer {
+            Some(signer) => signer.whole(request_id, body, messages, response).await,
+            None => response,
+        }
     }
 
     /// With a pinned server, the guard's errors when `answers` show a
@@ -342,7 +357,7 @@ impl StdioBridge {
     }
 
     /// The messages in a POST body of at most `max_line` bytes.
-    async fn read(&self, body: Incoming) -> Result<(Vec<Value>, bool), Refused> {
+    async fn read(&self, body: Incoming) -> Result<(Vec<Value>, bool, Bytes), Refused> {
         let bytes = Limited::new(body, self.config.max_line)
             .collect()
             .await
@@ -353,7 +368,8 @@ impl StdioBridge {
                 )
             })?
             .to_bytes();
-        messages(&bytes).map_err(|e| (StatusCode::BAD_REQUEST, e))
+        let (messages, batch) = messages(&bytes).map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+        Ok((messages, batch, bytes))
     }
 
     /// Sends `messages` and gathers the responses to the requests among
@@ -426,23 +442,6 @@ impl StdioBridge {
     }
 }
 
-/// One describing session on the bridge's own process.
-struct Asking<'a> {
-    bridge: &'a StdioBridge,
-    session: &'a Session,
-}
-
-impl crate::describe::Ask for Asking<'_> {
-    async fn ask(&mut self, request: Value) -> Result<Value, String> {
-        let found = (self
-            .bridge
-            .exchange(self.session, std::slice::from_ref(&request))
-            .await)
-            .map_err(|(_, why)| why)?;
-        crate::describe::result_of(&found, &request["id"])
-    }
-}
-
 impl hyper::service::Service<Request<Incoming>> for StdioBridge {
     type Response = Response<StdioBody>;
     type Error = Infallible;
@@ -455,38 +454,5 @@ impl hyper::service::Service<Request<Incoming>> for StdioBridge {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn bodies_are_one_message_or_a_batch() {
-        assert_eq!(
-            messages(br#"{"jsonrpc":"2.0","method":"ping","id":1}"#).map(|m| m.1),
-            Ok(false)
-        );
-        assert_eq!(
-            messages(br#"[{"jsonrpc":"2.0","method":"x"}]"#).map(|m| m.1),
-            Ok(true)
-        );
-        assert!(messages(b"[]").is_err());
-        assert!(messages(b"42").is_err());
-        assert!(messages(b"nope").is_err());
-    }
-
-    #[test]
-    fn requests_have_a_method_and_an_id() {
-        assert!(is_request(&serde_json::json!({"method": "x", "id": 1})));
-        assert!(!is_request(&serde_json::json!({"method": "x"})));
-        assert!(!is_request(&serde_json::json!({"method": "x", "id": null})));
-        assert!(!is_request(&serde_json::json!({"id": 1, "result": {}})));
-    }
-
-    #[test]
-    fn session_ids_are_128_bits_of_hex() -> Result<(), String> {
-        let (a, b) = (new_id()?, new_id()?);
-        assert_eq!(a.len(), 32);
-        assert!(a.bytes().all(|c| c.is_ascii_hexdigit()));
-        assert_ne!(a, b);
-        Ok(())
-    }
-}
+#[path = "mod_tests.rs"]
+mod tests;

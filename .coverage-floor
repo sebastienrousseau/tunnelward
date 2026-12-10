@@ -1,0 +1,64 @@
+# Coverage floors in percent. Per crate, read by scripts/coverage.sh:
+# the line floor, then the region floor (regions show the `?` refusals
+# line coverage hides, plan F49). Per SDK package (sdk/<language>/
+# <package>), read by scripts/sdk-coverage.sh: the line floor.
+# Each is 0.2 below the value measured on 2026-12-09, the Java and .NET
+# packages on 2026-12-10 (100 stays 100),
+# test code excluded: timing-dependent
+# paths move a crate by 0.1 between runs. A floor may only rise.
+# Target (plan D29): every crate and package above 90%.
+# Lines no test can reach, so short of 100 for good:
+# - tw-proto codec.rs: the CBOR encoder's allocation failure.
+# - tw-crypto: aws-lc failing to generate (composite.rs Ed25519 and
+#   ML-DSA-65, xwing.rs), to sign (composite.rs ML-DSA-65), to seal
+#   with a valid key (blind.rs, hpke.rs Context::seal) or to
+#   decapsulate a well-sized ciphertext (xwing.rs, ML-KEM rejects
+#   implicitly); hpke.rs labeled_expand's length, always under 2^16;
+#   holder.rs verify_tls12_signature, which rustls requires and no
+#   TLS 1.3-only configuration calls.
+# - tw-audit: the random source failing (pseudonym.rs), aws-lc failing
+#   to sign a receipt (receipt.rs), the writer thread failing to start,
+#   the queue disconnecting without the Stop close() always sends, and
+#   the disk failing a write mid-log (sink.rs).
+# - tw-identity: aws-lc failing to generate or sign (enrol/keys.rs), the
+#   random source failing (enrol/mod.rs serial), a gRPC request built
+#   from constants failing to build, and hyper's HTTP/2 client handshake
+#   failing, which does not wait for the server (workload.rs).
+# - tw-testpki: the fake agent's accept loop ending, which needs
+#   accept() to fail.
+# - sdk/typescript/receipt: receipt.ts's catch for a key node:crypto
+#   cannot read; no key of the right length makes it throw.
+# - sdk/java/receipt: the catch for a key the JDK cannot read; the JDK
+#   reads any key of the right length, and refuses a bad Ed25519 point
+#   only when verifying starts (the catch the tests reach).
+# - sdk/dotnet: the refusal of a platform without ML-KEM (blind) or
+#   ML-DSA (receipt, answer), which the test image has; receipt's and
+#   answer's three exception constructors .NET's design rules require
+#   and the SDK never calls, and its catch for an ML-DSA key the platform cannot
+#   import (any of the right length imports); x25519's length check,
+#   which the interop's fixed-size input never fails.
+# - tw-conformance: encoding a fixed frame failing, the gateway
+#   agreeing to tw/1 when it was not offered (rustls refuses that), and
+#   a TLS configuration the test PKI cannot fail to build.
+tw-attest 99.6 98.4
+tw-audit 97.6 93.9
+tw-cli 90.1 84.2
+tw-conformance 94.5 91.5
+tw-connector 90.2 89.6
+tw-crypto 95.9 90.3
+tw-gateway 91.8 89.4
+tw-identity 98.2 93.4
+tw-mcp 99.6 98.4
+tw-policy 100.0 100.0
+tw-proto 98.8 97.3
+tw-risk 100.0 100.0
+tw-testpki 99.2 97.3
+sdk/typescript/blind 100.0
+sdk/typescript/receipt 98.8
+sdk/java/blind 100.0
+sdk/java/receipt 98.5
+sdk/dotnet/answer 88.9
+sdk/dotnet/blind 98.6
+sdk/dotnet/ed25519 100.0
+sdk/dotnet/receipt 87.1
+sdk/dotnet/x25519 98.9

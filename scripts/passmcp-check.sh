@@ -5,9 +5,10 @@
 # passmcp, the Satellion suite's MCP validator, on every MCP server this
 # repository ships or serves:
 #
-#   1. the stdio-echo example on its own: no check may fail
+#   1. the stdio-echo example on its own, as an MCP 2025-06-18 server
+#      and as one that speaks only MCP 2026-07-28: no check may fail
 #   2. stdio-echo through the whole tunnel (gateway ingress, connector,
-#      stdio bridge): no check may fail
+#      stdio bridge), on both revisions: no check may fail
 #   3. the MCP reference server (@modelcontextprotocol/server-everything,
 #      pinned in scripts/stdio-reference/) directly and through
 #      `tunnelward dev`: the same counts both ways. That server is not
@@ -29,18 +30,26 @@ cleanup() {
 }
 trap cleanup EXIT
 
-cargo build --locked -q -p tunnelward -p tunnelward-connector --example stdio-echo
+# Two builds: naming a target (--example) builds only that target, so one
+# command would leave a stale `tunnelward` for step 3.
+cargo build --locked -q -p tunnelward
+cargo build --locked -q -p tunnelward-connector --example stdio-echo
 echo_bin="$PWD/target/debug/examples/stdio-echo"
 
 # "<pass> <warn> <fail>" from a passmcp JSON report.
 counts() { jq -r '.counts | "\(.pass) \(.warn) \(.fail)"' "$1"; }
 
-echo "== 1. stdio-echo on its own =="
+echo "== 1. stdio-echo on its own, as MCP 2025-06-18 and as MCP 2026-07-28 =="
 passmcp check --stdio --output json -- "$echo_bin" >"$work/echo.json" \
   || { jq '.score' "$work/echo.json" >&2; echo "passmcp failed stdio-echo" >&2; exit 1; }
-echo "pass warn fail: $(counts "$work/echo.json")"
+echo "2025-06-18 pass warn fail: $(counts "$work/echo.json")"
+passmcp check --stdio --stdio-set STDIO_ECHO_STATELESS=1 --output json -- "$echo_bin" >"$work/stateless.json" \
+  || { jq '.score' "$work/stateless.json" >&2; echo "passmcp failed stdio-echo on 2026-07-28" >&2; exit 1; }
+[ "$(jq -r .server.protocol_version "$work/stateless.json")" = 2026-07-28 ] \
+  || { echo "passmcp did not see stdio-echo speak 2026-07-28" >&2; exit 1; }
+echo "2026-07-28 pass warn fail: $(counts "$work/stateless.json")"
 
-echo "== 2. stdio-echo through the tunnel =="
+echo "== 2. stdio-echo through the tunnel, on both revisions =="
 cargo test --locked -q -p tunnelward-gateway --test passmcp -- --ignored --nocapture 2>&1 | grep -E 'passmcp through|test result'
 
 echo "== 3. The reference server, directly and through tunnelward dev =="

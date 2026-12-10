@@ -112,7 +112,7 @@ fn reregister_takes_the_change_once_and_asks_for_a_new_registration() -> Result<
 #[test]
 fn another_server_or_version_is_refused() -> Result<(), String> {
     let pinned = Pinned::new(described()?, OnChange::Block);
-    let asked = vec![(json!(1), Asked::Initialize)];
+    let asked = vec![(json!(1), Asked::Identity)];
     let init = |v: &str| {
         vec![
             json!({ "jsonrpc": "2.0", "id": 1, "result": { "serverInfo": { "name": "pay", "version": v } } }),
@@ -120,6 +120,30 @@ fn another_server_or_version_is_refused() -> Result<(), String> {
     };
     pinned.check(&asked, &init("1.0.0"))?;
     assert!(pinned.check(&asked, &init("1.0.1")).is_err());
+    Ok(())
+}
+
+/// MCP 2026-07-28 has no `initialize`: the server names itself in
+/// `server/discover`'s result, under `_meta`. A pinned server that
+/// answers it as another is refused there too.
+#[test]
+fn a_discover_answer_naming_another_server_is_refused() -> Result<(), String> {
+    let pinned = Pinned::new(described()?, OnChange::Block);
+    let messages = [json!({ "jsonrpc": "2.0", "id": 1, "method": "server/discover" })];
+    let asked = asked(&messages);
+    assert_eq!(asked, [(json!(1), Asked::Identity)]);
+    let discover = |v: &str| {
+        vec![json!({ "jsonrpc": "2.0", "id": 1, "result": {
+            "resultType": "complete", "supportedVersions": ["2026-07-28"], "capabilities": {},
+            "_meta": { "io.modelcontextprotocol/serverInfo": { "name": "pay", "version": v } } } })]
+    };
+    pinned.check(&asked, &discover("1.0.0"))?;
+    assert!(pinned.check(&asked, &discover("1.0.1")).is_err());
+    let unnamed = vec![json!({ "jsonrpc": "2.0", "id": 1, "result": { "capabilities": {} } })];
+    assert!(
+        pinned.check(&asked, &unnamed).is_err(),
+        "a server that stops naming itself is not the pinned one"
+    );
     Ok(())
 }
 
@@ -133,7 +157,7 @@ fn only_the_guarded_requests_are_read() {
     ];
     assert_eq!(
         asked(&messages),
-        [(json!(1), Asked::Tools), (json!(3), Asked::Initialize)]
+        [(json!(1), Asked::Tools), (json!(3), Asked::Identity)]
     );
 }
 

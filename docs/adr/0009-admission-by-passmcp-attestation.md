@@ -96,6 +96,21 @@ checks under a trusted key, recently; the connector's identity (mutual
 TLS, FR-3) is what ties that to a process. Continuous re-attestation
 (M5) narrows the gap.
 
+## Amendment: a route names the keys that may sign for it (2026-12-09, in 0.0.38)
+
+Every trusted key could admit a connector to every route: a key held by
+the team that tests one server could vouch for another team's route.
+A rule now carries `keys`, the keys that may sign for its route, by the
+files `[attestation] keys` already lists; a route that names none
+trusts them all, as before. A statement is believed only under a key
+every rule for the claimed routes trusts, and one signed only by others
+is refused with TW-R007, "signed by a key not trusted for route ...".
+A route's key must be one of `[attestation] keys`, so the trusted set
+stays one list. Plan P1.8 also asks for attested tool sets and
+sensitivity limits on keys; both wait for passmcp statements that name
+each tool's digest, which no passmcp release makes yet (passmcp
+v0.0.11, read 2026-12-09).
+
 ## When to revisit
 
 Keyless Sigstore when a design partner signs that way. Composite or

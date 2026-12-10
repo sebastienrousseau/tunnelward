@@ -55,7 +55,11 @@ pub struct Message {
     pub method: Option<String>,
     /// `params.name` of a `tools/call`.
     pub tool: Option<String>,
-    /// `params.clientInfo` of an `initialize`.
+    /// What `Mcp-Name` mirrors: `params.name` of a `tools/call` or
+    /// `prompts/get`, `params.uri` of a `resources/read`.
+    pub target: Option<String>,
+    /// `params.clientInfo` of an `initialize`, or the client named in a
+    /// stateless message's `_meta` (MCP 2026-07-28).
     pub client: Option<ClientInfo>,
     /// `params._meta.traceparent`, when the client sent one.
     pub traceparent: Option<String>,
@@ -167,16 +171,41 @@ fn tool(
     short(Some(name.to_owned()))
 }
 
-/// The client's self-description, from `initialize` only.
+/// The field of `params` that `Mcp-Name` mirrors on `method` (MCP
+/// 2026-07-28), for the methods that have one.
+pub(crate) fn named_field(method: Option<&str>) -> Option<&'static str> {
+    match method {
+        Some("tools/call" | "prompts/get") => Some("name"),
+        Some("resources/read") => Some("uri"),
+        _ => None,
+    }
+}
+
+/// What `Mcp-Name` must mirror (MCP 2026-07-28), when the method has one.
+fn target(
+    method: Option<&str>,
+    params: Option<&serde_json::Value>,
+) -> Result<Option<String>, EnvelopeError> {
+    let Some(field) = named_field(method) else {
+        return Ok(None);
+    };
+    short(text(params, &[field]).map(str::to_owned))
+}
+
+/// The client's self-description: `params.clientInfo` of an
+/// `initialize`, or, on any message of MCP 2026-07-28 or later, which has
+/// no `initialize`, `params._meta["io.modelcontextprotocol/clientInfo"]`.
 fn client(
     method: Option<&str>,
     params: Option<&serde_json::Value>,
 ) -> Result<Option<ClientInfo>, EnvelopeError> {
-    if method != Some("initialize") {
-        return Ok(None);
-    }
-    let name = text(params, &["clientInfo", "name"]);
-    let version = text(params, &["clientInfo", "version"]);
+    let path: &[&str] = if method == Some("initialize") {
+        &["clientInfo"]
+    } else {
+        &["_meta", "io.modelcontextprotocol/clientInfo"]
+    };
+    let field = |name| text(params, &[path, &[name]].concat());
+    let (name, version) = (field("name"), field("version"));
     let (Some(name), Some(version)) = (name, version) else {
         return Ok(None);
     };
@@ -198,6 +227,7 @@ fn message(raw: Raw) -> Result<Message, EnvelopeError> {
     Ok(Message {
         kind,
         tool: tool(method.as_deref(), params)?,
+        target: target(method.as_deref(), params)?,
         client: client(method.as_deref(), params)?,
         id,
         method,

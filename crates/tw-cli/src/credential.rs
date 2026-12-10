@@ -169,7 +169,7 @@ pub(crate) async fn start(source: Source) -> Result<Credential, String> {
                 Ok(fresh) => {
                     sender.send_if_modified(|v| replace(v, fresh));
                 }
-                Err(e) => eprintln!(
+                Err(e) => say_err!(
                     "tunnelward connector: warning: [target.credential]: {e}; keeping the last value"
                 ),
             }

@@ -1,5 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- title: Running a Tunnelward gateway, alone or several -->
+<!-- description: Configure and run a gateway: its listeners, TLS, the ingress and connector admission, checked before it starts; then several gateways and Kubernetes. -->
 
 # 3. Running a gateway
 

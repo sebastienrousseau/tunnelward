@@ -1,5 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- title: Agents, tool policy and approval in Tunnelward -->
+<!-- description: Admit agents with OAuth bearer tokens, decide which tool calls each agent may make with a policy, and hold high-impact calls for a person to approve. -->
 
 # 5. Agents, tool policy and approval
 

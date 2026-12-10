@@ -40,6 +40,7 @@ mod ingress;
 mod kill;
 mod listed;
 mod listener;
+mod mirrored;
 mod mismatch;
 mod observed;
 mod observer;

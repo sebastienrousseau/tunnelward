@@ -88,8 +88,8 @@ bash|zsh|fish|powershell`.
 
 ```toml
 [dependencies]
-tunnelward-connector = "0.0.37"   # embed a connector in your service
-tunnelward-gateway = "0.0.37"     # embed a gateway in your server
+tunnelward-connector = "0.0.38"   # embed a connector in your service
+tunnelward-gateway = "0.0.38"     # embed a gateway in your server
 ```
 
 `tunnelward-proto` and `tunnelward-crypto` are the wire protocol and
@@ -218,6 +218,7 @@ its own.
 | Delegated identity and client limits | Tools that act for a user (`user_tools`) refuse a client-credentials token; RFC 8693 `act` chains read, bounded by `max_delegation`, named in policy rules and audited as pseudonyms; a rate per OAuth client (`[limits.per_client]`, TW-I014); every ingress limit set in `[limits]` (ADR 0021) | Shipped in 0.0.35 |
 | Result findings audited | Each finding of the result checks (tool, kind, where; never the text) is written to the signed audit log and found with `audit search --finding`; the checks measured on untuned text, where plain-English injection passes ([`docs/tool-checks.md`](docs/tool-checks.md#results)); an issuer's own client claim; every protocol limit in `[limits.protocol]` | Shipped in 0.0.36 |
 | Only the tools an agent may call | `filter_lists` in the policy: `tools/list` holds only the tools the caller may call; `[target.credential]`: the connector holds the downstream key, from a file or Vault and OpenBao, so agents never do ([ADR 0022](docs/adr/0022-listed-tools-and-held-credentials.md)) | Shipped in 0.0.37 |
+| Signed answers and MCP 2026-07-28 | With an `[answers]` key the connector signs what the server answered to each `tools/call` (`tw-answer`, ML-DSA-65 and Ed25519), checked offline by `tunnelward answer verify` and the three SDKs; MCP 2026-07-28 through the gateway (`Mcp-Method` and `Mcp-Name` held to the body, `TW-I015`) and the connector (stateless stdio clients, `server/discover`); passmcp keys scoped to routes (`[[attestation.routes]] keys`) | Shipped in 0.0.38 |
 
 ---
 

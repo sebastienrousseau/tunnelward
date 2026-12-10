@@ -41,7 +41,10 @@ install` staged under `DESTDIR`, then `make uninstall`),
 semver-checks` against crates.io, so it needs the network and `cargo
 install cargo-semver-checks --locked`), `scripts/complexity.sh` and
 `scripts/deps-baseline.sh` (no third-party crate beyond
-`.dependency-baseline`). CI runs this
+`.dependency-baseline`) and `scripts/coverage.sh` (each crate's line
+coverage at or above its floor in `.coverage-floor`, measured with the
+compiler's own instrumentation and the `llvm-tools` rustup component,
+which it adds if missing; a floor may only rise). CI runs this
 command and nothing else on Linux x86_64, so passing it locally means
 that job passes; the test job adds macOS, Windows and Linux aarch64.
 
@@ -56,6 +59,20 @@ cargo xtask fuzz 60     # replay seeds, then 60 s per fuzz target
 
 A fuzz crash leaves its input in `fuzz/artifacts/`. Fix the bug, then
 commit that input to `fuzz/seeds/<target>/` so every run replays it.
+
+The same targets run in three places. Every pull request replays the
+seeds and fuzzes each target for 60 s (`ci.yml`), and ClusterFuzzLite
+fuzzes the code the pull request changed for 10 minutes, starting from
+the seeds (`cflite.yml`, built by `.clusterfuzzlite/`). Every week each
+target also runs for 30 minutes (`fuzz.yml`). To build the
+ClusterFuzzLite image and its fuzzers locally:
+
+```bash
+docker build --platform linux/amd64 -f .clusterfuzzlite/Dockerfile -t tunnelward-cflite .
+docker run --rm --platform linux/amd64 -e FUZZING_ENGINE=libfuzzer \
+  -e SANITIZER=address -e ARCHITECTURE=x86_64 -e FUZZING_LANGUAGE=rust \
+  -v /tmp/tunnelward-cflite:/out tunnelward-cflite compile
+```
 
 ## The operator against a cluster
 
@@ -107,12 +124,24 @@ CI runs the Java blind helper only; its Node has no ML-KEM, so run the
 script before every release and after any change to `sdk/` or either
 wire format.
 
+It ends with `scripts/sdk-coverage.sh`, which holds every SDK package to
+its line floor in `.coverage-floor` over those runs: TypeScript with
+Node's own V8 coverage, Java with the JaCoCo agent, and .NET with
+Microsoft's `dotnet-coverage`, statically instrumented in the .NET image
+of `scripts/dotnet-linux.sh` (its profiler is x64 only), so it needs
+docker on every platform. JaCoCo 0.8.16 (from Maven Central, checked
+against the SHA-256 in the script) and `dotnet-coverage` 18.12.0 (from
+NuGet) were approved by name for tests only on 2026-12-10 (plan
+decision D30); both are cached under `target/sdk-tools`.
+
 ## MCP compliance: passmcp and the conformance suite
 
 `scripts/passmcp-check.sh` runs passmcp, the suite's MCP validator, on
 every MCP server the repository ships or serves: the `stdio-echo`
 example on its own and through the whole tunnel (gateway ingress,
-connector, stdio bridge), where no check may fail, and the MCP
+connector, stdio bridge), both as an MCP 2025-06-18 server and as one
+that speaks only MCP 2026-07-28 (`STDIO_ECHO_STATELESS=1`), where no
+check may fail, and the MCP
 reference server directly and through `tunnelward dev`, where the
 gateway must add no finding (that server's own findings are not ours to
 fix). Use the latest passmcp release.

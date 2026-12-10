@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# ClusterFuzzLite on every pull request (code-change mode): builds the
+# cargo-fuzz targets in fuzz/ with .clusterfuzzlite/ and fuzzes the code
+# the pull request changed, starting from each target's committed seeds.
+# The short replay in ci.yml and the weekly long runs in fuzz.yml stay.
+# A crash fails the job; commit its input to fuzz/seeds/<target> with
+# the fix.
+
+name: ClusterFuzzLite
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: ClusterFuzzLite (code change)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Build the fuzzers
+        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: rust
+          sanitizer: address
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Fuzz the change
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          fuzz-seconds: 600
+          mode: code-change
+          sanitizer: address
+          output-sarif: false

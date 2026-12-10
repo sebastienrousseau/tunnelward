@@ -7,7 +7,80 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
-## [0.0.37]
+## [0.0.38] - 2026-12-10
+
+### Added
+
+- MCP 2026-07-28, the stateless revision, through the gateway. It holds
+  `Mcp-Method` and `Mcp-Name` to the request body before risk, policy
+  and audit read it, on `tools/call`, `resources/read` and
+  `prompts/get`, and refuses a mismatch with 400 and MCP's
+  `HeaderMismatch` (-32020), `TW-I015`; a value sent as
+  `=?base64?...?=` is compared decoded. CORS allows both headers. A
+  client's self-description is read from `_meta`
+  (`io.modelcontextprotocol/clientInfo`) on any message, so the claim
+  check (FR-14) covers stateless clients too.
+- The connector's stdio bridge serves stateless clients: a POST that
+  states 2026-07-28 or later and names no session gets a server process
+  of its own, ended once it is answered; one without the `_meta` the
+  revision requires gets 400 and -32602 before anything starts; `GET`
+  and `DELETE` from such a client get 405. Earlier clients keep their
+  sessions.
+- Describing and pinning a server (ADR 0017) asks `server/discover`
+  first and lists its tools statelessly; a server of an earlier
+  revision gets `initialize` as before. The pinning guard also checks
+  the server that `server/discover` names.
+- Connector-signed answers (P1.9, ADR 0023): a connector with an
+  `[answers]` key signs its answer to each `tools/call` it holds whole
+  (up to `[answers] max_bytes`, 1 MiB by default) in a `tw-answer`
+  header, a composite ML-DSA-65 and Ed25519 signature over both bodies'
+  digests, the gateway's request id and the status. The gateway passes
+  it on and records the answer's digest and key id in the audit entry
+  and the receipt (two optional fields; the receipt format stays v1).
+  `tunnelward answer keygen` writes the key; `tunnelward answer verify`
+  checks a token offline.
+- The TypeScript, Java and .NET SDKs verify answers (`verifyAnswer`,
+  `TunnelwardAnswer.verify`, `Answer.Verify`), held to the same 32
+  vectors as Rust (`crates/tw-mcp/tests/vectors/answer-v1.txt`).
+- `[[attestation.routes]] keys`: the passmcp keys that may admit a
+  connector to that route. A statement signed only by other trusted
+  keys is refused with `TW-R007`; a route that names no keys trusts
+  them all, as before.
+- Each crate's line and region coverage is held to a floor in
+  `cargo xtask ci` (`scripts/coverage.sh`, `.coverage-floor`), every
+  crate above 90% of its lines; the Java and .NET SDKs are held to
+  floors in CI.
+- ClusterFuzzLite fuzzes the code each pull request changes with the 8
+  cargo-fuzz targets, starting from their seeds (`.clusterfuzzlite/`).
+- `tunnelward-bench answers` measures signing and checking an answer.
+- `scripts/passmcp-check.sh` checks an MCP server that speaks only
+  2026-07-28, on its own and through the whole tunnel.
+- Each manual chapter states its page title and description, from which
+  tunnelward.com renders the manual under `/docs/`.
+
+### Changed
+
+- **Breaking:** `tunnelward_attest::Rule` has a new public field,
+  `keys`: code that builds one with a struct literal sets it, or uses
+  `Rule::new`.
+
+### Fixed
+
+- `tunnelward dev`, `tunnelward control` and `tunnelward operator` died
+  on SIGTERM with status 143; they now stop and exit 0, `dev` after
+  draining its requests.
+- Every long-running command installed its SIGTERM handler only after
+  printing its ready line, so a SIGTERM in that gap killed it without
+  draining. The handler is installed first.
+- The CLI panicked on its next status line once the reader of its
+  stdout had gone (a pipe into `head`); a line to a closed stream is
+  dropped.
+- The Java receipt verifier threw on a key whose Ed25519 half is not a
+  point; it refuses the receipt, as the other verifiers do.
+- `scripts/passmcp-check.sh` built only the example, so its third step
+  ran whatever `tunnelward` binary was left over.
+
+## [0.0.37] - 2026-12-09
 
 ### Added
 
@@ -31,9 +104,9 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 
 ### Changed
 
-- `tunnelward_policy::Policy` has a new field, `filter_lists`: code that
-  builds one adds `filter_lists: Vec::new()`, or uses
-  `..Policy::deny_by_default()`.
+- **Breaking:** `tunnelward_policy::Policy` has a new field,
+  `filter_lists`: code that builds one adds `filter_lists: Vec::new()`,
+  or uses `..Policy::deny_by_default()`.
 
 ### Fixed
 
@@ -44,7 +117,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 - The README's table of contents and the release preflight's em-dash
   check no longer hold the character itself.
 
-## [0.0.36]
+## [0.0.36] - 2026-12-09
 
 ### Added
 
@@ -79,8 +152,8 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 
 ### Changed
 
-- `tunnelward_gateway::Issuer` has a new field, `client_claim`: code
-  that builds one adds `client_claim: None`.
+- **Breaking:** `tunnelward_gateway::Issuer` has a new field,
+  `client_claim`: code that builds one adds `client_claim: None`.
 - The connector drops a `tw-result-finding` header sent by the server
   behind it, so only its own checks name findings.
 
@@ -94,7 +167,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   `subject`, `subject_kind` and `actors` that 0.0.35 added to request
   entries.
 
-## [0.0.35]
+## [0.0.35] - 2026-12-09
 
 ### Added
 
@@ -124,10 +197,13 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 
 ### Changed
 
-- A delegated token whose `act` chain names more than four actors is
-  refused; set `[agents] max_delegation` to allow more.
+- **Breaking:** `tunnelward_policy::Policy` gains the public field
+  `user_tools`: code that builds a `Policy` with a struct literal must
+  set it.
+- **Breaking:** A delegated token whose `act` chain names more than four
+  actors is refused; set `[agents] max_delegation` to allow more.
 
-## [0.0.34]
+## [0.0.34] - 2026-12-09
 
 ### Added
 
@@ -155,8 +231,8 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 
 ### Changed
 
-- The result checks are on whenever `[register.describe]` is: a
-  connector that upgrades withholds results it passed before. Set
+- **Breaking:** The result checks are on whenever `[register.describe]`
+  is: a connector that upgrades withholds results it passed before. Set
   `[register.describe.results] enabled = false` to keep 0.0.33's
   behaviour.
 - The tool checks read decoded text (base64, hex, `%XX`, `\u`, `\x`)
@@ -170,7 +246,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   subdivision flag's tag letters (Scotland) are no longer reported as
   hidden Unicode.
 
-## [0.0.33]
+## [0.0.33] - 2026-12-09
 
 ### Added
 
@@ -199,14 +275,17 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 
 ### Changed
 
-- `tunnelward_proto::Decoded::Frame` boxes its frame, and
+- **Breaking:** With `[register.describe]` (since 0.0.23), the connector
+  refuses to serve a server whose tools fail the tool checks (TW-C010);
+  `[register.describe.checks]` sets report or allow per kind.
+- **Breaking:** `tunnelward_proto::Decoded::Frame` boxes its frame, and
   `McpDescriptor` gains `tools`.
 
 ### Fixed
 
 - serde 1.0.229, yanked upstream, is no longer allowed.
 
-## [0.0.32]
+## [0.0.32] - 2026-12-08
 
 ### Added
 
@@ -243,7 +322,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   report gains `format`, `spec`, `protocol`, `started_ms`, `target` and
   `passed`, and each outcome its `id` and `requirement`.
 
-## [0.0.31]
+## [0.0.31] - 2026-12-08
 
 ### Added
 
@@ -274,7 +353,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 - `tunnelward <command> --help` printed "unknown option '--help'" and
   exited 2; it prints the usage.
 
-## [0.0.30]
+## [0.0.30] - 2026-12-08
 
 ### Added
 
@@ -322,7 +401,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 - The OCSF export carries a request's risk score and signals
   (`unmapped.risk`, `unmapped.risk_signals`), which it dropped before.
 
-## [0.0.29]
+## [0.0.29] - 2026-12-08
 
 ### Added
 
@@ -367,7 +446,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   update can do that. It now compares each file's device and inode
   too, on Unix.
 
-## [0.0.28]
+## [0.0.28] - 2026-12-08
 
 ### Added
 
@@ -408,7 +487,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 - `scripts/dotnet-linux.sh` pins the .NET SDK image by digest.
 
 
-## [0.0.27]
+## [0.0.27] - 2026-12-08
 
 ### Added
 
@@ -448,7 +527,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   on its own thread, and the MSRV job's read came first. Reproduced with
   a 50 ms writer delay, which every CLI and gateway test now passes.
 
-## [0.0.26]
+## [0.0.26] - 2026-12-08
 
 ### Security
 
@@ -529,7 +608,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   planned for 0.0.27, supply chain for 0.0.28, and tool trust for
   0.0.33 to 0.0.38; the threat model's planned versions follow.
 
-## [0.0.25]
+## [0.0.25] - 2026-12-06
 
 ### Security
 
@@ -568,7 +647,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   instead of reading it once: the sink writes on its own thread, and on
   Windows the read could come first.
 
-## [0.0.24]
+## [0.0.24] - 2026-11-29
 
 ### Added
 
@@ -629,7 +708,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   the ML-KEM differential test); Dependabot now proposes only its patch
   updates.
 
-## [0.0.23]
+## [0.0.23] - 2026-11-28
 
 ### Added
 
@@ -695,7 +774,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   `signal` feature (101 third-party packages, from 99). `rand_core` 0.6
   becomes a direct dev-dependency of `tunnelward-crypto`.
 
-## [0.0.22]
+## [0.0.22] - 2026-11-28
 
 ### Added
 
@@ -727,7 +806,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   `rand_core` 0.6, approved by name (docs/POLICIES.md); neither reaches
   a release build.
 
-## [0.0.21]
+## [0.0.21] - 2026-11-27
 
 ### Added
 
@@ -748,7 +827,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 - `scripts/operator-e2e.sh`, the operator end to end against a real
   cluster (DEVELOPMENT.md); CI does not run it.
 
-## [0.0.20]
+## [0.0.20] - 2026-11-27
 
 ### Added
 
@@ -783,7 +862,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 - The Kubernetes operator, planned for this version, moves to 0.0.21,
   where it is the one item and is tested against a real cluster.
 
-## [0.0.19]
+## [0.0.19] - 2026-11-27
 
 ### Added
 
@@ -816,7 +895,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 - SIEM forwarding (syslog, OTLP logs) and out-of-band approval for
   high-impact tools (FR-17), planned for this version, move to 0.0.20.
 
-## [0.0.18]
+## [0.0.18] - 2026-11-27
 
 ### Added
 
@@ -846,7 +925,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   Kubernetes operator moved later: `quinn` and `h3` would add 20 crates
   and `kube` more, so each waits for an in-house design.
 
-## [0.0.17]
+## [0.0.17] - 2026-11-27
 
 ### Added
 
@@ -890,7 +969,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   `pipx install reuse` gives a `reuse` that fails at start on Python
   3.15 without libmagic.
 
-## [0.0.16]
+## [0.0.16] - 2026-11-26
 
 ### Added
 
@@ -929,7 +1008,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   and the envelope is read in one pass instead of being buffered first.
   This landed on main after the v0.0.15 tag.
 
-## [0.0.15]
+## [0.0.15] - 2026-11-26
 
 ### Added
 
@@ -973,7 +1052,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   `taiki-e/install-action` and `sigstore/cosign-installer` actions
   (Dependabot #17 and #18).
 
-## [0.0.14]
+## [0.0.14] - 2026-11-10
 
 ### Added
 
@@ -1025,7 +1104,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   by hash. This landed on main after the v0.0.13 tag, closing
   Scorecard's PinnedDependencies alert.
 
-## [0.0.13]
+## [0.0.13] - 2026-11-10
 
 ### Added
 
@@ -1097,7 +1176,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   IETF LAMPS draft's encoding yet, and why leases and enrolment tokens
   are not signed.
 
-## [0.0.12]
+## [0.0.12] - 2026-11-09
 
 ### Added
 
@@ -1175,10 +1254,10 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 
 ### Changed
 
-- `BotAuth::verify` is async and takes the request parts as a tuple and
-  the `SharedState` to record nonces in. `ClientAuth` has an `AnyHolder`
-  variant; `AgentAuth` has `token_rules`, `dpop_window` and
-  `certificate_bound`; `Ingress::with_client_certificate` is new.
+- **Breaking:** `BotAuth::verify` is async and takes the request parts
+  as a tuple and the `SharedState` to record nonces in. `ClientAuth` has
+  an `AnyHolder` variant; `AgentAuth` has `token_rules`, `dpop_window`
+  and `certificate_bound`; `Ingress::with_client_certificate` is new.
 - `tunnelward providers keygen` makes composite keys and prints the
   paths of the key and its public half instead of a hex Ed25519 key. `RateLimit` has a `gateways`
   field (default 1).
@@ -1189,7 +1268,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   when no crate of the version was published yet, and failed before
   publishing anything; v0.0.11 was published by hand.
 
-## [0.0.11]
+## [0.0.11] - 2026-11-09
 
 ### Added
 
@@ -1256,7 +1335,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   is refused (401 `TW-I010`) or served unsigned, per `on_invalid`. Both
   Ed25519 test vectors of the draft (Appendix E.2) verify.
 
-## [0.0.10]
+## [0.0.10] - 2026-11-08
 
 ### Added
 
@@ -1301,7 +1380,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 - A Windows-only flaky test (`a_slow_client_holds_back_an_endless_stream`)
   now waits for production to stall instead of sleeping a fixed second.
 
-## [0.0.9]
+## [0.0.9] - 2026-11-08
 
 ### Added
 
@@ -1365,7 +1444,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   weekly, publishes to scorecard.dev and uploads its findings to code
   scanning.
 
-## [0.0.8]
+## [0.0.8] - 2026-11-08
 
 ### Added
 
@@ -1423,7 +1502,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   shutdown on a signal needs tokio's `signal` feature, whose
   `signal-hook-registry` dependency is not yet vetted.
 
-## [0.0.7]
+## [0.0.7] - 2026-11-08
 
 ### Added
 
@@ -1455,7 +1534,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
   reference outputs before a provenance record can rely on them. They
   get their own release.
 
-## [0.0.6]
+## [0.0.6] - 2026-11-08
 
 ### Added
 
@@ -1488,7 +1567,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 - Each connection is its own registry session; `Gateway::admit_from`
   records the connector's address.
 
-## [0.0.5]
+## [0.0.5] - 2026-11-08
 
 ### Added
 
@@ -1524,7 +1603,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 - Contributions need the Contributor License Agreement (`docs/cla/`, a
   draft pending legal review) as well as the DCO sign-off.
 
-## [0.0.4]
+## [0.0.4] - 2026-11-08
 
 ### Added
 
@@ -1555,7 +1634,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 - A commit on this branch (1f876b6) went in while the gate was red; the
   next commit (3cba209) fixed it.
 
-## [0.0.3]
+## [0.0.3] - 2026-11-08
 
 ### Added
 
@@ -1596,7 +1675,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 - Releases attach `SHA256SUMS.sigstore.json`, a keyless cosign
   signature of `SHA256SUMS` tied to the release workflow run.
 
-## [0.0.2]
+## [0.0.2] - 2026-11-08
 
 ### Added
 
@@ -1625,7 +1704,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 - MSRV is 1.89.
 - cargo-deny now fails on duplicate crate versions instead of warning.
 
-## [0.0.1]
+## [0.0.1] - 2026-11-07
 
 ### Added
 
@@ -1641,6 +1720,37 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 - Licence GPL-3.0-only, REUSE metadata, security policy, contribution
   guide, code of conduct and agent instructions.
 
+[0.0.38]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.37...v0.0.38
+[0.0.37]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.36...v0.0.37
+[0.0.36]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.35...v0.0.36
+[0.0.35]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.34...v0.0.35
+[0.0.34]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.33...v0.0.34
+[0.0.33]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.32...v0.0.33
+[0.0.32]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.31...v0.0.32
+[0.0.31]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.30...v0.0.31
+[0.0.30]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.29...v0.0.30
+[0.0.29]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.28...v0.0.29
+[0.0.28]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.27...v0.0.28
+[0.0.27]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.26...v0.0.27
+[0.0.26]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.25...v0.0.26
+[0.0.25]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.24...v0.0.25
+[0.0.24]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.23...v0.0.24
+[0.0.23]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.22...v0.0.23
+[0.0.22]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.21...v0.0.22
+[0.0.21]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.20...v0.0.21
+[0.0.20]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.19...v0.0.20
+[0.0.19]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.18...v0.0.19
+[0.0.18]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.17...v0.0.18
+[0.0.17]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.16...v0.0.17
+[0.0.16]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.15...v0.0.16
+[0.0.15]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.14...v0.0.15
+[0.0.14]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.13...v0.0.14
+[0.0.13]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.12...v0.0.13
+[0.0.12]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.11...v0.0.12
+[0.0.11]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.10...v0.0.11
+[0.0.10]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.9...v0.0.10
+[0.0.9]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.8...v0.0.9
+[0.0.8]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.4...v0.0.5

@@ -1,97 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Audit search and the dispute bundle, on logs a `Sink` wrote: search
-//! answers only from a log that verifies, and a bundle proves one
-//! request's entry offline, with its receipt, or fails.
+//! Audit search, on logs a `Sink` wrote: it answers only from a log
+//! that verifies.
 
-use std::path::{Path, PathBuf};
+mod common;
 
-use tunnelward_audit::dispute::{self, Bundle};
+use std::path::Path;
+
+use common::{dir, keypair, request, write};
 use tunnelward_audit::search::{self, Query};
-use tunnelward_audit::{Call, Entry, RequestEntry, Settings, Sink, receipt};
-use tunnelward_crypto::composite::SigningKey;
-
-fn dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "tw-search-{name}-{}-{}",
-        std::process::id(),
-        tunnelward_audit::now_ms()
-    ));
-    std::fs::create_dir_all(&dir).unwrap_or_else(|e| unreachable!("{e:?}"));
-    dir
-}
-
-fn keypair() -> (SigningKey, Vec<u8>) {
-    let (key, _) = SigningKey::generate().unwrap_or_else(|e| unreachable!("{e:?}"));
-    let public = key.public_key();
-    (key, public)
-}
-
-/// Request `n`: every third refused with TW-P001 and risk 80, tools
-/// alternate between `read` and `write`, client `agent-{n % 2}`.
-fn request(n: u64) -> RequestEntry {
-    let mut entry = RequestEntry::default();
-    entry.request_id = format!("R{n}");
-    entry.method = "POST".into();
-    entry.path = if n.is_multiple_of(2) {
-        "/mcp/files".into()
-    } else {
-        "/mcp/mail".into()
-    };
-    entry.client = "c1".into();
-    entry.client_id = Some(format!("agent-{}", n % 2));
-    entry.evidence = "declared".into();
-    entry.calls = vec![Call {
-        method: "tools/call".into(),
-        tool: Some(if n.is_multiple_of(2) {
-            "read".into()
-        } else {
-            "write".into()
-        }),
-        arguments: None,
-    }];
-    if n.is_multiple_of(3) {
-        entry.decision = "refused".into();
-        entry.error = Some("TW-P001".into());
-        entry.status = 403;
-        entry.risk = Some(80);
-    } else {
-        entry.decision = "forwarded".into();
-        entry.status = 200;
-        entry.risk = Some(10);
-    }
-    entry
-}
-
-/// Writes `entries` requests, a checkpoint every `every` lines; with
-/// `close`, a last checkpoint signs the tail. Returns R0's receipt.
-fn write(path: &Path, key: SigningKey, entries: u64, every: u64, close: bool) -> Option<String> {
-    let mut settings = Settings::new(path.to_owned(), key, [7; 32]);
-    settings.checkpoint_every = every;
-    settings.receipts = true;
-    let sink = Sink::open(settings).unwrap_or_else(|e| unreachable!("{e:?}"));
-    let mut first = None;
-    for n in 0..entries {
-        let mut entry = request(n);
-        let text = sink.receipt(&receipt::Receipt::from_entry(&entry));
-        if let Some(text) = &text {
-            entry.receipt = Some(tunnelward_audit::digest(text.as_bytes()));
-        }
-        if n == 0 {
-            first = text;
-        }
-        sink.record(Entry::Request(Box::new(entry)), None);
-    }
-    if close {
-        sink.close();
-    } else {
-        // Let the writer drain without the closing checkpoint.
-        std::thread::sleep(std::time::Duration::from_millis(300));
-        std::mem::forget(sink);
-    }
-    first
-}
+use tunnelward_audit::{AdminEntry, Entry, Settings, Sink};
 
 fn query(set: impl FnOnce(&mut Query)) -> Query {
     let mut query = Query::default();
@@ -203,115 +122,6 @@ fn search_refuses_a_log_that_does_not_verify() {
 }
 
 #[test]
-fn a_dispute_bundle_proves_one_request_offline() {
-    let dir = dir("dispute");
-    let path = dir.join("audit.jsonl");
-    let (key, public) = keypair();
-    let first = write(&path, key, 8, 5, true);
-    let receipt = first.unwrap_or_else(|| unreachable!("receipts are on"));
-
-    let bundle =
-        dispute::bundle(&path, "R0", Some(receipt.clone())).unwrap_or_else(|e| unreachable!("{e}"));
-    assert_eq!(bundle.format, dispute::FORMAT);
-    assert_eq!(
-        bundle.lines.len(),
-        6,
-        "R0 to R4, then the checkpoint after five lines"
-    );
-    let checked = dispute::check(&bundle, std::slice::from_ref(&public))
-        .unwrap_or_else(|e| unreachable!("{e}"));
-    assert_eq!(checked.entry.request_id, "R0");
-    assert_eq!(checked.entry.decision, "refused");
-    assert_eq!(checked.checkpoint_seq, 5);
-    assert!(checked.receipt.is_some_and(|r| r.request_id == "R0"));
-
-    // Through JSON and back, as it is sent.
-    let text = serde_json::to_string(&bundle).unwrap_or_else(|e| unreachable!("{e:?}"));
-    let read: Bundle = serde_json::from_str(&text).unwrap_or_else(|e| unreachable!("{e:?}"));
-    assert!(dispute::check(&read, std::slice::from_ref(&public)).is_ok());
-
-    let later = dispute::bundle(&path, "R6", None).unwrap_or_else(|e| unreachable!("{e}"));
-    assert_eq!(later.lines.len(), 3, "R6, R7, then the closing checkpoint");
-    assert!(
-        dispute::check(&later, std::slice::from_ref(&public)).is_ok_and(|c| c.receipt.is_none())
-    );
-
-    assert!(
-        dispute::bundle(&path, "R99", None).is_err(),
-        "no such request"
-    );
-}
-
-#[test]
-fn a_dispute_bundle_that_was_altered_fails() {
-    let dir = dir("altered");
-    let path = dir.join("audit.jsonl");
-    let (key, public) = keypair();
-    let first = write(&path, key, 6, 5, true);
-    let receipt = first.unwrap_or_else(|| unreachable!("receipts are on"));
-    let good = dispute::bundle(&path, "R0", Some(receipt)).unwrap_or_else(|e| unreachable!("{e}"));
-    let keys = [public];
-
-    let mut edited = good.clone();
-    edited.lines[0] = edited.lines[0].replace("\"refused\"", "\"forwarded\"");
-    assert!(
-        dispute::check(&edited, &keys).is_err(),
-        "an edited entry breaks the chain"
-    );
-
-    let mut dropped = good.clone();
-    dropped.lines.remove(2);
-    assert!(
-        dispute::check(&dropped, &keys).is_err(),
-        "a dropped line breaks the order"
-    );
-
-    let mut cut = good.clone();
-    cut.lines.pop();
-    assert!(
-        dispute::check(&cut, &keys).is_err(),
-        "no checkpoint signs it"
-    );
-
-    let mut other = good.clone();
-    other.request_id = "R1".into();
-    assert!(
-        dispute::check(&other, &keys).is_err(),
-        "the bundle names another request"
-    );
-
-    let (_, stranger) = keypair();
-    assert!(
-        dispute::check(&good, &[stranger]).is_err(),
-        "another gateway's key"
-    );
-
-    let mut swapped = dispute::bundle(&path, "R1", None).unwrap_or_else(|e| unreachable!("{e}"));
-    swapped.receipt = good.receipt.clone();
-    assert!(
-        dispute::check(&swapped, &keys).is_err(),
-        "R0's receipt with R1's entry"
-    );
-
-    let mut format = good;
-    format.format = "tunnelward-dispute/2".into();
-    assert!(dispute::check(&format, &keys).is_err(), "an unknown format");
-}
-
-#[test]
-fn a_request_no_checkpoint_signs_yet_has_no_bundle() {
-    let dir = dir("pending");
-    let path = dir.join("audit.jsonl");
-    let (key, _) = keypair();
-    let _ = write(&path, key, 7, 5, false);
-    let error = dispute::bundle(&path, "R6", None).err();
-    assert!(
-        error.is_some_and(|e| e.contains("no checkpoint")),
-        "R6 waits for the next checkpoint"
-    );
-}
-
-#[test]
 fn the_sink_names_every_key_its_log_needs() {
     let dir = dir("keys");
     let path = dir.join("audit.jsonl");
@@ -338,5 +148,93 @@ fn the_sink_names_every_key_its_log_needs() {
     assert!(
         search::search(&path, &[next_public], &Query::default()).is_err(),
         "the newest key alone does not verify the older checkpoints"
+    );
+}
+
+/// A log of R0, an admin action, then R1, each a few milliseconds
+/// apart; the times between them, and the public key.
+fn mixed(path: &Path) -> ([u64; 2], Vec<u8>) {
+    let (key, public) = keypair();
+    let sink = Sink::open(Settings::new(path.to_owned(), key, [7; 32]))
+        .unwrap_or_else(|e| unreachable!("{e:?}"));
+    let pause = || std::thread::sleep(std::time::Duration::from_millis(20));
+    sink.record(Entry::Request(Box::new(request(0))), None);
+    pause();
+    let after_r0 = tunnelward_audit::now_ms();
+    pause();
+    let admin = AdminEntry::new("dark", "route=payments".into(), true, "p".into());
+    sink.record(Entry::Admin(admin), None);
+    pause();
+    let after_admin = tunnelward_audit::now_ms();
+    pause();
+    sink.record(Entry::Request(Box::new(request(1))), None);
+    sink.close();
+    ([after_r0, after_admin], public)
+}
+
+/// What each hit is: a request id, or `admin`.
+fn kinds(found: &search::Found) -> Vec<String> {
+    let kind = |hit: &search::Hit| match &hit.entry {
+        Entry::Request(r) => r.request_id.clone(),
+        _ => "admin".to_owned(),
+    };
+    found.hits.iter().map(kind).collect()
+}
+
+/// A filter's name, and how it sets the query.
+type Filter = (&'static str, fn(&mut Query));
+
+#[test]
+fn any_request_filter_leaves_admin_entries_out() {
+    let dir = dir("mixed");
+    let path = dir.join("audit.jsonl");
+    let (_, public) = mixed(&path);
+    let keys = [public];
+    assert_eq!(
+        kinds(&run(&path, &keys, &Query::default())),
+        ["R1", "admin", "R0"]
+    );
+    let filters: [Filter; 8] = [
+        ("request_id", |q| q.request_id = Some("R0".into())),
+        ("decision", |q| q.decision = Some("refused".into())),
+        ("tool", |q| q.tool = Some("read".into())),
+        ("finding", |q| q.finding = Some("none".into())),
+        ("client_id", |q| q.client_id = Some("agent-0".into())),
+        ("path", |q| q.path = Some("/mcp".into())),
+        ("error", |q| q.error = Some("TW-P001".into())),
+        ("min_risk", |q| q.min_risk = Some(0)),
+    ];
+    for (name, set) in filters {
+        let found = kinds(&run(&path, &keys, &query(set)));
+        assert!(!found.contains(&"admin".to_owned()), "{name}: {found:?}");
+    }
+}
+
+#[test]
+fn since_and_until_bound_the_search_in_time() {
+    let dir = dir("window");
+    let path = dir.join("audit.jsonl");
+    let ([after_r0, after_admin], public) = mixed(&path);
+    let keys = [public];
+    let since = query(|q| q.since = Some(after_r0));
+    assert_eq!(kinds(&run(&path, &keys, &since)), ["R1", "admin"]);
+    let until = query(|q| q.until = Some(after_admin));
+    assert_eq!(kinds(&run(&path, &keys, &until)), ["admin", "R0"]);
+    let between = query(|q| {
+        q.since = Some(after_r0);
+        q.until = Some(after_admin);
+    });
+    assert_eq!(kinds(&run(&path, &keys, &between)), ["admin"]);
+}
+
+#[test]
+fn a_missing_log_is_named() {
+    let path = dir("missing").join("audit.jsonl");
+    let error = search::search(&path, &[], &Query::default())
+        .err()
+        .unwrap_or_default();
+    assert!(
+        error.starts_with(&format!("{}: ", path.display())),
+        "{error}"
     );
 }

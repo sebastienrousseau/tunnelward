@@ -13,6 +13,7 @@ use tunnelward_gateway::{AdminAction, AdminRequest, Gateway};
 
 use crate::config;
 use crate::serve::{Listeners, bind, until_stopped};
+use crate::signal::Stop;
 
 /// Binds every listener, then serves until one fails or a stop is asked.
 pub(crate) async fn run(path: &Path) -> Result<(), String> {
@@ -29,7 +30,8 @@ pub(crate) async fn run(path: &Path) -> Result<(), String> {
     let (actions, asked) = mpsc::channel(4);
     checked.admin.actions = Some(actions);
     let listeners = listeners(&checked.listen, checked.admin).await?;
-    println!("tunnelward gateway: {}", listeners.describe());
+    let stop = Stop::watch();
+    say!("tunnelward gateway: {}", listeners.describe());
     let running = Running {
         path: path.to_owned(),
         gateway: gateway.clone(),
@@ -53,7 +55,7 @@ pub(crate) async fn run(path: &Path) -> Result<(), String> {
             .map(|c| tokio::spawn(crate::control::pull::keep_pulling(c, gateway.clone()))),
     );
     let drain = Duration::from_secs(checked.listen.drain_secs.unwrap_or(30));
-    let stopped = until_stopped(&gateway, listeners, drain).await;
+    let stopped = until_stopped(&gateway, listeners, drain, stop).await;
     tasks.iter().for_each(tokio::task::JoinHandle::abort);
     // A last checkpoint signs everything written.
     if let Some(sink) = &audit {
@@ -113,7 +115,7 @@ fn stamps(files: &[PathBuf]) -> Vec<Option<SystemTime>> {
 async fn admission(gateway: Gateway, admission: Option<Arc<tunnelward_attest::Admission>>) {
     let drained = gateway.set_admission(admission).await;
     if drained.sessions > 0 {
-        println!(
+        say!(
             "tunnelward gateway: drained {} connections admitted with a revoked attestation",
             drained.sessions
         );
@@ -146,7 +148,7 @@ impl Running {
             gateway.clone(),
             checked.gateway.attestation.clone(),
         ));
-        println!("tunnelward gateway: certificates and policy reloaded");
+        say!("tunnelward gateway: certificates and policy reloaded");
         Ok(checked.watched)
     }
 
@@ -176,7 +178,7 @@ impl Running {
         let id = tokio::task::spawn_blocking(move || sink.rotate(key))
             .await
             .map_err(|e| e.to_string())??;
-        println!("tunnelward gateway: audit key rotated to {id}");
+        say!("tunnelward gateway: audit key rotated to {id}");
         Ok(format!("key:{id}"))
     }
 }
@@ -211,7 +213,7 @@ async fn reload(running: Running, watch: Watch, mut asked: mpsc::Receiver<AdminR
                     continue;
                 }
                 seen = now;
-                running.apply().map_err(|e| eprintln!(
+                running.apply().map_err(|e| say_err!(
                     "tunnelward gateway: not reloaded, keeping the running certificates: {e}"
                 )).ok()
             }

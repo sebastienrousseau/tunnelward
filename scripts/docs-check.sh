@@ -13,7 +13,14 @@
 #   3. every alert in the Helm chart's PrometheusRule names a runbook in
 #      docs/runbooks/ that exists, and every runbook has an alert;
 #   4. CHANGELOG.md has a section for every version from the workspace
-#      version down to 0.0.1, newest first (v0.0.28 once lost 0.0.27's).
+#      version down to 0.0.1, newest first (v0.0.28 once lost 0.0.27's),
+#      each headed with the date of its tag where the tag is here, and
+#      each with a link at the foot (they once stopped at 0.0.7);
+#   5. no security or compliance document says a control is planned for
+#      a release that has shipped (the threat model said "planned,
+#      v0.0.37" after v0.0.37 shipped without it);
+#   6. every ADR a built row of the threat model cites is cited in the
+#      compliance mapping too (the mapping missed ADRs 0019 to 0022).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -37,9 +44,27 @@ fi
 
 patch="${version##*.}"
 expected="$(for ((n = patch; n >= 1; n--)); do echo "## [0.0.$n]"; done)"
-if [[ $version == 0.0.* && "$(grep '^## \[' CHANGELOG.md)" != "$expected" ]]; then
+if [[ $version == 0.0.* && "$(grep '^## \[' CHANGELOG.md | sed -E 's/ - [0-9]{4}-[0-9]{2}-[0-9]{2}$//')" != "$expected" ]]; then
   fail "CHANGELOG.md does not have one section per version from $version down to 0.0.1, newest first"
 fi
+for ((n = patch; n >= 1; n--)); do
+  v="0.0.$n"
+  dated="$(git for-each-ref --format='%(creatordate:short)' "refs/tags/v$v")"
+  grep -qE "^## \[${v//./\\.}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md || fail "CHANGELOG.md: ## [$v] has no date"
+  [[ -z $dated ]] || grep -qxF "## [$v] - $dated" CHANGELOG.md || fail "CHANGELOG.md: ## [$v] is not dated $dated, the date of tag v$v"
+  grep -qE "^\[${v//./\\.}\]: https://" CHANGELOG.md || fail "CHANGELOG.md: [$v] has no link at the foot"
+done
+
+while IFS=: read -r file planned; do
+  n="${planned##*.}"
+  ((n <= patch)) && fail "$file says '$planned', but $version has shipped: mark it built or move it"
+done < <(grep -oE 'planned(,| for)? \(?v?0\.0\.[0-9]+' docs/security/*.md docs/compliance/*.md || true)
+
+adrs() { grep -oE 'ADRs? [0-9]{4}(, [0-9]{4})*' | grep -oE '[0-9]{4}' | sort -u; }
+threats=docs/security/THREAT-MODEL.md mapping=docs/compliance/MAPPING.md
+for adr in $(grep -E '^\| .*\| [^|]*[Bb]uilt[^|]*\|$' "$threats" | adrs); do
+  adrs <"$mapping" | grep -qx "$adr" || fail "$threats cites ADR $adr for a built control; $mapping does not map it"
+done
 
 rules=deploy/helm/tunnelward/templates/prometheusrule.yaml
 runbooks=0

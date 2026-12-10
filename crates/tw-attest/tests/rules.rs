@@ -341,6 +341,26 @@ fn a_statement_by_an_unknown_signer_is_invalid() -> Res<()> {
 }
 
 #[test]
+fn a_key_trusted_only_for_another_route_does_not_admit() -> Res<()> {
+    let (signer, other) = (Signer::new()?, Signer::new()?);
+    let mut scoped = rule();
+    scoped.keys = vec![other.key()?.id().to_owned()];
+    let admission = Admission::new(
+        vec![signer.key()?, other.key()?],
+        vec![scoped],
+        Revoked::default(),
+        Limits::default(),
+    );
+    let bundle = signer.statement(60, |_| {})?;
+    let why = reason(&admission, &bundle, None, signer.now)?;
+    assert!(why.contains("not trusted for route mcp/payments"), "{why}");
+    let theirs = other.statement(60, |_| {})?;
+    let admitted = admission.admit(&routes(), Some(&theirs), None, other.now);
+    assert!(matches!(admitted, Ok(Some(_))));
+    Ok(())
+}
+
+#[test]
 fn a_signed_but_broken_statement_is_invalid() -> Res<()> {
     let signer = Signer::new()?;
     let admission = signer.admission(rule())?;
@@ -349,5 +369,37 @@ fn a_signed_but_broken_statement_is_invalid() -> Res<()> {
     assert!(why.contains("counts disagree"), "{why}");
     let undated = signer.statement(60, |v| v["predicate"]["ranAt"] = "yesterday".into())?;
     assert!(reason(&admission, &undated, None, signer.now)?.contains("RFC 3339"));
+    Ok(())
+}
+
+#[test]
+fn a_signed_payload_that_is_not_a_statement_is_unreadable() -> Res<()> {
+    let signer = Signer::new()?;
+    let bundle = signer.sign(b"not json")?;
+    let limits = Limits::default();
+    let err = tunnelward_attest::verify(&bundle, &[signer.key()?], &limits)
+        .err()
+        .ok_or("verified")?;
+    let said = err.to_string();
+    assert!(
+        said.starts_with("not a passmcp statement: unreadable"),
+        "{said}"
+    );
+    Ok(())
+}
+
+#[test]
+fn an_admission_shows_its_rules_and_a_key_its_kind_and_id() -> Res<()> {
+    let signer = Signer::new()?;
+    let admission = signer.admission(rule())?;
+    let routes: Vec<_> = admission.rules().iter().map(|r| r.route.as_str()).collect();
+    assert_eq!(routes, ["mcp/payments"]);
+    let key = signer.key()?;
+    let shown = format!("{key:?}");
+    assert!(
+        shown.starts_with("TrustedKey { kind: \"Ed25519\""),
+        "{shown}"
+    );
+    assert!(shown.contains(key.id()), "{shown}");
     Ok(())
 }

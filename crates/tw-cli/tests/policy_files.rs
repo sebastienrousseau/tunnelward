@@ -213,3 +213,32 @@ fn delegated_calls_are_tested_by_actor_and_subject_kind() -> Res<()> {
     assert!(stdout.contains("5 cases, 1 failed"), "{stdout}");
     Ok(std::fs::remove_dir_all(dir)?)
 }
+
+#[test]
+fn a_risk_over_100_and_evidence_that_is_no_level_are_named() -> Res<()> {
+    let dir = pki_dir("policy-levels")?;
+    let risky = format!("{POLICY}\n[[rules]]\neffect = \"forbid\"\nrisk = 101\n");
+    let (policy, cases) = (
+        write(&dir, "risky.toml", &risky)?,
+        write(&dir, "cases.toml", CASES)?,
+    );
+    let out = tunnelward(&["policy", "test", "--policy", &policy, &cases])?;
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        text(&out.stderr).contains("risk 101: give 0 to 100"),
+        "{}",
+        text(&out.stderr)
+    );
+    let policy = write(&dir, "policy.toml", POLICY)?;
+    let psychic = CASES.replacen("evidence = \"network\"", "evidence = \"psychic\"", 1);
+    let cases = write(&dir, "psychic.toml", &psychic)?;
+    let out = tunnelward(&["policy", "test", "--policy", &policy, &cases])?;
+    assert_eq!(out.status.code(), Some(1));
+    let stdout = text(&out.stdout);
+    assert!(
+        stdout.contains("evidence \"psychic\" is not a level"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("4 cases, 1 failed"), "{stdout}");
+    Ok(std::fs::remove_dir_all(dir)?)
+}

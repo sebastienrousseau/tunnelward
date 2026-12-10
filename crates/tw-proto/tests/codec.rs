@@ -446,3 +446,48 @@ fn a_window_over_the_http2_maximum_is_refused_both_ways() -> TestResult {
     assert!(encode(&accept(max, max), &limits).is_ok());
     Ok(())
 }
+
+#[test]
+fn each_error_says_what_went_wrong() -> TestResult {
+    let limits = Limits::default();
+    let (register, _) = broken_registers().next().ok_or("no broken register")?;
+    let Err(EncodeError::Invalid(invalid)) = encode(&Frame::Register(register), &limits) else {
+        return Err("a broken register encoded".into());
+    };
+    let rule = invalid.to_string();
+    assert!(rule.starts_with("invalid frame: "), "{rule}");
+    let decoded = [
+        (DecodeError::Empty, "empty frame".to_owned()),
+        (
+            DecodeError::TooLarge { len: 9, max: 8 },
+            "frame of 9 bytes is over the 8-byte limit".into(),
+        ),
+        (
+            DecodeError::Cbor("x".into()),
+            "frame is not valid CBOR: x".into(),
+        ),
+        (
+            DecodeError::TrailingBytes(2),
+            "2 bytes after the frame body".into(),
+        ),
+        (DecodeError::Invalid(invalid), rule.clone()),
+    ];
+    for (error, text) in decoded {
+        assert_eq!(error.to_string(), text);
+    }
+    let encoded = [
+        (
+            EncodeError::TooLarge { len: 9, max: 8 },
+            "frame of 9 bytes is over the 8-byte limit".to_owned(),
+        ),
+        (EncodeError::Invalid(invalid), rule),
+        (
+            EncodeError::Cbor("x".into()),
+            "cannot encode frame: x".into(),
+        ),
+    ];
+    for (error, text) in encoded {
+        assert_eq!(error.to_string(), text);
+    }
+    Ok(())
+}

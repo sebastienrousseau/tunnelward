@@ -86,9 +86,9 @@ fn print(report: &Report, json: bool) -> Result<(), Outcome> {
     if json {
         let text =
             serde_json::to_string_pretty(report).map_err(|e| Outcome::Failed(e.to_string()))?;
-        println!("{text}");
+        say!("{text}");
     } else {
-        println!("{report}");
+        say!("{report}");
     }
     Ok(())
 }

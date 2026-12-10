@@ -28,7 +28,8 @@
 
 use serde::Deserialize;
 use tunnelward_connector::{
-    Action, Checks, DEFAULT_MAX_RESULT, Described, OnChange, ResultChecks, StdioBridge,
+    Action, Checks, Credential, DEFAULT_MAX_RESULT, Described, OnChange, Pinned, ResultChecks,
+    StdioBridge,
 };
 use tunnelward_mcp::inspect::Kind;
 
@@ -205,74 +206,63 @@ pub(crate) async fn described(
     }
     .map_err(|e| format!("[register.describe]: {e}"))?;
     let d = described.descriptor();
-    println!("tunnelward connector: serving {} {}", d.name, d.version);
+    say!("tunnelward connector: serving {} {}", d.name, d.version);
     let reported = describe
         .checks
         .judge(&described)
         .map_err(|refused| format!("[register.describe] TW-C010: {refused}"))?;
     for found in reported {
-        eprintln!("tunnelward connector: warning: {found} (ADR 0019)");
+        say_err!("tunnelward connector: warning: {found} (ADR 0019)");
     }
     Ok(described)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn parsed(text: &str) -> Describe {
-        let part: DescribePart = toml::from_str(text).expect("parses");
-        let mut problems = Vec::new();
-        let d = describe(&part, &mut problems);
-        assert_eq!(problems, Vec::<String>::new());
-        d
-    }
-
-    #[test]
-    fn the_checks_default_to_refusing_all_but_links() {
-        let d = parsed("");
-        assert_eq!(d.path, "/mcp");
-        assert_eq!(d.checks, Checks::default());
-        assert_eq!(d.checks.action(Kind::Url), Action::Report);
-        assert_eq!(d.checks.action(Kind::Instruction), Action::Refuse);
-    }
-
-    #[test]
-    fn each_kind_can_be_set() {
-        let d = parsed(
-            "[checks]\nurls = \"allow\"\ninstructions = \"report\"\nhidden_unicode = \"refuse\"",
-        );
-        assert_eq!(d.checks.action(Kind::Url), Action::Allow);
-        assert_eq!(d.checks.action(Kind::Instruction), Action::Report);
-        assert_eq!(d.checks.action(Kind::Encoded), Action::Refuse);
-    }
-
-    #[test]
-    fn the_result_checks_are_on_with_their_own_defaults() {
-        let d = parsed("");
-        assert_eq!(d.results, Some(ResultChecks::default()));
-        let r = parsed("[results]\nmax_bytes = 4096\nurls = \"report\"\nencoded = \"refuse\"");
-        let r = r.results.expect("on");
-        assert_eq!(r.max_bytes(), 4096);
-        assert_eq!(r.checks().action(Kind::Url), Action::Report);
-        assert_eq!(r.checks().action(Kind::Encoded), Action::Refuse);
-        assert_eq!(r.checks().action(Kind::Instruction), Action::Refuse);
-        assert_eq!(r.checks().action(Kind::Name), Action::Allow);
-        assert_eq!(parsed("[results]\nenabled = false").results, None);
-    }
-
-    #[test]
-    fn a_zero_result_limit_or_unknown_key_is_refused() {
-        let part: DescribePart = toml::from_str("[results]\nmax_bytes = 0").expect("parses");
-        let mut problems = Vec::new();
-        let _ = describe(&part, &mut problems);
-        assert_eq!(problems.len(), 1, "{problems:?}");
-        assert!(toml::from_str::<DescribePart>("[results]\nlimit = 1").is_err());
-    }
-
-    #[test]
-    fn an_unknown_kind_or_action_is_refused() {
-        assert!(toml::from_str::<DescribePart>("[checks]\nlinks = \"allow\"").is_err());
-        assert!(toml::from_str::<DescribePart>("[checks]\nurls = \"warn\"").is_err());
+/// [`pinned`] when the file asks to describe the server.
+pub(crate) async fn pinned_any(
+    backend: &crate::backend::Backend,
+    describe: Option<Describe>,
+    credential: Option<&Credential>,
+) -> Result<Option<Pinned>, String> {
+    match describe {
+        Some(d) => pinned(backend, d, credential).await.map(Some),
+        None => Ok(None),
     }
 }
+
+/// The server `backend` serves, described and checked, held to it with
+/// the result checks on unless they are off; their findings printed.
+async fn pinned(
+    backend: &crate::backend::Backend,
+    d: Describe,
+    credential: Option<&Credential>,
+) -> Result<Pinned, String> {
+    let described = described(backend, &d, credential).await?;
+    let pinned = Pinned::with_checks(described, d.on_change, d.checks);
+    let Some(results) = d.results else {
+        return Ok(pinned);
+    };
+    let pinned = pinned.with_results(results);
+    if let Some(findings) = pinned.result_findings() {
+        tokio::spawn(print_findings(findings));
+    }
+    Ok(pinned)
+}
+
+/// Prints every result finding until the connector stops; a lagging
+/// reader skips what it missed.
+async fn print_findings(
+    mut findings: tokio::sync::broadcast::Receiver<tunnelward_connector::ResultFinding>,
+) {
+    use tokio::sync::broadcast::error::RecvError;
+    loop {
+        match findings.recv().await {
+            Ok(found) => say_err!("tunnelward connector: warning: {found} (ADR 0020)"),
+            Err(RecvError::Lagged(_)) => {}
+            Err(RecvError::Closed) => return,
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "describe_tests.rs"]
+mod tests;

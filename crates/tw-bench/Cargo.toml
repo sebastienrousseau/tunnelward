@@ -24,6 +24,7 @@ tunnelward-audit.workspace = true
 tunnelward-connector.workspace = true
 tunnelward-crypto.workspace = true
 tunnelward-gateway.workspace = true
+tunnelward-mcp.workspace = true
 tunnelward-proto.workspace = true
 tunnelward-testpki.workspace = true
 

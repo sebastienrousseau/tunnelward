@@ -157,13 +157,11 @@ fn escape_at(text: &str) -> (Option<Vec<u8>>, usize) {
     (c.map(|c| c.to_string().into_bytes()), 6)
 }
 
-const fn nibble(b: u8) -> Option<u8> {
-    match b {
-        b'0'..=b'9' => Some(b - b'0'),
-        b'a'..=b'f' => Some(b - b'a' + 10),
-        b'A'..=b'F' => Some(b - b'A' + 10),
-        _ => None,
-    }
+/// A hex digit's value; every caller has checked the digits are hex.
+fn nibble(b: u8) -> Option<u8> {
+    char::from(b)
+        .to_digit(16)
+        .and_then(|d| u8::try_from(d).ok())
 }
 
 /// Whether `run` has upper and lower case and a digit, as base64 of
@@ -196,7 +194,7 @@ fn decode(text: &str) -> Option<Vec<u8>> {
     let mut acc = 0_u32;
     let mut bits = 0_u32;
     for b in text.bytes() {
-        acc = (acc << 6) | u32::from(sextet(b)?);
+        acc = (acc << 6) | u32::from(sextet(b));
         bits += 6;
         if bits >= 8 {
             bits -= 8;
@@ -206,14 +204,15 @@ fn decode(text: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-const fn sextet(b: u8) -> Option<u8> {
+/// A base64 or base64url character's value. [`runs`] keeps only those
+/// characters, so the last arm is `/` or `_`.
+const fn sextet(b: u8) -> u8 {
     match b {
-        b'A'..=b'Z' => Some(b - b'A'),
-        b'a'..=b'z' => Some(b - b'a' + 26),
-        b'0'..=b'9' => Some(b - b'0' + 52),
-        b'+' | b'-' => Some(62),
-        b'/' | b'_' => Some(63),
-        _ => None,
+        b'A'..=b'Z' => b - b'A',
+        b'a'..=b'z' => b - b'a' + 26,
+        b'0'..=b'9' => b - b'0' + 52,
+        b'+' | b'-' => 62,
+        _ => 63,
     }
 }
 

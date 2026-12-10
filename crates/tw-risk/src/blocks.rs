@@ -20,11 +20,13 @@ impl Blocks {
         let mut map = self.until.lock().unwrap_or_else(PoisonError::into_inner);
         let now = Instant::now();
         map.retain(|_, end| *end > now);
-        if !map.contains_key(&key) && map.len() >= max.max(1) {
+        let full = !map.contains_key(&key) && map.len() >= max.max(1);
+        let soonest = full.then(|| {
             let soonest = map.iter().min_by_key(|(_, end)| **end);
-            if let Some(k) = soonest.map(|(k, _)| k.clone()) {
-                map.remove(&k);
-            }
+            soonest.map(|(k, _)| k.clone())
+        });
+        if let Some(k) = soonest.flatten() {
+            map.remove(&k);
         }
         map.insert(key, until);
     }
@@ -37,21 +39,5 @@ impl Blocks {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::time::Duration;
-
-    #[test]
-    fn a_block_ends_and_the_soonest_gives_way() {
-        let blocks = Blocks::default();
-        let now = Instant::now();
-        let hour = now + Duration::from_secs(3600);
-        blocks.block("a".into(), hour, 2);
-        blocks.block("b".into(), hour + Duration::from_secs(1), 2);
-        assert!(blocks.is_blocked("a", now));
-        assert!(!blocks.is_blocked("a", hour), "ended");
-        blocks.block("c".into(), hour + Duration::from_secs(2), 2);
-        assert!(!blocks.is_blocked("a", now), "gave way at capacity");
-        assert!(blocks.is_blocked("b", now) && blocks.is_blocked("c", now));
-    }
-}
+#[path = "blocks_tests.rs"]
+mod tests;

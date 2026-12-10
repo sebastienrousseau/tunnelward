@@ -212,3 +212,7 @@ fn failure(verb: &str, path: &str, status: StatusCode, body: &[u8]) -> String {
         .unwrap_or_else(|| String::from_utf8_lossy(&body[..body.len().min(200)]).into_owned());
     format!("{verb} {path}: {status}: {message}")
 }
+
+#[cfg(test)]
+#[path = "kube_tests.rs"]
+mod tests;

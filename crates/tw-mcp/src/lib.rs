@@ -26,8 +26,10 @@
 //! Self-described fields ([`ClientInfo`], a `traceparent` in `_meta`) are
 //! what the client says about itself: evidence, never identity.
 
+pub mod answer;
 pub mod blind;
 mod envelope;
+pub mod headers;
 pub mod inspect;
 
 pub use envelope::{ClientInfo, Envelope, EnvelopeError, Id, Kind, Message, parse};

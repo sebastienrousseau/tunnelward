@@ -9,9 +9,14 @@
 # - the receipt verifiers (ADR 0008) each reach the Rust verifier's
 #   verdict on receipts the Rust gateway side issues
 #   (crates/tw-audit/tests/sdk_receipts.rs);
+# - the answer verifiers (ADR 0023) each reach the verdict of every
+#   answer token vector (crates/tw-mcp/tests/answer_vectors.rs);
 # - the .NET SDK's own Ed25519 and X25519, which .NET lacks, agree with
 #   aws-lc (crates/tw-audit/tests/sdk_ed25519.rs,
-#   crates/tw-crypto/tests/sdk_x25519.rs).
+#   crates/tw-crypto/tests/sdk_x25519.rs);
+# - each SDK's line coverage over those runs (and the TypeScript unit
+#   tests), held to its floors (scripts/sdk-coverage.sh, which measures
+#   .NET in docker on every platform).
 # Needs Node 24.7 or later (node:crypto's ML-KEM and ML-DSA), JDK 25 or
 # later and .NET 10; NODE, JAVA and DOTNET name other binaries. .NET's
 # ML-DSA and ML-KEM need Windows or Linux with OpenSSL 3.5: on macOS the
@@ -48,5 +53,8 @@ fi
 echo "sdk interop: Node $version, Java $jmajor, .NET $dversion"
 NODE="$node" JAVA="$java" DOTNET="$dotnet_pq" cargo test -q --locked -p tunnelward-mcp --test sdk_interop -- --ignored
 NODE="$node" JAVA="$java" DOTNET="$dotnet_pq" cargo test -q --locked -p tunnelward-audit --test sdk_receipts -- --ignored
+NODE="$node" JAVA="$java" DOTNET="$dotnet_pq" cargo test -q --locked -p tunnelward-mcp --test answer_vectors -- --ignored
 DOTNET="$dotnet" cargo test -q --locked -p tunnelward-audit --test sdk_ed25519 -- --ignored
 DOTNET="$dotnet" cargo test -q --locked -p tunnelward-crypto --test sdk_x25519 -- --ignored
+docker info >/dev/null 2>&1 || fail "docker is not running: scripts/sdk-coverage.sh measures .NET in it"
+NODE="$node" JAVA="$java" bash scripts/sdk-coverage.sh

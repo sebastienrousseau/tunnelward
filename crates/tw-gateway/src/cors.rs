@@ -60,8 +60,9 @@ impl CorsRule {
     }
 }
 
-/// The request headers a browser may send: what MCP Streamable HTTP uses.
-const ALLOW_HEADERS: &str = "authorization, content-type, accept, mcp-session-id, mcp-protocol-version, last-event-id, traceparent";
+/// The request headers a browser may send: what MCP Streamable HTTP uses,
+/// up to the 2026-07-28 revision's mirrored `mcp-method` and `mcp-name`.
+const ALLOW_HEADERS: &str = "authorization, content-type, accept, mcp-session-id, mcp-protocol-version, mcp-method, mcp-name, last-event-id, traceparent";
 /// The response headers a page may read.
 const EXPOSE_HEADERS: &str = "mcp-session-id, tw-request-id, tw-error";
 const ALLOW_METHODS: &str = "GET, POST, DELETE, OPTIONS";
@@ -133,30 +134,5 @@ pub(crate) fn decide<B>(rules: &[CorsRule], request: &Request<B>) -> Cors {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rules_cover_paths_on_slash_boundaries() {
-        let rule = CorsRule::new("/mcp", vec![]);
-        assert!(rule.covers("/mcp") && rule.covers("/mcp/x"));
-        assert!(!rule.covers("/mcpx") && !rule.covers("/other"));
-        assert!(CorsRule::new("/", vec![]).covers("/anything"));
-    }
-
-    #[test]
-    fn the_longest_rule_wins() {
-        let rules = [
-            CorsRule::new("/", vec!["https://a".into()]),
-            CorsRule::new("/mcp/private", vec![]),
-        ];
-        assert_eq!(
-            rule(&rules, "/mcp/private/x").map(|r| r.path.as_str()),
-            Some("/mcp/private")
-        );
-        assert_eq!(
-            rule(&rules, "/mcp/public").map(|r| r.path.as_str()),
-            Some("/")
-        );
-    }
-}
+#[path = "cors_tests.rs"]
+mod tests;

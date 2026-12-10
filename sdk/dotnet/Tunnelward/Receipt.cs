@@ -161,24 +161,29 @@ public static class Receipt
         }
     }
 
-    private static byte[] FromBase64Url(string text)
+    private static byte[] FromBase64Url(string text) =>
+        DecodeBase64Url(text) ?? throw new InvalidReceiptException(ReceiptError.Malformed);
+
+    /// <summary>Unpadded base64url, strictly: null for anything else. Shared with <see cref="Answer"/>.</summary>
+    internal static byte[]? DecodeBase64Url(string text)
     {
         foreach (char c in text)
         {
             if (!(char.IsAsciiLetterOrDigit(c) || c == '-' || c == '_'))
             {
-                throw new InvalidReceiptException(ReceiptError.Malformed);
+                return null;
             }
         }
         if (text.Length % 4 == 1)
         {
-            throw new InvalidReceiptException(ReceiptError.Malformed);
+            return null;
         }
         string padded = text.Replace('-', '+').Replace('_', '/') + new string('=', (4 - (text.Length % 4)) % 4);
         return Convert.FromBase64String(padded);
     }
 
-    private static bool CompositeVerify(ReadOnlySpan<byte> publicKey, byte[] message, byte[] signature)
+    /// <summary>Whether <paramref name="signature"/> is a composite one over <paramref name="message"/>. Shared with <see cref="Answer"/>.</summary>
+    internal static bool CompositeVerify(ReadOnlySpan<byte> publicKey, byte[] message, byte[] signature)
     {
         if (publicKey.Length != PublicKeyLength || signature.Length != Ed25519Signature + MlDsa65Signature)
         {

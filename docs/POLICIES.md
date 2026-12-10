@@ -60,6 +60,8 @@ Approved by name:
 | `errno` 0.3 | runtime, through `signal-hook-registry` 1.4.8 | 0.0.23 | restores `errno` when a signal handler returns (signal-hook-registry 1.4.8) |
 | `NuGet/login` action 1.2.0 | release only (`release.yml`'s `nuget` job) | 0.0.32 | NuGet trusted publishing: a short-lived API key from the workflow's OIDC token, so no NuGet key is stored; the same action and pin as the maintainer's pain001 SDK |
 | `axe-core` (npm, MPL-2.0) | CI only: the console's accessibility audit | 0.0.32 | WCAG 2.2 rules in a headless browser; one package with no dependencies, run in the Chrome the runner already has, pinned by its registry integrity hash |
+| `cargo-fuzz` and `libfuzzer-sys` 0.4 | fuzzing only (`fuzz/`, outside the workspace) | portfolio-wide (`~/Code/AGENTS.md` section 6.1) | the fuzz engine for the 8 targets; never a runtime dependency |
+| ClusterFuzzLite actions (`google/clusterfuzzlite`, `v1` at `884713a`) and OSS-Fuzz's `base-builder-rust` image (by digest) | CI only (`cflite.yml`, `.clusterfuzzlite/`) | portfolio-wide (`~/Code/AGENTS.md` section 6.1), adopted 0.0.38 | fuzzes each pull request's changed code with the same targets and seeds |
 
 ## Complexity
 

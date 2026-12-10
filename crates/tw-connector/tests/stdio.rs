@@ -209,6 +209,88 @@ async fn sessions_are_named_ended_and_forgotten() -> Res<()> {
     Ok(())
 }
 
+/// An MCP 2026-07-28 POST: no session, the revision in its header.
+async fn post_stateless(addr: &str, body: &Value) -> Res<(StatusCode, Option<String>, String)> {
+    let request = Request::post("/mcp")
+        .header("content-type", "application/json")
+        .header("mcp-protocol-version", "2026-07-28")
+        .body(Full::new(Bytes::from(body.to_string())))?;
+    let response = send(addr, request).await?;
+    let status = response.status();
+    let session = response
+        .headers()
+        .get("mcp-session-id")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned);
+    let text = response.into_body().collect().await?.to_bytes();
+    Ok((status, session, String::from_utf8_lossy(&text).into_owned()))
+}
+
+/// MCP 2026-07-28 has no `initialize` and no session: each request
+/// stands alone. It gets a process of its own, ended once answered, so
+/// no two clients share a stdio stream or its request ids.
+/// `echo` as MCP 2026-07-28 sends it: the revision and the client's
+/// capabilities in `_meta`.
+fn stateless_echo(id: u32, text: &str) -> Value {
+    let mut call = echo(id, text);
+    call["params"]["_meta"] = json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {},
+    });
+    call
+}
+
+/// A stateless request without the `_meta` the revision requires is
+/// malformed: 400 with -32602, as the HTTP binding asks, and no process
+/// is started for it.
+#[tokio::test]
+async fn a_stateless_request_without_its_meta_is_refused() -> Res<()> {
+    let mut config = StdioConfig::new("/nonexistent/stdio-server", Vec::new());
+    config.max_sessions = 1;
+    let (addr, _) = serve(config).await?;
+    let (status, _, body) = post_stateless(&addr, &echo(1, "x")).await?;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    let answer: Value = serde_json::from_str(&body)?;
+    assert_eq!(answer["error"]["code"], -32602, "{body}");
+    assert_eq!(answer["id"], 1, "{body}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_stateless_request_gets_a_process_of_its_own() -> Res<()> {
+    let (addr, bridge) = bridge().await?;
+    let (status, session, body) = post_stateless(&addr, &stateless_echo(1, "hello")).await?;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.contains("hello"), "{body}");
+    assert_eq!(session, None, "no session is opened");
+    assert_eq!(bridge.sessions(), 0, "its process is ended");
+
+    let (first, second) = (stateless_echo(1, "first"), stateless_echo(1, "second"));
+    let (a, b) = tokio::join!(
+        post_stateless(&addr, &first),
+        post_stateless(&addr, &second)
+    );
+    let (a, b) = (a?.2, b?.2);
+    assert!(a.contains("first") && !a.contains("second"), "{a}");
+    assert!(b.contains("second") && !b.contains("first"), "{b}");
+
+    let get = Request::get("/mcp")
+        .header("accept", "text/event-stream")
+        .header("mcp-protocol-version", "2026-07-28")
+        .body(Full::new(Bytes::new()))?;
+    assert_eq!(
+        send(&addr, get).await?.status(),
+        StatusCode::METHOD_NOT_ALLOWED,
+        "the revision has no server stream"
+    );
+    assert_eq!(
+        post(&addr, None, &echo(2, "x")).await?.0,
+        StatusCode::BAD_REQUEST,
+        "an earlier client still needs a session"
+    );
+    Ok(())
+}
+
 #[tokio::test]
 async fn the_session_limit_and_a_server_that_will_not_start() -> Res<()> {
     let mut one = StdioConfig::new(echo_server()?.to_string_lossy(), Vec::new());

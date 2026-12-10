@@ -277,3 +277,7 @@ fn matches(slots: &[Slot], words: &[String]) -> bool {
         .is_some_and(|w| slot.words.contains(&w.as_str()));
     (takes && matches(rest, &words[1..])) || (slot.optional && matches(rest, words))
 }
+
+#[cfg(test)]
+#[path = "phrases_tests.rs"]
+mod tests;

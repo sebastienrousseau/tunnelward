@@ -5,7 +5,9 @@
 //! Unix socket; the first `FetchX509SVID` stream gets the frames a test
 //! sends through [`Feed`], later ones are told the agent is unavailable.
 //! [`start_refusing`] first refuses a number of requests, as SPIRE does
-//! until it has the workload's registration entry.
+//! until it has the workload's registration entry; [`start_failing`]
+//! resets its stream when the test drops the feed, as a crashing agent
+//! does.
 
 use std::convert::Infallible;
 use std::path::PathBuf;
@@ -106,37 +108,90 @@ pub fn start() -> std::io::Result<(PathBuf, Feed)> {
 ///
 /// The socket cannot be bound.
 pub fn start_refusing(refusals: u32) -> std::io::Result<(PathBuf, Feed)> {
+    let (path, listener) = bind()?;
+    let (feed, rx) = mpsc::channel(16);
+    let first = Arc::new(Mutex::new(Some(rx)));
+    let refusals = Arc::new(Mutex::new(refusals));
+    serve(listener, move |req| {
+        let refuse = {
+            let mut left = refusals.lock().unwrap_or_else(PoisonError::into_inner);
+            left.checked_sub(1).map(|n| *left = n).is_some()
+        };
+        if refuse {
+            refused()
+        } else {
+            let rx = first.lock().unwrap_or_else(PoisonError::into_inner).take();
+            answer(&req, rx)
+        }
+    });
+    Ok((path, feed))
+}
+
+/// A fresh socket for an agent: its path, and the listener on it.
+fn bind() -> std::io::Result<(PathBuf, UnixListener)> {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
     let path = std::env::temp_dir().join(format!("tw-agent-{}-{n}.sock", std::process::id()));
     let _stale = std::fs::remove_file(&path);
     let listener = UnixListener::bind(&path)?;
-    let (feed, rx) = mpsc::channel(16);
-    let first = Arc::new(Mutex::new(Some(rx)));
-    let refusals = Arc::new(Mutex::new(refusals));
+    Ok((path, listener))
+}
+
+/// Serves HTTP/2 on every connection to `listener`, each request
+/// answered by `respond`.
+fn serve<B>(
+    listener: UnixListener,
+    respond: impl Fn(Request<Incoming>) -> Response<B> + Clone + Send + Sync + 'static,
+) where
+    B: Body<Data = Bytes> + Send + 'static,
+    B::Error: Into<Box<dyn std::error::Error + Send + Sync>>,
+{
     tokio::spawn(async move {
         while let Ok((stream, _)) = listener.accept().await {
-            let (first, refusals) = (first.clone(), refusals.clone());
-            let service = service_fn(move |req: Request<Incoming>| {
-                let refuse = {
-                    let mut left = refusals.lock().unwrap_or_else(PoisonError::into_inner);
-                    left.checked_sub(1).map(|n| *left = n).is_some()
-                };
-                let response = if refuse {
-                    refused()
-                } else {
-                    let rx = first.lock().unwrap_or_else(PoisonError::into_inner).take();
-                    answer(&req, rx)
-                };
-                std::future::ready(Ok::<_, Infallible>(response))
-            });
+            let respond = respond.clone();
+            let service =
+                service_fn(move |req| std::future::ready(Ok::<_, Infallible>(respond(req))));
             let builder = hyper::server::conn::http2::Builder::new(TokioExecutor::new());
-            tokio::spawn(async move {
-                let _done = builder
-                    .serve_connection(TokioIo::new(stream), service)
-                    .await;
-            });
+            tokio::spawn(builder.serve_connection(TokioIo::new(stream), service));
         }
+    });
+}
+
+/// A response body fed from a channel that fails, instead of ending,
+/// once the channel closes.
+struct Failing(mpsc::Receiver<Frame<Bytes>>);
+
+impl Body for Failing {
+    type Data = Bytes;
+    type Error = std::io::Error;
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, std::io::Error>>> {
+        self.0
+            .poll_recv(cx)
+            .map(|f| Some(f.ok_or_else(|| std::io::Error::other("the agent failed"))))
+    }
+}
+
+/// Starts an agent whose first stream sends what the feed sends, then
+/// fails when the feed is dropped, so the client sees the stream reset
+/// as when an agent crashes. Its socket's path, and the feed.
+///
+/// # Errors
+///
+/// The socket cannot be bound.
+pub fn start_failing() -> std::io::Result<(PathBuf, Feed)> {
+    let (path, listener) = bind()?;
+    let (feed, rx) = mpsc::channel(16);
+    let first = Arc::new(Mutex::new(Some(rx)));
+    serve(listener, move |_| {
+        let rx = first.lock().unwrap_or_else(PoisonError::into_inner).take();
+        // A later stream gets a closed channel, so it fails at once.
+        let mut response = Response::new(Failing(rx.unwrap_or_else(|| mpsc::channel(1).1)));
+        let grpc = HeaderValue::from_static("application/grpc");
+        response.headers_mut().insert("content-type", grpc);
+        response
     });
     Ok((path, feed))
 }

@@ -20,6 +20,7 @@
 //! with jittered backoff, follows DNS, reports [`ConnectorEvent`]s, and
 //! shuts down gracefully.
 
+mod answers;
 mod backoff;
 mod blind;
 mod checks;
@@ -36,6 +37,7 @@ mod stdio;
 mod supervisor;
 mod tools;
 
+pub use answers::AnswerSigner;
 pub use backoff::Backoff;
 pub use blind::Blind;
 pub use checks::{Action, Checks, Refused, ToolFinding};

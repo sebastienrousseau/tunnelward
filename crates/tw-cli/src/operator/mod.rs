@@ -8,6 +8,8 @@
 //! In a pod it uses its service account; elsewhere, give `--server`,
 //! `--token-file` and `--ca`. The manifests are in `deploy/operator`.
 
+#[cfg(test)]
+pub(crate) mod fake_api;
 mod kube;
 mod model;
 mod plan;
@@ -50,11 +52,19 @@ pub(crate) fn command(args: &[String]) -> Result<(), Outcome> {
     if let Some(secs) = args.parsed::<u64>("every-secs")? {
         operator.every = Duration::from_secs(secs.clamp(1, 3600));
     }
-    println!(
-        "tunnelward operator: watching namespace {}",
-        operator.namespace
-    );
-    runtime()?.block_on(operator.run());
+    // Applies are server-side and idempotent: a pass cut short is redone
+    // by the next operator to start.
+    runtime()?.block_on(async {
+        let stop = crate::signal::Stop::watch();
+        say!(
+            "tunnelward operator: watching namespace {}",
+            operator.namespace
+        );
+        tokio::select! {
+            () = operator.run() => {}
+            () = stop.asked() => say!("tunnelward operator: stopped"),
+        }
+    });
     Ok(())
 }
 
@@ -78,3 +88,7 @@ fn in_cluster_namespace() -> Result<String, String> {
         .map(|ns| ns.trim().to_owned())
         .map_err(|e| format!("{file}: {e}; give --namespace"))
 }
+
+#[cfg(test)]
+#[path = "mod_tests.rs"]
+mod tests;

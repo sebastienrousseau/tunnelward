@@ -59,6 +59,30 @@ fn initialize_declares_the_client_and_meta_carries_a_traceparent() -> Res {
 fn client_info_counts_only_on_initialize() -> Res {
     let body = br#"{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"clientInfo":{"name":"x","version":"1"}}}"#;
     assert_eq!(parse(body)?.messages[0].client, None);
+    let unversioned =
+        br#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"x"}}}"#;
+    assert_eq!(parse(unversioned)?.messages[0].client, None);
+    Ok(())
+}
+
+/// MCP 2026-07-28 has no `initialize`: every request may name its
+/// client in `_meta`, and that counts on any method.
+#[test]
+fn a_stateless_request_names_its_client_in_meta() -> Res {
+    let body = br#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo","_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"claude-ai","version":"2.0"}}}}"#;
+    let declared = ClientInfo {
+        name: "claude-ai".into(),
+        version: "2.0".into(),
+    };
+    assert_eq!(parse(body)?.messages[0].client.as_ref(), Some(&declared));
+    let notification = br#"{"jsonrpc":"2.0","method":"notifications/x","params":{"_meta":{"io.modelcontextprotocol/clientInfo":{"name":"y","version":"1"}}}}"#;
+    assert_eq!(
+        parse(notification)?.messages[0]
+            .client
+            .as_ref()
+            .map(|c| c.name.as_str()),
+        Some("y")
+    );
     Ok(())
 }
 
@@ -170,6 +194,39 @@ fn limits_are_enforced() {
         "m".repeat(257)
     );
     assert_eq!(parse(long.as_bytes()), Err(EnvelopeError::FieldTooLong));
+}
+
+#[test]
+fn each_refusal_says_what_went_wrong() {
+    let said = [
+        (
+            EnvelopeError::TooLarge(9),
+            format!("body of 9 bytes is over {MAX_BODY}"),
+        ),
+        (
+            EnvelopeError::Json("x".into()),
+            "not a JSON-RPC body: x".into(),
+        ),
+        (
+            EnvelopeError::NotJsonRpc,
+            "a message lacks \"jsonrpc\": \"2.0\"".into(),
+        ),
+        (
+            EnvelopeError::Shape,
+            "a message is neither request, notification nor response".into(),
+        ),
+        (
+            EnvelopeError::Batch(0),
+            format!("a batch of 0 messages (1 to {MAX_BATCH} allowed)"),
+        ),
+        (
+            EnvelopeError::FieldTooLong,
+            "a method, tool or client field is over 256 bytes".into(),
+        ),
+    ];
+    for (error, text) in said {
+        assert_eq!(error.to_string(), text);
+    }
 }
 
 #[test]
