@@ -1,8 +1,11 @@
-# Line coverage floor per crate, in percent, read by scripts/coverage.sh.
+# Coverage floors in percent. Per crate, read by scripts/coverage.sh:
+# the line floor, then the region floor (regions show the `?` refusals
+# line coverage hides, plan F49). Per TypeScript SDK package, read by
+# scripts/sdk-coverage.sh: the line floor.
 # Each is 0.2 below the value measured on 2026-12-09 (100 stays 100),
 # test code excluded: timing-dependent
 # paths move a crate by 0.1 between runs. A floor may only rise.
-# Targets (plan D28): libraries 100, tw-cli and tw-connector 95.
+# Target (plan D29): every crate and package above 90%.
 # Lines no test can reach, so short of 100 for good:
 # - tw-proto codec.rs: the CBOR encoder's allocation failure.
 # - tw-crypto: aws-lc failing to generate (composite.rs Ed25519 and
@@ -22,19 +25,23 @@
 #   failing, which does not wait for the server (workload.rs).
 # - tw-testpki: the fake agent's accept loop ending, which needs
 #   accept() to fail.
+# - sdk/typescript/receipt: receipt.ts's catch for a key node:crypto
+#   cannot read; no key of the right length makes it throw.
 # - tw-conformance: encoding a fixed frame failing, the gateway
 #   agreeing to tw/1 when it was not offered (rustls refuses that), and
 #   a TLS configuration the test PKI cannot fail to build.
-tw-attest 99.6
-tw-audit 97.6
-tw-cli 90.1
-tw-conformance 94.5
-tw-connector 90.2
-tw-crypto 95.9
-tw-gateway 91.8
-tw-identity 98.2
-tw-mcp 99.6
-tw-policy 100.0
-tw-proto 98.8
-tw-risk 100.0
-tw-testpki 99.2
+tw-attest 99.6 98.4
+tw-audit 97.6 93.9
+tw-cli 90.1 84.2
+tw-conformance 94.5 91.5
+tw-connector 90.2 89.6
+tw-crypto 95.9 90.3
+tw-gateway 91.8 89.4
+tw-identity 98.2 93.4
+tw-mcp 99.8 98.4
+tw-policy 100.0 100.0
+tw-proto 98.8 97.3
+tw-risk 100.0 100.0
+tw-testpki 99.2 97.3
+sdk/typescript/blind 100.0
+sdk/typescript/receipt 98.6
