@@ -110,14 +110,18 @@ java_sdk() {
   local agent cli wrapper="$out/jacoco/java" classes="$out/jacoco/classes"
   agent="$(jar "org.jacoco.agent/$jacoco_version/org.jacoco.agent-$jacoco_version-runtime.jar" "$jacoco_agent")"
   cli="$(jar "org.jacoco.cli/$jacoco_version/org.jacoco.cli-$jacoco_version-nodeps.jar" "$jacoco_cli")"
-  printf '#!/usr/bin/env bash\nexec %q -javaagent:%q=destfile=%q,append=true,classdumpdir=%q "$@"\n' \
+  # Only the SDK's classes: the source launcher compiles with javac,
+  # whose classes would be counted too.
+  printf '#!/usr/bin/env bash\nexec %q -javaagent:%q=destfile=%q,append=true,includes=io.github.sebastienrousseau.tunnelward.*,classdumpdir=%q "$@"\n' \
     "$java" "$agent" "$out/jacoco/jacoco.exec" "$out/jacoco/dump" >"$wrapper"
   chmod +x "$wrapper"
   step env JAVA="$wrapper" cargo test -q --locked -p tunnelward-mcp --test sdk_interop -- --ignored the_java
   step env JAVA="$wrapper" cargo test -q --locked -p tunnelward-audit --test sdk_receipts -- --ignored the_java
-  # The SDK's classes, not the Interop drivers, which are test code.
+  # The SDK's classes, not the Interop drivers, which are test code. The
+  # path is anchored at the dump: a checkout's own path may hold
+  # /tunnelward/ (CI's does).
   mkdir -p "$classes"
-  find "$out/jacoco/dump" -path '*/tunnelward/*' -name '*.class' ! -name 'Interop.*' -exec cp {} "$classes/" \;
+  find "$out/jacoco/dump/io/github/sebastienrousseau/tunnelward" -name '*.class' ! -name 'Interop.*' -exec cp {} "$classes/" \;
   step "$java" -jar "$cli" report "$out/jacoco/jacoco.exec" --classfiles "$classes" \
     --sourcefiles sdk/java/blind/src/main/java --sourcefiles sdk/java/receipt/src/main/java \
     --xml "$out/jacoco/report.xml"
