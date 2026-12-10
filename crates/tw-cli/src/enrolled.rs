@@ -176,7 +176,7 @@ async fn first(enrol: &Enrol, spiffe_id: &str) -> Result<Held, String> {
         Some(held) => match renew(enrol, spiffe_id, &held).await {
             Ok(next) => next,
             Err(e) => {
-                println!("tunnelward connector: {e}; using the kept SVID meanwhile");
+                say!("tunnelward connector: {e}; using the kept SVID meanwhile");
                 return Ok(held);
             }
         },
@@ -207,7 +207,7 @@ async fn keep(enrol: Enrol, spiffe_id: String, mut held: Held, rotating: Arc<Rot
         match renew_and_apply(&enrol, &spiffe_id, &held, &rotating).await {
             Ok(next) => held = next,
             Err(e) => {
-                println!("tunnelward connector: {e}; trying again in {RETRY:?}");
+                say!("tunnelward connector: {e}; trying again in {RETRY:?}");
                 tokio::time::sleep(RETRY).await;
             }
         }
@@ -225,7 +225,7 @@ async fn renew_and_apply(
     claims_its_certificate(&id, spiffe_id)?;
     save(&enrol.state_dir, &next)?;
     rotating.set(id).map_err(|e| e.to_string())?;
-    println!("tunnelward connector: SVID for {spiffe_id} renewed");
+    say!("tunnelward connector: SVID for {spiffe_id} renewed");
     Ok(next)
 }
 

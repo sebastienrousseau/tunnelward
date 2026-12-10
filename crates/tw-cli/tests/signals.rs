@@ -127,3 +127,36 @@ fn a_terminated_connector_stops_cleanly_and_exits_0() -> Res<()> {
     assert!(pair.connector.0.wait()?.success(), "exit status");
     Ok(std::fs::remove_dir_all(dir)?)
 }
+
+/// A reader that left must not make the gateway panic: a closed stdout
+/// is the reader's business, so it still stops cleanly on SIGTERM.
+#[test]
+fn a_gateway_whose_stdout_reader_left_still_stops_cleanly() -> Res<()> {
+    use std::io::{BufRead, BufReader};
+    use std::process::Stdio;
+    let dir = pki_dir("closed-stdout")?;
+    let file = gateway_file(&dir, "127.0.0.1:0", "127.0.0.1:0")?;
+    let mut child = Running(
+        Command::new(env!("CARGO_BIN_EXE_tunnelward"))
+            .args(["gateway", "--config", &file.to_string_lossy()])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?,
+    );
+    let mut first = String::new();
+    BufReader::new(child.0.stdout.take().ok_or("no stdout")?).read_line(&mut first)?;
+    assert!(first.contains("connectors on"), "{first}");
+    // The reader is gone; the next line the gateway prints meets a closed pipe.
+    terminate(&child)?;
+    let status = child.0.wait()?;
+    let mut errors = String::new();
+    child
+        .0
+        .stderr
+        .take()
+        .ok_or("no stderr")?
+        .read_to_string(&mut errors)?;
+    assert!(!errors.contains("panicked"), "{errors}");
+    assert!(status.success(), "{status:?}: {errors}");
+    Ok(())
+}

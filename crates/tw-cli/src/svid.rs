@@ -120,11 +120,11 @@ async fn watch_files(
         let loaded = from_files(&cert, &key, &spiffe_id)
             .and_then(|id| rotating.set(id).map_err(|e| format!("[identity]: {e}")));
         match loaded {
-            Ok(()) => println!(
+            Ok(()) => say!(
                 "tunnelward connector: certificate reloaded from {}",
                 cert.display()
             ),
-            Err(e) => println!("tunnelward connector: kept the current certificate: {e}"),
+            Err(e) => say!("tunnelward connector: kept the current certificate: {e}"),
         }
     }
 }
@@ -220,7 +220,7 @@ mod workload {
                     apply(&svids, &spiffe_id, &rotating);
                 }
                 Err(e) => {
-                    println!("tunnelward connector: Workload API: {e}; reconnecting in {wait:?}");
+                    say!("tunnelward connector: Workload API: {e}; reconnecting in {wait:?}");
                     stream = reconnect(&socket, &mut wait).await;
                 }
             }
@@ -231,8 +231,8 @@ mod workload {
         let set =
             choose(svids, spiffe_id).and_then(|id| rotating.set(id).map_err(|e| e.to_string()));
         match set {
-            Ok(()) => println!("tunnelward connector: SVID for {spiffe_id} rotated"),
-            Err(e) => println!("tunnelward connector: kept the current SVID: {e}"),
+            Ok(()) => say!("tunnelward connector: SVID for {spiffe_id} rotated"),
+            Err(e) => say!("tunnelward connector: kept the current SVID: {e}"),
         }
     }
 

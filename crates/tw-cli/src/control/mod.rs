@@ -30,7 +30,7 @@ pub(crate) fn command(args: &[String]) -> Result<(), Outcome> {
             .get("out")
             .ok_or_else(|| UsageError("control keygen needs '--out <file>'".into()))?;
         let public = crate::providers::keygen(Path::new(out)).map_err(Outcome::Failed)?;
-        println!("{out}: signing key; gateways trust {}", public.display());
+        say!("{out}: signing key; gateways trust {}", public.display());
         return Ok(());
     }
     let args = Args::parse(args, &["config"])?;
@@ -64,7 +64,7 @@ async fn run(path: &Path) -> Result<(), String> {
     });
     let api = server::bind(checked.api).await?;
     let fleet = server::bind(checked.fleet).await?;
-    println!(
+    say!(
         "tunnelward control: operators on {}, gateways on {}",
         addr(&api),
         addr(&fleet)

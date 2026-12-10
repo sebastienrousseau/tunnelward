@@ -50,7 +50,7 @@ impl Operator {
     pub(crate) async fn run(mut self) {
         loop {
             if let Err(e) = self.pass().await {
-                eprintln!("tunnelward operator: {e}");
+                say_err!("tunnelward operator: {e}");
             }
             tokio::time::sleep(self.every).await;
         }
@@ -98,7 +98,7 @@ impl Operator {
             .filter_map(|item| {
                 serde_json::from_value(item)
                     .map_err(|e| {
-                        eprintln!("tunnelward operator: a {plural} item does not parse: {e}");
+                        say_err!("tunnelward operator: a {plural} item does not parse: {e}");
                     })
                     .ok()
             })
@@ -144,7 +144,7 @@ impl Operator {
         for (at, object) in objects(gateway, files, &self.namespace, &self.image) {
             self.kube.apply(&at, &object).await?;
         }
-        println!(
+        say!(
             "tunnelward operator: applied gateway {} ({})",
             gateway.metadata.name,
             &digest[..12]
@@ -186,7 +186,7 @@ impl Operator {
             Ok(()) => {
                 self.written.insert(status.path, status.status);
             }
-            Err(e) => eprintln!("tunnelward operator: {e}"),
+            Err(e) => say_err!("tunnelward operator: {e}"),
         }
     }
 }

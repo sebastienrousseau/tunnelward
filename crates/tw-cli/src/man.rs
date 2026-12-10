@@ -143,7 +143,7 @@ pub(crate) fn command(args: &[String]) -> Result<(), crate::Outcome> {
     if !args.is_empty() {
         return Err(crate::args::UsageError("usage: tunnelward man".into()).into());
     }
-    print!(
+    show!(
         "{}",
         page(&Usage::parse(crate::USAGE), env!("CARGO_PKG_VERSION"))
     );

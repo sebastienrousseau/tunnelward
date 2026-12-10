@@ -45,7 +45,7 @@ fn check_tools(path: &str, text: &str) -> Result<(), Outcome> {
         ))
     })?;
     let (report, refused) = check(&tools).map_err(Outcome::Failed)?;
-    print!("{report}");
+    show!("{report}");
     if refused == 0 {
         Ok(())
     } else {
@@ -63,7 +63,7 @@ fn check_results(path: &str, text: &str) -> Result<(), Outcome> {
         )));
     }
     let (report, withheld) = judge_results(&found);
-    print!("{report}");
+    show!("{report}");
     if withheld == 0 {
         Ok(())
     } else {

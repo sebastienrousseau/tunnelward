@@ -32,7 +32,7 @@ pub(crate) fn command(args: &[String]) -> Result<(), Outcome> {
         .ok_or_else(|| UsageError("crypto report needs '--admin <addr>'".into()))?;
     let token = std::env::var("TUNNELWARD_ADMIN_TOKEN").ok();
     let inventory = fetch(admin, token.as_deref()).map_err(Outcome::Failed)?;
-    print!("{}", report(&inventory).map_err(Outcome::Failed)?);
+    show!("{}", report(&inventory).map_err(Outcome::Failed)?);
     Ok(())
 }
 

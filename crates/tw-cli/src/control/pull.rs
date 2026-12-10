@@ -125,14 +125,15 @@ pub(crate) async fn keep_pulling(puller: Puller, gateway: Gateway) {
                 gateway.set_policy(Some(Arc::new(policy)));
                 have = bundle.version;
                 last_error = None;
-                println!(
+                say!(
                     "tunnelward gateway: policy bundle {} from {} applied",
-                    bundle.version, bundle.publisher
+                    bundle.version,
+                    bundle.publisher
                 );
             }
             Ok(None) => last_error = None,
             Err(e) if last_error.as_ref() != Some(&e) => {
-                eprintln!("tunnelward gateway: control: {e}; keeping the running policy");
+                say_err!("tunnelward gateway: control: {e}; keeping the running policy");
                 last_error = Some(e);
             }
             Err(_) => {}

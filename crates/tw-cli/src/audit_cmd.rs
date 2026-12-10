@@ -53,7 +53,7 @@ fn flags(subcommand: Option<&str>) -> &'static [&'static str] {
 fn keygen(args: &Args) -> Result<(), Outcome> {
     let out = args.get("out").ok_or_else(usage)?;
     let (public, pseudonym) = audit::keygen(Path::new(out)).map_err(Outcome::Failed)?;
-    println!("{out}\n{}\n{}", public.display(), pseudonym.display());
+    say!("{out}\n{}\n{}", public.display(), pseudonym.display());
     Ok(())
 }
 
@@ -68,7 +68,7 @@ fn keys(args: &Args) -> Result<Vec<Vec<u8>>, Outcome> {
 
 fn verify(args: &Args, log: &str) -> Result<(), Outcome> {
     let report = audit::verify_log(Path::new(log), &key_paths(args)?).map_err(Outcome::Failed)?;
-    println!("{report}");
+    say!("{report}");
     Ok(())
 }
 
@@ -130,13 +130,13 @@ fn search(args: &Args, log: &str) -> Result<(), Outcome> {
     let query = query(args)?;
     let found = search::search(Path::new(log), &keys(args)?, &query).map_err(Outcome::Failed)?;
     for hit in &found.hits {
-        println!("{}", hit_json(hit));
+        say!("{}", hit_json(hit));
     }
     let signed = found
         .report
         .signed_through
         .map_or_else(|| "nothing".to_owned(), |s| format!("seq {s}"));
-    eprintln!(
+    say_err!(
         "{log}: verifies, signed through {signed}; {} matched, newest {} shown",
         found.matched,
         found.hits.len()
@@ -159,7 +159,7 @@ fn dispute(args: &Args, log: &str) -> Result<(), Outcome> {
     let checked = dispute::check(&bundle, &keys).map_err(Outcome::Failed)?;
     let text = serde_json::to_string_pretty(&bundle).map_err(|e| Outcome::Failed(e.to_string()))?;
     write_new(Path::new(out), &text).map_err(Outcome::Failed)?;
-    println!(
+    say!(
         "{out}: request {request}, line seq {}, signed by the checkpoint at seq {} (key {}){}",
         checked.seq,
         checked.checkpoint_seq,
@@ -211,7 +211,7 @@ fn dispute_verify(args: &Args, bundle: &str) -> Result<(), Outcome> {
         "receipt": checked.receipt.is_some(),
         "entry": checked.entry,
     });
-    println!(
+    say!(
         "{}",
         serde_json::to_string_pretty(&proof).unwrap_or_default()
     );

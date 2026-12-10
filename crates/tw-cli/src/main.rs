@@ -3,6 +3,8 @@
 
 //! The `tunnelward` command-line tool.
 
+#[macro_use]
+mod say;
 mod agents;
 mod approval;
 mod args;
@@ -227,7 +229,7 @@ fn config_check(args: &[String]) -> Result<(), Outcome> {
     }
     let path = Path::new(path);
     check_file(path)?;
-    println!("{}: ok", path.display());
+    say!("{}: ok", path.display());
     Ok(())
 }
 
@@ -235,7 +237,7 @@ fn doctor(args: &[String]) -> Result<(), Outcome> {
     let args = Args::parse(args, &["config"])?;
     let findings = doctor::run(args.get("config").map(Path::new));
     for f in &findings {
-        println!("{} {}", if f.ok { "ok  " } else { "FAIL" }, f.what);
+        say!("{} {}", if f.ok { "ok  " } else { "FAIL" }, f.what);
     }
     let failed = findings.iter().filter(|f| !f.ok).count();
     if failed == 0 {
@@ -262,7 +264,7 @@ fn providers_usage() -> UsageError {
 fn providers_keygen(args: &Args) -> Result<(), Outcome> {
     let out = args.get("out").ok_or_else(providers_usage)?;
     let public = providers::keygen(Path::new(out)).map_err(Outcome::Failed)?;
-    println!("{out}\n{}", public.display());
+    say!("{out}\n{}", public.display());
     Ok(())
 }
 
@@ -276,14 +278,14 @@ fn providers_build(args: &Args) -> Result<(), Outcome> {
         .block_on(providers::build(version, roots))
         .map_err(Outcome::Failed)?;
     std::fs::write(out, snapshot).map_err(|e| Outcome::Failed(format!("{out}: {e}")))?;
-    println!("{out}: version {version}");
+    say!("{out}: version {version}");
     Ok(())
 }
 
 fn providers_sign(args: &Args, snapshot: &str) -> Result<(), Outcome> {
     let key = args.get("key").ok_or_else(providers_usage)?;
     let sig = providers::sign(Path::new(key), Path::new(snapshot)).map_err(Outcome::Failed)?;
-    println!("{}", sig.display());
+    say!("{}", sig.display());
     Ok(())
 }
 
@@ -318,7 +320,7 @@ fn enrol_ca(args: &Args) -> Result<(), Outcome> {
     let name = args.get("name").unwrap_or("Tunnelward enrolment CA");
     let days = args.parsed("days")?.unwrap_or(3650);
     enrol::make_ca(Path::new(cert), Path::new(key), name, days).map_err(Outcome::Failed)?;
-    println!("enrolment CA written; name both files in [enrolment] ca_cert and ca_key");
+    say!("enrolment CA written; name both files in [enrolment] ca_cert and ca_key");
     Ok(())
 }
 
@@ -332,7 +334,7 @@ fn enrol_target(args: &Args) -> Result<(&Path, &str), UsageError> {
 fn enrol_token(args: &Args) -> Result<(), Outcome> {
     let (config, id) = enrol_target(args)?;
     let ttl = std::time::Duration::from_secs(args.parsed("ttl-secs")?.unwrap_or(3600));
-    println!(
+    say!(
         "{}",
         enrol::token(config, id, ttl).map_err(Outcome::Failed)?
     );
@@ -342,7 +344,7 @@ fn enrol_token(args: &Args) -> Result<(), Outcome> {
 fn enrol_revoke(args: &Args) -> Result<(), Outcome> {
     let (config, id) = enrol_target(args)?;
     if enrol::revoke(config, id).map_err(Outcome::Failed)? {
-        println!("{id}: revoked; its SVID lapses when it expires");
+        say!("{id}: revoked; its SVID lapses when it expires");
         Ok(())
     } else {
         Err(Outcome::Failed(format!("{id} is not enrolled")))
@@ -360,7 +362,7 @@ fn policy(args: &[String]) -> Result<(), Outcome> {
     }
     let (report, passed) =
         policy::test(Path::new(file), Path::new(cases)).map_err(Outcome::Failed)?;
-    println!("{report}");
+    say!("{report}");
     passed
         .then_some(())
         .ok_or_else(|| Outcome::Failed("a policy case failed".into()))
@@ -376,7 +378,7 @@ fn receipt(args: &[String]) -> Result<(), Outcome> {
         return Err(usage().into());
     }
     let fields = audit::verify_receipt(Path::new(key), receipt).map_err(Outcome::Failed)?;
-    println!("{fields}");
+    say!("{fields}");
     Ok(())
 }
 
@@ -408,7 +410,7 @@ fn attest(args: &[String]) -> Result<(), Outcome> {
     }
     let check = attest_check(&args)?;
     let report = attest::verify(Path::new(bundle), &check).map_err(Outcome::Failed)?;
-    println!("{report}");
+    say!("{report}");
     Ok(())
 }
 
@@ -417,11 +419,11 @@ type Command = fn(&[String]) -> Result<(), Outcome>;
 /// Every command, by the names that call it.
 const COMMANDS: [(&[&str], Command); 21] = [
     (&["-h", "--help"], |_| {
-        print!("{USAGE}");
+        show!("{USAGE}");
         Ok(())
     }),
     (&["-V", "--version"], |_| {
-        println!("tunnelward {}", env!("CARGO_PKG_VERSION"));
+        say!("tunnelward {}", env!("CARGO_PKG_VERSION"));
         Ok(())
     }),
     (&["dev"], dev),
@@ -475,11 +477,11 @@ fn main() -> ExitCode {
     match dispatch(&args) {
         Outcome::Done => ExitCode::SUCCESS,
         Outcome::Failed(message) => {
-            eprintln!("error: {message}");
+            say_err!("error: {message}");
             ExitCode::FAILURE
         }
         Outcome::Usage(UsageError(message)) => {
-            eprintln!("error: {message}\n\n{USAGE}");
+            say_err!("error: {message}\n\n{USAGE}");
             ExitCode::from(USAGE_ERROR)
         }
     }

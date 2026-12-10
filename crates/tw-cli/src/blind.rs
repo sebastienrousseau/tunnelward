@@ -74,7 +74,7 @@ pub(crate) fn command(args: &[String]) -> Result<(), Outcome> {
         .get("out")
         .ok_or_else(|| UsageError("blind keygen needs '--out <file>'".into()))?;
     let public = keygen(Path::new(out)).map_err(Outcome::Failed)?;
-    println!(
+    say!(
         "{out}: gateway-blind key (experimental); agents seal to {}",
         public.display()
     );

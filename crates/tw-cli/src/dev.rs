@@ -283,7 +283,7 @@ pub(crate) async fn run(dev: Dev) -> Result<(), Error> {
     let servers = tokio::spawn(async move { until_one_stops(&serving, listeners).await });
     let _connector =
         start_connector(&dev, &gateway, at, (connector_identity, gateway_cert), &to).await?;
-    println!(
+    say!(
         "tunnelward dev: ready. http://{agents} -> {} (route {})",
         to.describe(),
         dev.route

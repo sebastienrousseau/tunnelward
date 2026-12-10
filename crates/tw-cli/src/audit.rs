@@ -195,7 +195,7 @@ pub(crate) fn export(log: &Path) -> Result<(), String> {
     for line in BufReader::new(file).lines() {
         let line = line.map_err(|e| format!("{}: {e}", log.display()))?;
         if let Some(event) = tunnelward_audit::ocsf::event(&line) {
-            println!("{event}");
+            say!("{event}");
         }
     }
     Ok(())

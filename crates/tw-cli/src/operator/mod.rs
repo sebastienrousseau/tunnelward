@@ -50,7 +50,7 @@ pub(crate) fn command(args: &[String]) -> Result<(), Outcome> {
     if let Some(secs) = args.parsed::<u64>("every-secs")? {
         operator.every = Duration::from_secs(secs.clamp(1, 3600));
     }
-    println!(
+    say!(
         "tunnelward operator: watching namespace {}",
         operator.namespace
     );

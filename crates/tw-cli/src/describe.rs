@@ -205,13 +205,13 @@ pub(crate) async fn described(
     }
     .map_err(|e| format!("[register.describe]: {e}"))?;
     let d = described.descriptor();
-    println!("tunnelward connector: serving {} {}", d.name, d.version);
+    say!("tunnelward connector: serving {} {}", d.name, d.version);
     let reported = describe
         .checks
         .judge(&described)
         .map_err(|refused| format!("[register.describe] TW-C010: {refused}"))?;
     for found in reported {
-        eprintln!("tunnelward connector: warning: {found} (ADR 0019)");
+        say_err!("tunnelward connector: warning: {found} (ADR 0019)");
     }
     Ok(described)
 }

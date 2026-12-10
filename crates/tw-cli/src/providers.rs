@@ -349,8 +349,8 @@ pub(crate) async fn keep_fresh(loaded: Loaded) {
         }
         seen = now;
         match load(&loaded.providers, &loaded.snapshot) {
-            Ok(v) => println!("tunnelward gateway: provider snapshot {v} loaded"),
-            Err(e) => println!("tunnelward gateway: kept the current provider snapshot: {e}"),
+            Ok(v) => say!("tunnelward gateway: provider snapshot {v} loaded"),
+            Err(e) => say!("tunnelward gateway: kept the current provider snapshot: {e}"),
         }
     }
 }

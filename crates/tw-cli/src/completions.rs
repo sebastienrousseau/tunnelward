@@ -231,7 +231,7 @@ pub(crate) fn command(args: &[String]) -> Result<(), crate::Outcome> {
         return Err(usage().into());
     };
     let script = script(&Usage::parse(crate::USAGE), shell).ok_or_else(usage)?;
-    print!("{script}");
+    show!("{script}");
     Ok(())
 }
 

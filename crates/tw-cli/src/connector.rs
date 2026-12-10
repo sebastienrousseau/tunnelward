@@ -340,7 +340,7 @@ pub(crate) async fn run(path: &Path) -> Result<(), String> {
     let blind = checked.blind.take();
     let describe = checked.describe.take();
     let mut config = config(checked, identity)?;
-    println!("tunnelward connector: {}", backend.describe());
+    say!("tunnelward connector: {}", backend.describe());
     let pinned = pinned_any(&backend, describe, credential.as_ref()).await?;
     config.session.pinned.clone_from(&pinned);
     let served = Served {
@@ -397,7 +397,7 @@ async fn print_findings(
     use tokio::sync::broadcast::error::RecvError;
     loop {
         match findings.recv().await {
-            Ok(found) => eprintln!("tunnelward connector: warning: {found} (ADR 0020)"),
+            Ok(found) => say_err!("tunnelward connector: warning: {found} (ADR 0020)"),
             Err(RecvError::Lagged(_)) => {}
             Err(RecvError::Closed) => return,
         }
@@ -468,12 +468,12 @@ const DRAIN: Duration = Duration::from_secs(30);
 /// Stops on a signal: GOAWAY on every connection, so the gateways route
 /// nothing new here, and up to [`DRAIN`] for requests in flight (G7).
 async fn stop(connector: Connector) {
-    println!(
+    say!(
         "tunnelward connector: stopping, letting requests finish for up to {}s",
         DRAIN.as_secs()
     );
     let completed = connector.shutdown(DRAIN).await;
-    println!("tunnelward connector: stopped; every request finished: {completed}");
+    say!("tunnelward connector: stopped; every request finished: {completed}");
 }
 
 /// Prints the connector's events until it stops.
@@ -482,7 +482,7 @@ async fn report(
 ) {
     loop {
         match events.recv().await {
-            Ok(event) => println!("tunnelward connector: {event:?}"),
+            Ok(event) => say!("tunnelward connector: {event:?}"),
             Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
             Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
         }
