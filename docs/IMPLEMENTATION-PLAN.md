@@ -7,14 +7,14 @@
 | --- | --- |
 | Status | Accepted |
 | As of | 2026-12-10 |
-| Baseline | `sebastienrousseau/tunnelward` at `d0832b4` (merge of PR #56), release v0.0.37; v0.0.38 prepared on `feat/v0.0.38` (PR #57; 26 of 26 checks passing at `e08d2b9`) |
+| Baseline | `sebastienrousseau/tunnelward` at `939af70` (merge of PR #58), release v0.0.38 (PRs #57 and #58; tag `v0.0.38` signed) |
 | Scope | The tunnelward workspace (gateway, connector, CLI, SDKs, operator, Helm chart, packages) and the tunnelward.com website (`sebastienrousseau/tunnelward.github.io`), which ships at the same version |
 | Owner | Sebastien Rousseau |
-| Next review | 2027-01-08 or the v0.0.38 release, whichever comes first |
-| Plan version | 6.4 (history in section 14) |
+| Next review | 2027-01-08 or the v0.0.39 release, whichever comes first |
+| Plan version | 6.5 (history in section 14) |
 | View | <https://claude.ai/artifact/WWVaqCWXWztSwSCxqQk5Zw> |
 
-**v0.0.37 is released: agents see only the tools they may call and never hold the downstream key. This audit found the post-quantum lead gone (agentgateway, Teleport and Cloudflare ship hybrid ML-KEM by default) and attested admission already proposed in the research, so the case now rests on admission by attestation actually shipped, evidence anyone can verify offline, and a self-hosted, outbound-only form; the gap to 10 is still mostly people: a trademark search, counsel, an external review and a design partner.**
+**v0.0.38 is released: MCP 2026-07-28 runs end to end, the connector signs its answers, and the manual is on tunnelward.com. Plan 6's audit found the post-quantum lead gone (agentgateway, Teleport and Cloudflare ship hybrid ML-KEM by default) and attested admission already proposed in the research, so the case now rests on admission by attestation actually shipped, evidence anyone can verify offline, and a self-hosted, outbound-only form; the gap to 10 is still mostly people: a trademark search, counsel, an external review and a design partner.**
 
 Plan 6 is an accuracy pass at `d0832b4` on 2026-12-09: every status figure measured again; 187 claims of plan 5 checked against the repositories, registries and the live site (143 held, 12 were wrong, 25 stale, 7 cannot be checked from them; every wrong or stale one is corrected here); the market and research sections rechecked against dated sources; and two new parts of the Snapshot (section 3): what tunnelward does today and what each release added, enhanced and fixed. Eight new findings (F41 to F48). Scores are judgements carried over from plan 3.3 and not re-scored; section 5 says what the audit changes about them.
 
@@ -40,7 +40,7 @@ Scored by Claude on 2026-12-10 from the evidence in section 5 (was 6, 5, 8, 6, 5
 ## 1. Status
 ### Status on 2026-12-10
 
-v0.0.38 is prepared on `feat/v0.0.38` (PR #57; every commit signed; 26 of 26 checks passing at `e08d2b9`): every crate, SDK, the chart and tunnelward.com at 0.0.38, its CHANGELOG section and release notes written. **MCP 2026-07-28 is served end to end (P2.6, part):** the gateway holds `Mcp-Method` and `Mcp-Name` to the body before policy reads it (TW-I015, `03b14a2`), the pinning guard checks the server `server/discover` names (`bc1ae9a`), describing and pinning ask `server/discover` first (`69902e6`), a stateless client's info is read from `_meta` (`aa5a05d`), and the stdio bridge serves stateless clients one process per request. passmcp 0.0.11 (installed by mise) passes through the whole tunnel on both revisions (`scripts/passmcp-check.sh`, `e08d2b9`); running it found three faults, each fixed test-first: `Mcp-Name` refused on methods that mirror nothing (F56, `d0085ee`), a stateless request missing its `_meta` answered 200 by the bridge (F57, `5cfc680`), and the check script testing a stale binary (F58, `e08d2b9`). The conformance suite stays on 0.1.16 (D33). **ClusterFuzzLite (P1.13, part):** `.clusterfuzzlite/` builds all 8 targets with their seeds in OSS-Fuzz's Rust builder, checked locally (`a2965c1`); the pull-request workflow `cflite.yml` is prepared for the owner, who writes `.github/workflows`. **The manual is rendered (P1.15, part):** tunnelward.com builds all 10 chapters under `/docs/` from the release's tag (site `3f23a2e`, 33 pages, 0 SEO problems); live when the site's PR merges. The threat model and errors page are in step with 2026-07-28 (`dbedbe0`). Two items wait on others: attested tool sets need passmcp statements that name each tool's digest (P1.8, none in passmcp 0.0.11, checked 2026-12-10), and benchmarks need a quiet host (P1.10, D12). RFC 3161 still waits on D16; the CBOM is open.
+**v0.0.38 is released** (PRs #57 and #58, merged as `939af70`; tag `v0.0.38` signed; 27 of 27 checks on each PR, among them ClusterFuzzLite's first run, 13 min, no crash). crates.io, NuGet, Maven Central and the AUR (`tunnelward-bin`) show 0.0.38, and the release workflow's title, assets, checksums and SLSA provenance checks passed. tunnelward.com is at 0.0.38 (site PR #19, `3a8fa79`) and serves the manual: all 10 chapters under `/docs/` return 200 and their links into the repository at `v0.0.38` resolve, so **P1.15 is done**. Two things the release found: the site's axe check failed on an empty table header in chapter 9 (fixed in `9e16a3c`), and main's Packages job hit a GitHub 504 on a release download, passing on rerun (the F46 shape: CI depends on a third-party service, P1.23). What 0.0.38 holds: every crate, SDK, the chart and tunnelward.com at 0.0.38, its CHANGELOG section and release notes written. **MCP 2026-07-28 is served end to end (P2.6, part):** the gateway holds `Mcp-Method` and `Mcp-Name` to the body before policy reads it (TW-I015, `03b14a2`), the pinning guard checks the server `server/discover` names (`bc1ae9a`), describing and pinning ask `server/discover` first (`69902e6`), a stateless client's info is read from `_meta` (`aa5a05d`), and the stdio bridge serves stateless clients one process per request. passmcp 0.0.11 (installed by mise) passes through the whole tunnel on both revisions (`scripts/passmcp-check.sh`, `e08d2b9`); running it found three faults, each fixed test-first: `Mcp-Name` refused on methods that mirror nothing (F56, `d0085ee`), a stateless request missing its `_meta` answered 200 by the bridge (F57, `5cfc680`), and the check script testing a stale binary (F58, `e08d2b9`). The conformance suite stays on 0.1.16 (D33). **ClusterFuzzLite (P1.13, part):** `.clusterfuzzlite/` builds all 8 targets with their seeds in OSS-Fuzz's Rust builder, checked locally (`a2965c1`); the pull-request workflow `cflite.yml` is prepared for the owner, who writes `.github/workflows`. **The manual is rendered (P1.15, part):** tunnelward.com builds all 10 chapters under `/docs/` from the release's tag (site `3f23a2e`, 33 pages, 0 SEO problems); live when the site's PR merges. The threat model and errors page are in step with 2026-07-28 (`dbedbe0`). Two items wait on others: attested tool sets need passmcp statements that name each tool's digest (P1.8, none in passmcp 0.0.11, checked 2026-12-10), and benchmarks need a quiet host (P1.10, D12). RFC 3161 still waits on D16; the CBOM is open.
 
 | Measure | Value | How it was measured |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ v0.0.38 is prepared on `feat/v0.0.38` (PR #57; every commit signed; 26 of 26 che
 | M4b Readiness (v0.0.26 to v0.0.32) | PARTIAL | PRs #42 to #51; tags v0.0.26 to v0.0.32 | Java connector and Terraform (P1.20, WP-SDK25); ACME (P1.11, WP-OP28); APT and DNF repositories, winget on Windows (P1.17, WP-PK29); auditor review (P1.21, WP-CO30, D5); rendered manual (P1.15, WP-D1); devcontainer and docs lint (P1.16, WP-G1); benchmarks (P1.10, WP-B1, D12) |
 | M4c Tool trust and delegated identity (v0.0.33 to v0.0.38) | PARTIAL | v0.0.33 (PR #52, ADR 0019); v0.0.34 (PR #53, ADR 0020); v0.0.35 (PR #54, ADR 0021); v0.0.36 (PR #55); v0.0.37 (PR #56, ADR 0022); route-scoped keys and signed answers in v0.0.38 (`aebded9`, ADR 0023) | The rest of P1.8 (WP-TT35, blocked on passmcp per-tool digests); P1.9's RFC 3161 timestamps (D16) and CBOM |
 | M5 Differentiators | OPEN | `ROADMAP.md` "Later" | Whole milestone (P2.1 to P2.8) |
-| MW Website (tunnelward.com) | PARTIAL | site repo first commit 2026-12-06; live on Workers; at 0.0.37 via site PR #18 | Trademark search (D2), legal review (D17), claims register, Trust Center, interactive proofs, launch gates |
+| MW Website (tunnelward.com) | PARTIAL | site repo first commit 2026-12-06; live on Workers; at 0.0.38 with the manual under `/docs/` via site PR #19 | Trademark search (D2), legal review (D17), claims register, Trust Center, interactive proofs, launch gates |
 
 Open requirements from the original specification (every other G, FR and NFR row is Done; full register in plan version 2.1).
 
@@ -86,10 +86,11 @@ Open requirements from the original specification (every other G, FR and NFR row
 | G19 Cranker V3 listener | OPEN | not built | P2.4 (WP-M5-INTEROP) |
 | G20 benchmark against mu-cranker-router | OPEN | not built | P1.10 (WP-B1) |
 
-**Next:** the owner commits `cflite.yml`, merges PR #57 and the site's PR, and tags v0.0.38; then 0.0.39 Java connector, 0.0.40 ACME, 0.0.41 control-plane console. Waiting on others: D12 (benchmarks) and a passmcp release with per-tool digests (P1.8).
+**Next:** v0.0.39 on `feat/v0.0.39`, the Java connector (P1.20); then 0.0.40 ACME, 0.0.41 control-plane console. The owner makes ClusterFuzzLite a required check (P1.13). Waiting on others: D12 (benchmarks) and a passmcp release with per-tool digests (P1.8).
 
 ### Earlier Status
 
+- 2026-12-10 (plan 6.4): v0.0.38 prepared; MCP 2026-07-28 end to end, F56 to F58 found by passmcp and fixed; D33 made.
 - 2026-12-10 (plan 6.3): PR #57 green again at `0ab7abe` after F53 to F55; re-scored 6.0 to 6.2 and 7.9 to 8.0.
 - 2026-12-10 (plan 6.2): P1.14 done (SDK coverage, F52 found and fixed); P1.9's connector-signed answers done (ADR 0023); PR #57 red on six checks at `6b5f893`.
 - 2026-12-10: the coverage gate in and every crate above 90% of lines (D29, `d21fbb0`); F50 and F51 found and fixed.
@@ -622,14 +623,14 @@ Scored by Claude on 2026-12-10 against the evidence on `feat/v0.0.38` at `0ab7ab
 | # | Category | Score | Evidence | Gate That Holds It |
 | --- | --- | --- | --- | --- |
 | C1 | Identity and README | 8 | Template README with demo, install, quick start, "When not to use", security, stability, licence; versions checked | `scripts/readme-check.sh`, `scripts/version-check.sh` in the gate |
-| C2 | Documentation | 7 | `docs/` root, DEVELOPMENT, ARCHITECTURE, 22 ADRs, 10-chapter manual, two migration guides, offline link check; manual not rendered (F4) | `scripts/docs-check.sh` in the gate |
+| C2 | Documentation | 8 | `docs/` root, DEVELOPMENT, ARCHITECTURE, 23 ADRs, the 10-chapter manual rendered on tunnelward.com under `/docs/` from each release's tag (since v0.0.38), two migration guides, offline link check; the 10 bar also wants the rendered manual's links checked in the site's CI | `scripts/docs-check.sh` in the gate; the site's build and audit |
 | C3 | Build and Install UX | 9 | `GNUmakefile` with `PREFIX` and `DESTDIR`, generated man page and completions, install smoke test, quickstart run by the gate | `scripts/install-smoke.sh`, `scripts/quickstart.py` |
 | C4 | Releases and Pre-built Binaries | 10 | Signed tags, tag-triggered release, preflight, musl static, SBOM, SLSA Build Level 3, reproduced on a second runner, OpenVEX, trusted publishing; every version has its CHANGELOG section, checked by the gate (F25 fixed), which meets the C4 bar | `release.yml`, `scripts/release-preflight.sh`, `scripts/docs-check.sh` |
 | C5 | Packaging and Distribution | 7 | deb, rpm (signed), AUR, Nix, winget, Homebrew, GHCR image, Helm, NuGet, Maven Central, `docs/PACKAGING.md`; no APT or DNF repository, no distro submission (F7) | `packages` CI job |
 | C6 | Quality Gates in CI | 9 | 21-step gate with per-crate line and region floors (since v0.0.38) and a stated threshold with its reason (D29: every crate above 90%), SDK coverage job, macOS, Windows, MSRV, Miri, Kani, fuzz replay, CodeQL, semver checks; no ClusterFuzzLite (F27), the other half of the 10/10 bar | 9 required checks |
 | C7 | Supply Chain and Security | 7 | cargo-deny, cargo-vet, baseline 101, pinned actions, REUSE, signers checked; Scorecard 7.6 with Best Practices 0 (F18) | gate, Scorecard workflow |
 | C8 | Community and Governance | 7 | CoC, CONTRIBUTING, GOVERNANCE, SUPPORT, CITATION, AGENTS, templates, `.editorconfig`, CLA; no devcontainer, pre-commit or docs lint (F8) | `cla` required check |
-|  | **Average** | 8.0 | (8 + 7 + 9 + 10 + 7 + 9 + 7 + 7) / 8 = 64 / 8 = 8.0 (was 7.9 on 2026-12-09) |  |
+|  | **Average** | 8.1 | (8 + 8 + 9 + 10 + 7 + 9 + 7 + 7) / 8 = 65 / 8 = 8.1 (was 8.0 on 2026-12-10) |  |
 
 #### Repository Standard: the 10/10 Bar
 
@@ -658,6 +659,7 @@ The site exists and carries its own axe, Lighthouse, contrast and SEO scripts (s
 
 | Date | Engineering | Repository | Change and Reason |
 | --- | --- | --- | --- |
+| 2026-12-10 (plan 6.5) | 6.2 | 8.1 | v0.0.38 released. C2 7 to 8: the manual is rendered and live (F4 done). Engineering holds: ClusterFuzzLite runs on every PR but is not yet required, and the rest of each blocker list is open |
 | 2026-12-10 (plan 6.3) | 6.2 | 8.0 | Re-scored on `feat/v0.0.38` at `0ab7abe`. Verification and Reliability 6 to 7 (old P6 6 to 7: per-crate coverage floors in the gate, SDKs held in CI, shared answer vectors); C6 8 to 9 (a stated, enforced coverage threshold, D29). The other four engineering categories and seven repository categories hold: their blockers are open |
 | 2026-12-09 (plan 6) | 6.0 | 7.9 | Not re-scored. The accuracy pass corrected figures (C2's ADR count, the ceilings' miss count) without changing a score; F41 (documents behind the releases) and F42 (CHANGELOG without dates) are held against C2 and C4 at their next scoring |
 | 2026-12-09 (plan 4) | 6.0 | 7.9 | Reformatted, not re-scored (includes plan 3.3's P2 7 to 8 for delegation shipped in v0.0.35, old-scale average 5.9): old P1 to P14 mapped onto the five categories by rounded mean (P3, P8, P9, P14; P13; P1, P2, P4; P5, P6; P7, P10, P11, P12); C1 to C8 carried over unchanged |
@@ -686,7 +688,7 @@ F1 to F24 keep their IDs from plan 2, F25 to F40 from plan 3 and F41 to F48 from
 | F1 | MEDIUM | C4 Releases and Pre-built Binaries | v0.0.24 merged but not released. Done 2026-11-29 | tag `v0.0.24`, release `tunnelward 0.0.24` | VERIFIED | P0.2 (WP-R24) |
 | F2 | LOW | C7 Supply Chain and Security | Dependabot PR #33 open against the hygiene gate. Done 2026-12-06 | `gh pr list` empty | VERIFIED | P0.1 (WP-H1) |
 | F3 | HIGH | Security and Supply Chain (P1) | No external security review; the review pack is ready, no firm engaged | `docs/security/REVIEW-SCOPE.md` | READ | P0.4 (WP-REV) |
-| F4 | MEDIUM | C2 Documentation | The manual (10 chapters) is Markdown only; tunnelward.com serves no manual | `https://tunnelward.com/manual/` 404 | VERIFIED | P1.15 (WP-D1) |
+| F4 | MEDIUM | C2 Documentation | The manual (10 chapters) was Markdown only; tunnelward.com served no manual. Done in v0.0.38 | all 10 chapters return 200 under `https://tunnelward.com/docs/`, 2026-12-10 | VERIFIED | P1.15 (WP-D1) |
 | F5 | LOW | C2 Documentation | No link check, no `docs/ARCHITECTURE.md`. Done in v0.0.26 | `scripts/docs-check.sh`, `docs/ARCHITECTURE.md` | READ | P1.15 (WP-D1) |
 | F6 | MEDIUM | C3 Build and Install UX | No install contract, manpages or completions. Done in v0.0.26 | `GNUmakefile`, `scripts/install-smoke.sh` | READ | P1.19 (WP-DX29) |
 | F7 | MEDIUM | C5 Packaging and Distribution | No distro packages. Mostly done in v0.0.31; still no APT or DNF repository, no distro submission, winget never run on Windows | `pkg/`, `docs/PACKAGING.md`, CHANGELOG 0.0.31 | READ | P1.17 (WP-PK29) |
@@ -775,9 +777,9 @@ Every item is marked KEPT, MODIFIED, ADDED or CUT against plan 3.3, and carries 
 | P1.10 Benchmarks on a quiet host (WP-B1) | KEPT | BLOCKED | Latency, scaling, restart, burst, soak, size and start time | Each NFR row has a number with spread. Blocked on D12: no quiet 8-core Linux host |
 | P1.11 Operations (WP-OP28) | KEPT | PARTIAL | In-house ACME client for the agent ingress | Test issues and renews a certificate. Admin reload and rotation, `on_invalid`, SLOs, runbooks (v0.0.26); Gateway API, SIEM content, skew job, multi-region (v0.0.30); ACME open |
 | P1.12 Supply chain (WP-SC26) | KEPT | PARTIAL | Best Practices registration; branch protection as far as one maintainer allows | CII-Best-Practices above 0, badge passing. OpenVEX, tag signers, reproducible build (v0.0.28); SLSA Build Level 3 (v0.0.29); signed rpms (v0.0.32) |
-| P1.13 ClusterFuzzLite (WP-FZ1) | KEPT | PARTIAL | `.clusterfuzzlite/` and a PR workflow | Job runs on pull requests and is a required check. `.clusterfuzzlite/` builds all 8 targets (`a2965c1`); `cflite.yml` prepared for the owner, who writes `.github/workflows` and makes it required |
+| P1.13 ClusterFuzzLite (WP-FZ1) | KEPT | PARTIAL | `.clusterfuzzlite/` and a PR workflow | Job runs on pull requests and is a required check. `.clusterfuzzlite/` builds all 8 targets (`a2965c1`); `cflite.yml` prepared for the owner, who writes `.github/workflows` and makes it required; first run on PR #57 (13 min, no crash). Left: the owner makes it required |
 | P1.14 Coverage threshold (WP-Q1) | MODIFIED | DONE | Per-crate floors in the gate; every crate above 90% of lines (D29); SDKs measured; tests for F49's hidden refusals | Every crate above 90%, unreachable lines named in `.coverage-floor`. Gate step and floors done (`b706dc6`); all thirteen crates above 90% (`d21fbb0`); SDKs measured and held (`8e1ba3f`, CI `0401f34`); F49's refusals tested |
-| P1.15 Rendered manual (WP-D1) | KEPT | PARTIAL | Render `docs/manual/` under `tunnelward.com/docs/` | Every chapter returns 200; site link check passes. Architecture page and link check done in v0.0.26. All 10 chapters render under `/docs/` from the release's tag (site `3f23a2e`, `scripts/sync-manual.py`; build and audit pass); done when the site's PR merges and each chapter returns 200 live |
+| P1.15 Rendered manual (WP-D1) | KEPT | DONE | Render `docs/manual/` under `tunnelward.com/docs/` | Every chapter returns 200; site link check passes. Architecture page and link check done in v0.0.26. All 10 chapters render under `/docs/` from the release's tag (site `3f23a2e`, `scripts/sync-manual.py`; build and audit pass); <br>**Done in v0.0.38.** All 10 chapters return 200 on tunnelward.com and their links at `v0.0.38` resolve (2026-12-10) |
 | P1.16 Community and governance files (WP-G1) | KEPT | PARTIAL | Devcontainer, pre-commit, docs lint | Docs-lint step in the gate and green. SUPPORT, CITATION, templates done in v0.0.26 |
 | P1.17 Distribution packages (WP-PK29) | KEPT | PARTIAL | Signed APT and DNF repositories; winget on Windows; one distro submission prepared | `apt` and `dnf` install in CI; winget install recorded. deb, rpm, AUR, Nix, winget checked in containers (v0.0.31); signed rpms and AUR from CI (v0.0.32) |
 | P1.18 Identity integrations (WP-ID27) | KEPT | PARTIAL | Live Entra ID and Okta runs; SIEM alerts in live Splunk and Sentinel | Dated passing runs recorded. Vault, OpenBao, SPIRE live and Keycloak in CI (v0.0.29, v0.0.30) |
@@ -1474,6 +1476,7 @@ The plan is complete when:
 ## 14. Plan History
 | Plan Version | Date | Change |
 | --- | --- | --- |
+| 6.5 | 2026-12-10 | v0.0.38 released (PRs #57, #58; site PR #19); P1.15 done, F4 done; C2 7 to 8 (repository 8.0 to 8.1). Status rewritten |
 | 6.4 | 2026-12-10 | v0.0.38 prepared: MCP 2026-07-28 served end to end and checked with passmcp 0.0.11 (F56 to F58 found and fixed); P2.6, P1.13 and P1.15 partial; P1.8 blocked on passmcp; D33 made; re-checked, no score moved. Status rewritten |
 | 6.3 | 2026-12-10 | Re-scored (engineering 6.0 to 6.2, repository 7.9 to 8.0); the header scorecard shows the previous score and the gap to 10, as the template asks. PR #57 green again: F53 to F55 found and fixed. Status rewritten |
 | 6.2 | 2026-12-10 | Status rewritten: P1.14 done (SDK coverage, F49 tested, F52 found and fixed); P1.9 partial with signed answers done (ADR 0023 accepted, D31), its detail rewritten to match; D30 to D32 made; F31 and F49 done. Scores not re-scored |
