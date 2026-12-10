@@ -138,3 +138,27 @@ fn a_bad_export_section_is_refused_with_each_problem() -> Res<()> {
     );
     Ok(std::fs::remove_dir_all(dir)?)
 }
+
+#[test]
+fn tls_destinations_take_a_ca_and_their_names() -> Res<()> {
+    let dir = pki_dir("siem-tls")?;
+    keygen(&dir)?;
+    let section = |ca: &str| {
+        format!(
+            "[audit]\npath = \"audit.jsonl\"\nkey = \"audit.key\"\n[audit.export]\n\
+             [audit.export.syslog]\naddress = \"10.0.0.5:6514\"\nca = \"{ca}\"\napp_name = \"gw\"\n\
+             [audit.export.otlp]\nendpoint = \"https://otel.example.org/v1/logs\"\nca = \"{ca}\"\n\
+             service_name = \"tunnelward-test\"\n"
+        )
+    };
+    let path = write_config(&dir, &section("ca.crt"))?;
+    let out = tunnelward(&["config", "check", &path.to_string_lossy()])?;
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    let path = write_config(&dir, &section("missing.pem"))?;
+    let out = tunnelward(&["config", "check", &path.to_string_lossy()])?;
+    let stderr = text(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{stderr}");
+    assert!(stderr.contains("[audit.export.syslog] ca: "), "{stderr}");
+    assert!(stderr.contains("[audit.export.otlp] ca: "), "{stderr}");
+    Ok(std::fs::remove_dir_all(dir)?)
+}
