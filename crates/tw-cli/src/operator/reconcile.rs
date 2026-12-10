@@ -190,3 +190,7 @@ impl Operator {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "reconcile_tests.rs"]
+mod tests;

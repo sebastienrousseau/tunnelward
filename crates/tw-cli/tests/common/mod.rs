@@ -65,11 +65,25 @@ pub fn write_config(dir: &Path, extra: &str) -> Res<PathBuf> {
     Ok(path)
 }
 
-/// Kills the child when dropped.
+/// Stops the child when dropped: SIGTERM first on Unix, as an operator
+/// stops it, so it exits through its own shutdown (and writes its
+/// coverage profile); killed if it has not exited within 5 s.
 pub struct Running(pub Child);
 
 impl Drop for Running {
     fn drop(&mut self) {
+        #[cfg(unix)]
+        {
+            let pid = self.0.id().to_string();
+            let asked = Command::new("kill").args(["-TERM", &pid]).status();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            while asked.is_ok() && std::time::Instant::now() < deadline {
+                if matches!(self.0.try_wait(), Ok(Some(_))) {
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+        }
         let _killed = self.0.kill();
         let _reaped = self.0.wait();
     }

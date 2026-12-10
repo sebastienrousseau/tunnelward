@@ -8,6 +8,8 @@
 //! In a pod it uses its service account; elsewhere, give `--server`,
 //! `--token-file` and `--ca`. The manifests are in `deploy/operator`.
 
+#[cfg(test)]
+mod fake_api;
 mod kube;
 mod model;
 mod plan;
@@ -78,3 +80,7 @@ fn in_cluster_namespace() -> Result<String, String> {
         .map(|ns| ns.trim().to_owned())
         .map_err(|e| format!("{file}: {e}; give --namespace"))
 }
+
+#[cfg(test)]
+#[path = "mod_tests.rs"]
+mod tests;
