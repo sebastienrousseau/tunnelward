@@ -125,7 +125,9 @@ decision D30); both are cached under `target/sdk-tools`.
 `scripts/passmcp-check.sh` runs passmcp, the suite's MCP validator, on
 every MCP server the repository ships or serves: the `stdio-echo`
 example on its own and through the whole tunnel (gateway ingress,
-connector, stdio bridge), where no check may fail, and the MCP
+connector, stdio bridge), both as an MCP 2025-06-18 server and as one
+that speaks only MCP 2026-07-28 (`STDIO_ECHO_STATELESS=1`), where no
+check may fail, and the MCP
 reference server directly and through `tunnelward dev`, where the
 gateway must add no finding (that server's own findings are not ours to
 fix). Use the latest passmcp release.
