@@ -65,6 +65,27 @@ fn client_info_counts_only_on_initialize() -> Res {
     Ok(())
 }
 
+/// MCP 2026-07-28 has no `initialize`: every request may name its
+/// client in `_meta`, and that counts on any method.
+#[test]
+fn a_stateless_request_names_its_client_in_meta() -> Res {
+    let body = br#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo","_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"claude-ai","version":"2.0"}}}}"#;
+    let declared = ClientInfo {
+        name: "claude-ai".into(),
+        version: "2.0".into(),
+    };
+    assert_eq!(parse(body)?.messages[0].client.as_ref(), Some(&declared));
+    let notification = br#"{"jsonrpc":"2.0","method":"notifications/x","params":{"_meta":{"io.modelcontextprotocol/clientInfo":{"name":"y","version":"1"}}}}"#;
+    assert_eq!(
+        parse(notification)?.messages[0]
+            .client
+            .as_ref()
+            .map(|c| c.name.as_str()),
+        Some("y")
+    );
+    Ok(())
+}
+
 #[test]
 fn batches_keep_their_order() -> Res {
     let body = br#"[{"jsonrpc":"2.0","id":1,"method":"a"},{"jsonrpc":"2.0","method":"b"}]"#;

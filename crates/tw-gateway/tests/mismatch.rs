@@ -118,6 +118,15 @@ async fn a_client_info_claim_is_checked_too() -> Res<()> {
         Some(Vec::new()),
         "no claim, no mismatch"
     );
+    // MCP 2026-07-28 has no `initialize`: the claim rides in `_meta`.
+    let stateless = r#"{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{},"io.modelcontextprotocol/clientInfo":{"name":"claude-ai","version":"1.0"}}}}"#;
+    post(&ingress, "curl/8.7.1", stateless).await?;
+    let (_, mismatches) = last(&seen).ok_or("nothing recorded")?;
+    assert_eq!(
+        mismatches.iter().map(|m| m.source).collect::<Vec<_>>(),
+        [ClaimSource::ClientInfo],
+        "{mismatches:?}"
+    );
     Ok(())
 }
 

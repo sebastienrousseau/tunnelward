@@ -17,7 +17,8 @@ use crate::RequestInfo;
 pub enum ClaimSource {
     /// The `User-Agent` header.
     UserAgent,
-    /// MCP `clientInfo.name`, from `initialize`.
+    /// MCP `clientInfo.name`, from `initialize`, or from a stateless
+    /// request's `_meta` (MCP 2026-07-28).
     ClientInfo,
 }
 
