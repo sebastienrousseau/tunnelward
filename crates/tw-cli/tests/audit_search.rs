@@ -98,6 +98,22 @@ fn searches(public: &str, log: &Path) -> Res<()> {
     Ok(())
 }
 
+/// `audit export` prints one OCSF event per request, five here, and
+/// names a log it cannot open.
+fn exports(log: &Path) -> Res<()> {
+    let (ok, out, err) = run(&["audit", "export", &s(log)])?;
+    assert!(ok, "{err}");
+    let events: Vec<serde_json::Value> = out
+        .lines()
+        .map(serde_json::from_str)
+        .collect::<Result<_, _>>()?;
+    let requests = events.iter().filter(|e| e["class_uid"] == 4002).count();
+    assert_eq!(requests, 5, "{out}");
+    let (ok, _, err) = run(&["audit", "export", "/nonexistent/audit.jsonl"])?;
+    assert!(!ok && err.contains("/nonexistent/audit.jsonl: "), "{err}");
+    Ok(())
+}
+
 /// `receipt verify` prints what the receipt signs, given as text, and
 /// refuses it under another key.
 fn receipts(dir: &Path, public: &str, kept: &str) -> Res<()> {
@@ -167,6 +183,7 @@ fn search_then_a_dispute_bundle_that_checks_offline() -> Res<()> {
     let kept = write_log(&key, &log)?;
     searches(&public, &log)?;
     receipts(&dir, &public, &kept)?;
+    exports(&log)?;
     let bundle = disputes(&dir, &public, &log, &kept)?;
     refuses_edits(&dir, &public, &log, &bundle)?;
     Ok(std::fs::remove_dir_all(dir)?)

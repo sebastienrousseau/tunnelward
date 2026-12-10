@@ -313,3 +313,27 @@ fn unique_tool_names_is_a_boolean() -> Res<()> {
     );
     Ok(std::fs::remove_dir_all(dir)?)
 }
+
+#[test]
+fn a_control_section_lists_its_problems() -> Res<()> {
+    let dir = pki_dir("control-section")?;
+    std::fs::write(dir.join("bundle.key.pub"), "abcd\n")?;
+    let bad = "[control]\nurl = \"http://control.example.org/v1/bundle\"\nca = \"ca.crt\"\n\
+               cert = \"missing.crt\"\nkey = \"missing.key\"\npublic_key = \"bundle.key.pub\"\n";
+    let path = write_config(&dir, bad)?;
+    let out = tunnelward(&["config", "check", &path.to_string_lossy()])?;
+    assert_eq!(out.status.code(), Some(1));
+    let errors = text(&out.stderr);
+    for expected in [
+        "[control] url \"http://control.example.org/v1/bundle\": give the https:// URL",
+        "[control]: ",
+        "bundle.key.pub: not a composite public key",
+    ] {
+        assert!(
+            errors.contains(expected),
+            "{expected} missing from: {errors}"
+        );
+    }
+    assert!(errors.contains("missing.key"), "{errors}");
+    Ok(std::fs::remove_dir_all(dir)?)
+}

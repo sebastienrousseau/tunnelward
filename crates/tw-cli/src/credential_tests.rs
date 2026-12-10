@@ -185,3 +185,41 @@ async fn a_vault_secret_is_read_and_rotated_live() -> Res<()> {
     assert!(error.contains("no string field \"other\""), "{error}");
     Ok(())
 }
+
+#[tokio::test]
+async fn a_vault_secret_is_fetched_with_its_token_and_namespace() -> Res<()> {
+    use crate::operator::fake_api::{FakeApi, listen};
+    let api = Arc::new(FakeApi::default());
+    let path = "/v1/secret/data/payments/api";
+    api.put(
+        path,
+        serde_json::json!({"data": {"data": {"token": "s3cr3t"}}}),
+    );
+    let (addr, dir) = listen(api.clone()).await;
+    let text = format!(
+        "prefix = \"Bearer \"\n[vault]\naddr = \"{addr}\"\npath = \"payments/api\"\n\
+         field = \"token\"\nca = \"ca.crt\"\ntoken_file = \"token\"\nnamespace = \"team\""
+    );
+    let source = check(&dir, &part(&text)?)?;
+    assert_eq!(read(&source).await?, "Bearer s3cr3t");
+    assert_eq!(api.seen(), [format!("GET {path}")]);
+    assert_eq!(api.header("x-vault-token"), ["t0ken"]);
+    assert_eq!(api.header("x-vault-namespace"), ["team"]);
+    api.refuse(
+        "/payments/",
+        hyper::StatusCode::FORBIDDEN,
+        "{\"errors\":[]}",
+    );
+    let error = read(&source).await.err().unwrap_or_default();
+    assert!(
+        error.starts_with("Vault: ") && !error.contains("s3cr3t"),
+        "{error}"
+    );
+    let missing = text.replace("ca = \"ca.crt\"", "ca = \"missing.pem\"");
+    let error = check(&dir, &part(&missing)?).err().unwrap_or_default();
+    assert!(
+        error.starts_with("[target.credential.vault] ca: "),
+        "{error}"
+    );
+    Ok(())
+}

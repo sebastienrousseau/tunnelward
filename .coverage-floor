@@ -27,7 +27,7 @@
 #   a TLS configuration the test PKI cannot fail to build.
 tw-attest 99.6
 tw-audit 97.6
-tw-cli 89.0
+tw-cli 89.6
 tw-conformance 94.5
 tw-connector 90.2
 tw-crypto 95.9
