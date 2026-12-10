@@ -35,7 +35,7 @@ Plan 6 is an accuracy pass at `d0832b4` on 2026-12-09: every status figure measu
 | Product, DX and Observability | 5 | 5 | 5 |
 | **Average** | **6.2** | 6.0 | 3.8 |
 
-Scored by Claude on 2026-12-10 from the evidence in section 5 (was 6, 5, 8, 6, 5 on 2026-12-09); not re-scored by the maintainer. Plan 6.4 re-checked every category against v0.0.38 as prepared and moved none: MCP 2026-07-28 and signed answers clear no listed blocker, ClusterFuzzLite does not run until its workflow is committed (F27) and the manual is not live until the site's PR merges (F4). In plan 6.3 one category moved: Verification and Reliability 6 to 7, for the per-crate coverage gate and the SDKs held to floors in CI. The others hold because their blockers are still open (section 5). The repository standard moved from 7.9 to 8.0 (C6 8 to 9).
+Scored by Claude on 2026-12-10 from the evidence in section 5 (was 6, 5, 8, 6, 5 on 2026-12-09); not re-scored by the maintainer. Plan 6.4 re-checked every category against v0.0.38 as prepared and moved none: MCP 2026-07-28 and signed answers clear no listed blocker, ClusterFuzzLite does not run until its workflow is committed (F27) and the manual is not live until the site's PR merges (F4). In plan 6.3 one category moved: Verification and Reliability 6 to 7, for the per-crate coverage gate and the SDKs held to floors in CI. The others hold because their blockers are still open (section 5). The repository standard moved from 7.9 to 8.0 (C6 8 to 9), then to 8.1 at the v0.0.38 release (C2 7 to 8, the manual live).
 
 ## 1. Status
 ### Status on 2026-12-10
@@ -1457,7 +1457,7 @@ The plan is complete when:
 | Repository | Role | Latest Release | Plan Coverage |
 | --- | --- | --- | --- |
 | `sebastienrousseau/tunnelward` | Lead: gateway, connector, CLI, SDKs, operator, Helm chart, packages | v0.0.37 (2026-12-09) | This plan |
-| `sebastienrousseau/tunnelward.github.io` | Website: tunnelward.com on `ssg` 0.0.77, Cloudflare Workers; ships at the product's version (D23) | 0.0.37 (site PR #18, 2026-12-09) | This plan (former milestone MW: P0.5 to P0.7, P0.9, P2.9 to P2.16) |
+| `sebastienrousseau/tunnelward.github.io` | Website: tunnelward.com on `ssg` 0.0.77, Cloudflare Workers; ships at the product's version (D23) | 0.0.38 (site PR #19, 2026-12-10) | This plan (former milestone MW: P0.5 to P0.7, P0.9, P2.9 to P2.16) |
 
 ## 13. Sources
 *Read on 2026-12-09 unless a date is given. VERIFIED means the primary page or API answered; READ means read in source, docs or an abstract; CLAIMED means a vendor's or a secondary source's statement, not tested. Every competitor and horizon row in section 4 carries its own URL.*
