@@ -155,7 +155,12 @@ dotnet_sdk() {
   step docker run --rm -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_NOLOGO=1 \
     -v "$PWD/sdk/dotnet:/src:ro" -v "$tools/dotnet:/tools" -v "$out/dotnet:/cov" "$image" sh -c "
       set -e
-      [ -x /tools/dotnet-coverage ] || dotnet tool install dotnet-coverage --version $dotnet_coverage_version --tool-path /tools
+      # A restored target/ cache can hold the store without its shim or
+      # its assets file, and install then refuses it: start over.
+      if ! /tools/dotnet-coverage --version >/dev/null 2>&1; then
+        rm -rf /tools/.store /tools/dotnet-coverage
+        dotnet tool install dotnet-coverage --version $dotnet_coverage_version --tool-path /tools
+      fi
       mkdir /w && cp /src/Directory.Build.props /w/ && cp -r /src/Interop /src/Tunnelward /w/
       dotnet build -c Release /w/Interop/Interop.csproj -o /cov/out
       cd /cov/out && /tools/dotnet-coverage instrument Tunnelward.dll"
