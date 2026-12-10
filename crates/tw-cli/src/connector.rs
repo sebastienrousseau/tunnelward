@@ -50,6 +50,8 @@
 //!
 //! [blind]                               # optional, experimental: open
 //!                                       # gateway-blind calls (see blind.rs)
+//! [answers]                             # optional: sign answers to
+//! key = "answers.key"                   # tools/call (see answers.rs)
 //! ```
 
 use std::net::SocketAddr;
@@ -84,6 +86,7 @@ pub(crate) struct File {
     register: RegisterPart,
     target: crate::backend::TargetPart,
     blind: Option<crate::blind::Section>,
+    answers: Option<crate::answers::Section>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -252,6 +255,7 @@ pub(crate) struct Checked {
     blind: Option<tunnelward_connector::Blind>,
     describe: Option<crate::describe::Describe>,
     credential: Option<crate::credential::Source>,
+    answers: Option<tunnelward_connector::AnswerSigner>,
 }
 
 /// `result`'s value, or its error added to `problems`.
@@ -276,6 +280,7 @@ pub(crate) fn check(path: &Path, file: &File) -> Result<Checked, Problems> {
     );
     let register = register(file, &mut problems);
     let blind = blind(base, file, &mut problems);
+    let answers = crate::answers::check(base, file.answers.as_ref(), &mut problems);
     let describe = file
         .register
         .describe
@@ -304,6 +309,7 @@ pub(crate) fn check(path: &Path, file: &File) -> Result<Checked, Problems> {
                 blind,
                 describe,
                 credential,
+                answers,
             })
         }
         _ => Err(problems),
@@ -339,14 +345,16 @@ pub(crate) async fn run(path: &Path) -> Result<(), String> {
     let backend = checked.target.clone();
     let blind = checked.blind.take();
     let describe = checked.describe.take();
+    let answers = checked.answers.take();
     let mut config = config(checked, identity)?;
     say!("tunnelward connector: {}", backend.describe());
-    let pinned = pinned_any(&backend, describe, credential.as_ref()).await?;
+    let pinned = crate::describe::pinned_any(&backend, describe, credential.as_ref()).await?;
     config.session.pinned.clone_from(&pinned);
     let served = Served {
         blind,
         pinned,
         credential,
+        answers,
     };
     let connector = start(config, backend, served);
     let events = connector.events();
@@ -358,58 +366,14 @@ pub(crate) async fn run(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// [`pinned`] when the file asks to describe the server.
-async fn pinned_any(
-    backend: &crate::backend::Backend,
-    describe: Option<crate::describe::Describe>,
-    credential: Option<&Credential>,
-) -> Result<Option<Pinned>, String> {
-    match describe {
-        Some(d) => pinned(backend, d, credential).await.map(Some),
-        None => Ok(None),
-    }
-}
-
-/// The server `backend` serves, described and checked, held to it with
-/// the result checks on unless they are off; their findings printed.
-async fn pinned(
-    backend: &crate::backend::Backend,
-    d: crate::describe::Describe,
-    credential: Option<&Credential>,
-) -> Result<Pinned, String> {
-    let described = crate::describe::described(backend, &d, credential).await?;
-    let pinned = Pinned::with_checks(described, d.on_change, d.checks);
-    let Some(results) = d.results else {
-        return Ok(pinned);
-    };
-    let pinned = pinned.with_results(results);
-    if let Some(findings) = pinned.result_findings() {
-        tokio::spawn(print_findings(findings));
-    }
-    Ok(pinned)
-}
-
-/// Prints every result finding until the connector stops; a lagging
-/// reader skips what it missed.
-async fn print_findings(
-    mut findings: tokio::sync::broadcast::Receiver<tunnelward_connector::ResultFinding>,
-) {
-    use tokio::sync::broadcast::error::RecvError;
-    loop {
-        match findings.recv().await {
-            Ok(found) => say_err!("tunnelward connector: warning: {found} (ADR 0020)"),
-            Err(RecvError::Lagged(_)) => {}
-            Err(RecvError::Closed) => return,
-        }
-    }
-}
-
 /// How the target is served: its gateway-blind keys, the server it is
-/// held to, and the credential set on its requests, each if any.
+/// held to, the credential set on its requests, and the key that signs
+/// its answers, each if any.
 struct Served {
     blind: Option<tunnelward_connector::Blind>,
     pinned: Option<Pinned>,
     credential: Option<Credential>,
+    answers: Option<tunnelward_connector::AnswerSigner>,
 }
 
 /// Starts serving `backend` as `served` says.
@@ -418,20 +382,28 @@ fn start(config: ConnectorConfig, backend: crate::backend::Backend, served: Serv
         blind,
         pinned,
         credential,
+        answers,
     } = served;
-    match (backend, pinned) {
-        (crate::backend::Backend::Http(target), Some(p)) => {
-            let forward = forward(target, blind, credential.as_ref());
-            Connector::start(config, forward.with_pinned(p))
+    match backend {
+        crate::backend::Backend::Http(target) => {
+            let mut forward = forward(target, blind, credential.as_ref());
+            if let Some(p) = pinned {
+                forward = forward.with_pinned(p);
+            }
+            if let Some(a) = answers {
+                forward = forward.with_answer_signer(a);
+            }
+            Connector::start(config, forward)
         }
-        (crate::backend::Backend::Http(target), None) => {
-            Connector::start(config, forward(target, blind, credential.as_ref()))
-        }
-        (crate::backend::Backend::Stdio(stdio), Some(p)) => {
-            Connector::start(config, StdioBridge::new(stdio).with_pinned(p))
-        }
-        (crate::backend::Backend::Stdio(stdio), None) => {
-            Connector::start(config, StdioBridge::new(stdio))
+        crate::backend::Backend::Stdio(stdio) => {
+            let mut bridge = StdioBridge::new(stdio);
+            if let Some(p) = pinned {
+                bridge = bridge.with_pinned(p);
+            }
+            if let Some(a) = answers {
+                bridge = bridge.with_answer_signer(a);
+            }
+            Connector::start(config, bridge)
         }
     }
 }

@@ -65,6 +65,13 @@ pub struct Receipt {
     pub error: Option<String>,
     /// The response status.
     pub status: u16,
+    /// The answer digest the connector signed in `tw-answer` (ADR
+    /// 0023), when the answer carried one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer_digest: Option<String>,
+    /// The id of the connector key that signed it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer_key: Option<String>,
 }
 
 impl Receipt {
@@ -86,6 +93,8 @@ impl Receipt {
             decision: entry.decision.clone(),
             error: entry.error.clone(),
             status: entry.status,
+            answer_digest: entry.answer_digest.clone(),
+            answer_key: entry.answer_key.clone(),
             ..Self::default()
         }
     }

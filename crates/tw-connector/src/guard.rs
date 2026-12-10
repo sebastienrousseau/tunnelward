@@ -151,14 +151,14 @@ fn too_large(
 }
 
 /// A body read up to a limit.
-enum Read {
+pub(crate) enum Read {
     Whole(Bytes),
     /// Over the limit: what was read, and the rest unread.
     Over(Bytes, ForwardBody),
     Failed,
 }
 
-async fn read(mut body: ForwardBody, limit: usize) -> Read {
+pub(crate) async fn read(mut body: ForwardBody, limit: usize) -> Read {
     let mut read = BytesMut::new();
     while let Some(frame) = body.frame().await {
         let Ok(frame) = frame else {
@@ -175,13 +175,13 @@ async fn read(mut body: ForwardBody, limit: usize) -> Read {
 }
 
 /// Bytes already read, then the rest of a body.
-struct Prefixed {
+pub(crate) struct Prefixed {
     prefix: Option<Bytes>,
     rest: ForwardBody,
 }
 
 impl Prefixed {
-    const fn new(prefix: Bytes, rest: ForwardBody) -> Self {
+    pub(crate) const fn new(prefix: Bytes, rest: ForwardBody) -> Self {
         Self {
             prefix: Some(prefix),
             rest,

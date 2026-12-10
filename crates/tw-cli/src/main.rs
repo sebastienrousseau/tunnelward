@@ -6,6 +6,7 @@
 #[macro_use]
 mod say;
 mod agents;
+mod answers;
 mod approval;
 mod args;
 mod attest;
@@ -118,6 +119,10 @@ Commands:
                  Check a dispute bundle and print the entry it proves
   receipt verify --key <file.pub> <receipt | file | ->
                  Check a tw-receipt offline and print what it says
+  answer keygen --out <file>
+                 Make a connector's answer key (public key to <file>.pub)
+  answer verify --key <file.pub> --request <file> --answer <file> <token | file | ->
+                 Check a tw-answer against the bodies sent and received
   attest verify (--key <file.pub>[,<file.pub>...] | --config <gateway file>
       --route <route>) <bundle>
                  Check a passmcp attestation offline and print its digest:
@@ -417,7 +422,7 @@ fn attest(args: &[String]) -> Result<(), Outcome> {
 type Command = fn(&[String]) -> Result<(), Outcome>;
 
 /// Every command, by the names that call it.
-const COMMANDS: [(&[&str], Command); 21] = [
+const COMMANDS: [(&[&str], Command); 22] = [
     (&["-h", "--help"], |_| {
         show!("{USAGE}");
         Ok(())
@@ -436,6 +441,7 @@ const COMMANDS: [(&[&str], Command); 21] = [
     (&["policy"], policy),
     (&["audit"], audit_cmd::command),
     (&["receipt"], receipt),
+    (&["answer"], answers::command),
     (&["attest"], attest),
     (&["tools"], tools::command),
     (&["conformance"], conformance::command),

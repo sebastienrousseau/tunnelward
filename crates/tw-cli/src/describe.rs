@@ -28,7 +28,8 @@
 
 use serde::Deserialize;
 use tunnelward_connector::{
-    Action, Checks, DEFAULT_MAX_RESULT, Described, OnChange, ResultChecks, StdioBridge,
+    Action, Checks, Credential, DEFAULT_MAX_RESULT, Described, OnChange, Pinned, ResultChecks,
+    StdioBridge,
 };
 use tunnelward_mcp::inspect::Kind;
 
@@ -214,6 +215,52 @@ pub(crate) async fn described(
         say_err!("tunnelward connector: warning: {found} (ADR 0019)");
     }
     Ok(described)
+}
+
+/// [`pinned`] when the file asks to describe the server.
+pub(crate) async fn pinned_any(
+    backend: &crate::backend::Backend,
+    describe: Option<Describe>,
+    credential: Option<&Credential>,
+) -> Result<Option<Pinned>, String> {
+    match describe {
+        Some(d) => pinned(backend, d, credential).await.map(Some),
+        None => Ok(None),
+    }
+}
+
+/// The server `backend` serves, described and checked, held to it with
+/// the result checks on unless they are off; their findings printed.
+async fn pinned(
+    backend: &crate::backend::Backend,
+    d: Describe,
+    credential: Option<&Credential>,
+) -> Result<Pinned, String> {
+    let described = described(backend, &d, credential).await?;
+    let pinned = Pinned::with_checks(described, d.on_change, d.checks);
+    let Some(results) = d.results else {
+        return Ok(pinned);
+    };
+    let pinned = pinned.with_results(results);
+    if let Some(findings) = pinned.result_findings() {
+        tokio::spawn(print_findings(findings));
+    }
+    Ok(pinned)
+}
+
+/// Prints every result finding until the connector stops; a lagging
+/// reader skips what it missed.
+async fn print_findings(
+    mut findings: tokio::sync::broadcast::Receiver<tunnelward_connector::ResultFinding>,
+) {
+    use tokio::sync::broadcast::error::RecvError;
+    loop {
+        match findings.recv().await {
+            Ok(found) => say_err!("tunnelward connector: warning: {found} (ADR 0020)"),
+            Err(RecvError::Lagged(_)) => {}
+            Err(RecvError::Closed) => return,
+        }
+    }
 }
 
 #[cfg(test)]

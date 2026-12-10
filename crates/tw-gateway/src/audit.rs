@@ -36,6 +36,9 @@ pub(crate) struct Trail {
     pub(crate) would_deny: Option<String>,
     /// What the connector's result checks found in the answer.
     pub(crate) result_findings: Vec<ResultFinding>,
+    /// The answer digest and connector key id the connector's
+    /// `tw-answer` names (ADR 0023), unverified.
+    pub(crate) answer: Option<(String, String)>,
 }
 
 /// Takes the result findings a connector named off `headers` (ADR
@@ -55,6 +58,16 @@ pub(crate) fn take_findings(info: &mut RequestInfo, headers: &mut http::HeaderMa
             withheld: r.withheld,
         })
         .collect();
+}
+
+/// Notes what the connector's `tw-answer` on `headers` names (ADR
+/// 0023), leaving it for the agent, which checks it: the gateway holds
+/// no connector key, and records only what it passed on.
+pub(crate) fn note_answer(info: &mut RequestInfo, headers: &http::HeaderMap) {
+    info.trail.answer = (headers.get(tunnelward_mcp::answer::HEADER))
+        .and_then(|v| v.to_str().ok())
+        .and_then(tunnelward_mcp::answer::peek)
+        .map(|a| (a.answer_digest, a.key));
 }
 
 /// How the gateway dealt with a request.
@@ -132,6 +145,10 @@ fn entry(sink: &Sink, info: &RequestInfo, status: u16, decision: Decision) -> Re
     entry.error = decision.error();
     entry.status = status;
     entry.receipt.clone_from(&info.trail.receipt);
+    if let Some((digest, key)) = &info.trail.answer {
+        entry.answer_digest = Some(digest.clone());
+        entry.answer_key = Some(key.clone());
+    }
     entry.would_deny.clone_from(&info.trail.would_deny);
     entry
         .result_findings

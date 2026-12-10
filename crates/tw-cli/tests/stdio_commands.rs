@@ -271,3 +271,49 @@ fn dev_takes_a_url_or_a_stdio_server_not_both() -> Res<()> {
     }
     Ok(())
 }
+
+/// `call` through a stdio pair in `dir` signing with a new answer key:
+/// the agent's `tw-answer` and the body it got.
+fn signed_stdio_call(dir: &Path, call: &str) -> Res<(String, String)> {
+    let key = dir.join("answers.key");
+    let made = common::tunnelward(&["answer", "keygen", "--out", &key.to_string_lossy()])?;
+    assert!(made.status.success(), "{}", common::text(&made.stderr));
+    let signing = "\n[answers]\nkey = \"answers.key\"\n";
+    let (_gateway, _connector, ingress) = start_stdio_pair_with(dir, signing, "Registered")?;
+    let session = initialise(&ingress)?;
+    // Read to the end: the connection closes after the answer.
+    let answer = read_until(&ingress, &mcp_post(call, Some(&session)), "\u{1}")?;
+    let (head, body) = answer.split_once("\r\n\r\n").ok_or("no head")?;
+    let token = (head.lines())
+        .find_map(|l| l.strip_prefix("tw-answer: "))
+        .ok_or("no tw-answer")?;
+    Ok((token.trim().to_owned(), body.to_owned()))
+}
+
+#[test]
+fn a_stdio_server_s_answers_are_signed_from_the_connector_s_file() -> Res<()> {
+    let dir = pki_dir("stdio-answers")?;
+    let call = r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"echo","arguments":{"text":"signed"}}}"#;
+    let (token, body) = signed_stdio_call(&dir, call)?;
+    let (request, got) = (dir.join("request.json"), dir.join("answer.json"));
+    std::fs::write(&request, call)?;
+    std::fs::write(&got, body)?;
+    let public = dir.join("answers.key.pub");
+    let checked = common::tunnelward(&[
+        "answer",
+        "verify",
+        "--key",
+        &public.to_string_lossy(),
+        "--request",
+        &request.to_string_lossy(),
+        "--answer",
+        &got.to_string_lossy(),
+        &token,
+    ])?;
+    assert!(
+        checked.status.success(),
+        "{}",
+        common::text(&checked.stderr)
+    );
+    Ok(std::fs::remove_dir_all(dir)?)
+}

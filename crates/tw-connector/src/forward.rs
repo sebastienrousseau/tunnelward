@@ -85,6 +85,7 @@ pub struct Forward {
     blind: Option<Arc<crate::blind::Blind>>,
     pinned: Option<crate::Pinned>,
     credential: Option<crate::Credential>,
+    signer: Option<Arc<crate::AnswerSigner>>,
 }
 
 impl core::fmt::Debug for Forward {
@@ -96,6 +97,7 @@ impl core::fmt::Debug for Forward {
             .field("blind", &self.blind.is_some())
             .field("pinned", &self.pinned.is_some())
             .field("credential", &self.credential)
+            .field("signer", &self.signer)
             .finish()
     }
 }
@@ -112,6 +114,7 @@ impl Forward {
             blind: None,
             pinned: None,
             credential: None,
+            signer: None,
         }
     }
 
@@ -148,6 +151,14 @@ impl Forward {
         self
     }
 
+    /// Signs every answer to a `tools/call` it holds whole, as sent
+    /// (ADR 0023).
+    #[must_use]
+    pub fn with_answer_signer(mut self, signer: crate::AnswerSigner) -> Self {
+        self.signer = Some(Arc::new(signer));
+        self
+    }
+
     /// Asks the target who it is and what tools it has, at `path`
     /// (ADR 0017). The guard does not see these requests.
     ///
@@ -163,8 +174,24 @@ impl Forward {
             hook(&mut request);
         }
         let request = request.map(BodyExt::boxed);
+        let Some(signer) = self.signer.clone() else {
+            return self.route(request).await;
+        };
+        let (request, pending) = match signer.before(request).await {
+            Ok(before) => before,
+            Err(refusal) => return refusal,
+        };
+        let response = self.route(request).await;
+        match pending {
+            Some(pending) => signer.after(pending, response).await,
+            None => response,
+        }
+    }
+
+    /// Sends `request` through gateway-blind mode when it is on.
+    async fn route(&self, request: Outgoing) -> Response<ForwardBody> {
         if let Some(blind) = self.blind.clone() {
-            return blind.forward(&self, request).await;
+            return blind.forward(self, request).await;
         }
         self.send(request).await
     }

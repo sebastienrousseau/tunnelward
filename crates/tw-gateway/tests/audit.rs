@@ -21,7 +21,8 @@ use tunnelward_gateway::{AdminConfig, Gateway};
 use tunnelward_policy::{Effect, Policy, Rule};
 
 use common::ingress::{h1, ingress_config, start_ingress};
-use common::{Res, registration, start_connector};
+use common::{Res, registration, start_connector, start_signing_connector};
+use tunnelward_mcp::answer;
 
 const CALL: &str = r#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"pay","arguments":{"amount":"12.50","iban":"GB00TEST0000"}}}"#;
 
@@ -33,9 +34,8 @@ struct Logged {
     _connector: tokio::task::JoinHandle<()>,
 }
 
-/// A gateway with an audit log (receipts on) and a connector for `mcp`,
-/// denying the tool `blocked`.
-async fn logged(name: &str) -> Res<Logged> {
+/// An audit sink with receipts on, writing to a fresh file, and the file.
+fn receipting_sink(name: &str) -> Res<(Arc<Sink>, PathBuf)> {
     let dir = std::env::temp_dir().join(format!(
         "tw-gw-audit-{name}-{}-{}",
         std::process::id(),
@@ -46,7 +46,29 @@ async fn logged(name: &str) -> Res<Logged> {
     let (key, _) = SigningKey::generate()?;
     let mut settings = Settings::new(path.clone(), key, [9; 32]);
     settings.receipts = true;
-    let sink = Arc::new(Sink::open(settings)?);
+    Ok((Arc::new(Sink::open(settings)?), path))
+}
+
+/// A connector for `mcp` at `connectors`, signing its answers with
+/// `signer` when given, else echoing.
+async fn connect(connectors: &str, signer: Option<SigningKey>) -> Res<tokio::task::JoinHandle<()>> {
+    let registered = registration(1, &["mcp"], &[]);
+    match signer {
+        Some(key) => start_signing_connector(connectors, registered, key).await,
+        None => start_connector(connectors, "echo", registered).await,
+    }
+}
+
+/// A gateway with an audit log (receipts on) and a connector for `mcp`,
+/// denying the tool `blocked`.
+async fn logged(name: &str) -> Res<Logged> {
+    logged_by(name, None).await
+}
+
+/// [`logged`], its connector signing answers with `signer` when given
+/// (ADR 0023).
+async fn logged_by(name: &str, signer: Option<SigningKey>) -> Res<Logged> {
+    let (sink, path) = receipting_sink(name)?;
     let policy = Policy {
         rules: vec![
             Rule::any(Effect::Permit),
@@ -63,7 +85,7 @@ async fn logged(name: &str) -> Res<Logged> {
     })?;
     config.audit = Some(sink.clone());
     let (gateway, connectors, ingress) = start_ingress(config).await?;
-    let connector = start_connector(&connectors, "echo", registration(1, &["mcp"], &[])).await?;
+    let connector = connect(&connectors, signer).await?;
     Ok(Logged {
         gateway,
         ingress,
@@ -140,6 +162,65 @@ async fn a_forwarded_call_is_logged_with_digests_and_a_receipt_that_verifies() -
         .ok_or("no entry")?;
     forwarded_entry(entry, id, &body, &text);
     clean_and_signed(&raw, public)
+}
+
+/// The connector's key, and an answer to [`CALL`] through a gateway
+/// (its log named `name`) whose connector signs: the gateway, its headers and body.
+async fn signed_call(name: &str) -> Res<(Vec<u8>, Logged, hyper::HeaderMap, String)> {
+    let (key, _) = SigningKey::generate()?;
+    let connector = key.public_key();
+    let logged = logged_by(name, Some(key)).await?;
+    let (status, headers, body) = post(&logged.ingress, CALL).await?;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    Ok((connector, logged, headers, body))
+}
+
+#[tokio::test]
+async fn a_signed_answer_reaches_the_agent_and_the_receipt_names_it() -> Res<()> {
+    let (connector, logged, headers, body) = signed_call("signed-receipt").await?;
+    let token = headers
+        .get(answer::HEADER)
+        .ok_or("no tw-answer")?
+        .to_str()?;
+    let id = headers.get("tw-request-id").ok_or("no id")?.to_str()?;
+    let said = answer::check(&connector, token, CALL.as_bytes(), body.as_bytes())?;
+    assert_eq!(
+        said.request_id.as_deref(),
+        Some(id),
+        "the gateway's id reached the connector"
+    );
+    let text = headers.get("tw-receipt").ok_or("no receipt")?.to_str()?;
+    let got = receipt::verify(&logged.sink.public_key(), text)?;
+    assert_eq!(
+        got.answer_digest.as_deref(),
+        Some(said.answer_digest.as_str())
+    );
+    assert_eq!(got.answer_key, Some(answer::key_id(&connector)));
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_log_entry_names_the_signed_answer() -> Res<()> {
+    let (connector, logged, _, body) = signed_call("signed-entry").await?;
+    let (_, lines) = entries(&logged)?;
+    let entry = lines
+        .iter()
+        .find(|l| l["kind"] == "request")
+        .ok_or("no entry")?;
+    assert_eq!(entry["answer_digest"], answer::digest(body.as_bytes()));
+    assert_eq!(entry["answer_key"], answer::key_id(&connector));
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_unsigned_answer_names_no_answer() -> Res<()> {
+    let logged = logged("unsigned").await?;
+    let (_, headers, _) = post(&logged.ingress, CALL).await?;
+    assert!(headers.get(answer::HEADER).is_none());
+    let text = headers.get("tw-receipt").ok_or("no receipt")?.to_str()?;
+    let got = receipt::verify(&logged.sink.public_key(), text)?;
+    assert_eq!((got.answer_digest, got.answer_key), (None, None));
+    Ok(())
 }
 
 /// The log `raw` holds no raw value and verifies, signed to its end.

@@ -190,10 +190,10 @@ fn sealed_answer(answer: &Value) -> Result<Vec<u8>, BlindError> {
 }
 
 /// Unpadded base64url (RFC 4648 section 5).
-mod b64 {
+pub(crate) mod b64 {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-    pub(super) fn encode(bytes: &[u8]) -> String {
+    pub(crate) fn encode(bytes: &[u8]) -> String {
         let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
         for chunk in bytes.chunks(3) {
             let n = chunk
@@ -207,7 +207,7 @@ mod b64 {
         out
     }
 
-    pub(super) fn decode(text: &str) -> Option<Vec<u8>> {
+    pub(crate) fn decode(text: &str) -> Option<Vec<u8>> {
         if text.len() % 4 == 1 {
             return None;
         }

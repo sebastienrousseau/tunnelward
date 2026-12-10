@@ -160,6 +160,40 @@ pub async fn start_connector(
     }))
 }
 
+/// Registers a connector that signs its answers to `tools/call` with
+/// `key` (ADR 0023), in front of a loopback server answering each one
+/// `{"jsonrpc":"2.0","id":7,"result":{"content":[]}}`.
+pub async fn start_signing_connector(
+    addr: &str,
+    register_as: Register,
+    key: tunnelward_crypto::composite::SigningKey,
+) -> Res<tokio::task::JoinHandle<()>> {
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let server = listener.local_addr()?.to_string();
+    tokio::spawn(async move {
+        while let Ok((tcp, _)) = listener.accept().await {
+            let service = service_fn(|_req: Request<Incoming>| {
+                let body = r#"{"jsonrpc":"2.0","id":7,"result":{"content":[]}}"#;
+                std::future::ready(Ok::<_, Infallible>(Response::new(Full::new(Bytes::from(
+                    body,
+                )))))
+            });
+            let conn = hyper::server::conn::http1::Builder::new()
+                .serve_connection(hyper_util::rt::TokioIo::new(tcp), service);
+            tokio::spawn(conn);
+        }
+    });
+    let forward = tunnelward_connector::Forward::new(
+        tunnelward_connector::Target::Http { addr: server },
+        WAIT,
+    )
+    .with_answer_signer(tunnelward_connector::AnswerSigner::new(key));
+    let session = register(&connector_config(addr, register_as)?).await?;
+    Ok(tokio::spawn(async move {
+        let _ended = session.serve(forward).await;
+    }))
+}
+
 /// Registers a connector whose every request waits for a permit from
 /// `gate` before answering, so a test controls how long requests stay in
 /// flight.

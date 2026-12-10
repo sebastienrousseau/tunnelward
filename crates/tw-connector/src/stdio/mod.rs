@@ -98,6 +98,7 @@ pub struct StdioBridge {
     config: Arc<StdioConfig>,
     sessions: Arc<Mutex<HashMap<String, Arc<Session>>>>,
     pinned: Option<crate::Pinned>,
+    signer: Option<Arc<crate::AnswerSigner>>,
 }
 
 impl std::fmt::Debug for StdioBridge {
@@ -188,6 +189,7 @@ impl StdioBridge {
             config: Arc::new(config),
             sessions: Arc::default(),
             pinned: None,
+            signer: None,
         }
     }
 
@@ -196,6 +198,14 @@ impl StdioBridge {
     #[must_use]
     pub fn with_pinned(mut self, pinned: crate::Pinned) -> Self {
         self.pinned = Some(pinned);
+        self
+    }
+
+    /// Signs every answer to a `tools/call` (ADR 0023); see
+    /// [`Forward::with_answer_signer`](crate::Forward::with_answer_signer).
+    #[must_use]
+    pub fn with_answer_signer(mut self, signer: crate::AnswerSigner) -> Self {
+        self.signer = Some(Arc::new(signer));
         self
     }
 
@@ -301,7 +311,8 @@ impl StdioBridge {
 
     async fn post(&self, request: Request<Incoming>) -> Result<Response<StdioBody>, Refused> {
         let named = self.named(&request)?;
-        let (messages, batch) = self.read(request.into_body()).await?;
+        let request_id = crate::answers::request_id(request.headers());
+        let (messages, batch, body) = self.read(request.into_body()).await?;
         let opened = named.is_none();
         let (id, session) = match named {
             Some(found) => found,
@@ -315,7 +326,21 @@ impl StdioBridge {
         let (answers, reported) = self.screened(&messages, answers);
         let mut response = reply(&answers, batch, opened.then_some(id.as_str()));
         crate::results::report(response.headers_mut(), &reported);
-        Ok(response)
+        Ok(self.signed(request_id, body, &messages, response).await)
+    }
+
+    /// `response` with its token when answers are signed (ADR 0023).
+    async fn signed(
+        &self,
+        request_id: Option<String>,
+        body: Bytes,
+        messages: &[Value],
+        response: Response<StdioBody>,
+    ) -> Response<StdioBody> {
+        match &self.signer {
+            Some(signer) => signer.whole(request_id, body, messages, response).await,
+            None => response,
+        }
     }
 
     /// With a pinned server, the guard's errors when `answers` show a
@@ -342,7 +367,7 @@ impl StdioBridge {
     }
 
     /// The messages in a POST body of at most `max_line` bytes.
-    async fn read(&self, body: Incoming) -> Result<(Vec<Value>, bool), Refused> {
+    async fn read(&self, body: Incoming) -> Result<(Vec<Value>, bool, Bytes), Refused> {
         let bytes = Limited::new(body, self.config.max_line)
             .collect()
             .await
@@ -353,7 +378,8 @@ impl StdioBridge {
                 )
             })?
             .to_bytes();
-        messages(&bytes).map_err(|e| (StatusCode::BAD_REQUEST, e))
+        let (messages, batch) = messages(&bytes).map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+        Ok((messages, batch, bytes))
     }
 
     /// Sends `messages` and gathers the responses to the requests among

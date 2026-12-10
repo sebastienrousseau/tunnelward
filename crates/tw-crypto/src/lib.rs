@@ -32,6 +32,14 @@ pub use identity::Identity;
 pub use rotating::{RotatingIdentity, client_config_rotating};
 pub use rustls;
 
+/// SHA-256 of `bytes`.
+#[must_use]
+pub fn sha256(bytes: &[u8]) -> [u8; 32] {
+    let mut out = [0; 32];
+    out.copy_from_slice(::aws_lc_rs::digest::digest(&::aws_lc_rs::digest::SHA256, bytes).as_ref());
+    out
+}
+
 use std::sync::Arc;
 
 use rustls::crypto::aws_lc_rs::{self, kx_group};

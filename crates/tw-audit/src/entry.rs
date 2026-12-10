@@ -107,6 +107,13 @@ pub struct RequestEntry {
     /// SHA-256 of the `tw-receipt` sent, when one was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub receipt: Option<String>,
+    /// The answer digest the connector's `tw-answer` token names (ADR
+    /// 0023), as the gateway passed it on, unverified.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer_digest: Option<String>,
+    /// The id of the connector key that token names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer_key: Option<String>,
     /// The risk score, 0 to 100, when the gateway scores requests
     /// (FR-16).
     #[serde(default, skip_serializing_if = "Option::is_none")]
