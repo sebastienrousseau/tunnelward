@@ -124,8 +124,8 @@ user-login = "seanmonstar"
 user-name = "Sean McArthur"
 
 [[publisher.hyper]]
-version = "1.13.0"
-when = "2026-11-23"
+version = "1.13.1"
+when = "2026-12-07"
 user-id = 359
 user-login = "seanmonstar"
 user-name = "Sean McArthur"
@@ -158,8 +158,8 @@ user-id = 55123
 user-login = "rust-lang-owner"
 
 [[publisher.kyberlib]]
-version = "0.0.21"
-when = "2026-12-05"
+version = "0.0.24"
+when = "2026-12-08"
 trusted-publisher = "github:sebastienrousseau/kyberlib"
 
 [[publisher.libc]]
@@ -303,7 +303,6 @@ version = "1.16.5"
 when = "2026-11-06"
 user-id = 373789
 user-login = "alejandro-vaz"
-user-name = "Alejandro Vaz"
 
 [[publisher.socket2]]
 version = "0.6.5"
