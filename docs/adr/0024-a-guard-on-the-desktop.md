@@ -78,6 +78,14 @@ owner decided on 2026-12-31 that it takes the guard and not the tunnel.
   protects the person is the question and the locked server.
 - The log is written by a thread of its own. The call that meets a full
   disk may pass before the guard stops.
+- Between working out the folders and opening them there is a moment. A
+  second session of the same server that may write to one of them could
+  put a link there just then. Handing open folders to bubblewrap
+  (`--bind-fd`) would close it.
+- A server that may write to the folder of its own environment, because
+  the person named exactly that folder, can change its program for the
+  next start. It stays locked in, and the digests of its tools are what
+  shows it.
 - The network is open or closed. An open one reaches programs on this
   computer too.
 - The profile, the question and the answers in JSON are promises to
