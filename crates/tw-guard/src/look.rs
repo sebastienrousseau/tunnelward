@@ -6,7 +6,7 @@
 //! kept: the person decides on what is shown here.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, sync_channel};
 use std::time::{Duration, Instant};
@@ -91,9 +91,27 @@ struct FirstHome {
 impl FirstHome {
     fn new(places: &Places) -> Self {
         // No server that the person keeps can have a name with a dot.
-        let name = format!(".look-{}", std::process::id());
+        let name = format!("{FIRST}{}", std::process::id());
         let path = places.data.join(&name);
+        clear(&places.data, &name);
         Self { name, path }
+    }
+}
+
+/// The begin of the name of such a home, before the number of its guard.
+const FIRST: &str = ".look-";
+
+/// Removes the homes that a guard left which was stopped in the middle, also
+/// one that had the number of this guard.
+fn clear(data: &Path, own: &str) {
+    for left in std::fs::read_dir(data).into_iter().flatten().flatten() {
+        let name = left.file_name().to_string_lossy().into_owned();
+        let Some(number) = name.strip_prefix(FIRST) else {
+            continue;
+        };
+        if name == own || !Path::new("/proc").join(number).exists() {
+            let _gone = std::fs::remove_dir_all(left.path());
+        }
     }
 }
 

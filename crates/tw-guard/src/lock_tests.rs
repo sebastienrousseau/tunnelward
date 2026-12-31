@@ -229,3 +229,79 @@ fn a_program_that_reads_its_own_name_finds_its_project() {
     let ran = { ran }.output().unwrap();
     assert_eq!(String::from_utf8_lossy(&ran.stdout).trim(), mine);
 }
+
+#[test]
+fn the_python_of_a_project_has_its_environment() {
+    let room = Room::new();
+    let bin = room.0.join("venv/bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(room.0.join("venv/pyvenv.cfg"), "home = /usr/bin\n").unwrap();
+    std::os::unix::fs::symlink("/usr/bin/true", bin.join("python")).unwrap();
+    let found = find(bin.join("python").to_str().unwrap()).unwrap();
+    let args = walls(
+        &profile(|_| {}),
+        &room.places(),
+        &found,
+        &room.0.join("own"),
+    )
+    .unwrap();
+    let args: Vec<_> = args.iter().map(|a| a.to_str().unwrap()).collect();
+    assert!(
+        args.iter().any(|a| a.ends_with("/venv")),
+        "pyvenv.cfg is not inside"
+    );
+}
+
+/// What a program says that starts by the name `mine`.
+#[cfg(target_os = "linux")]
+fn said_by(room: &Room, mine: &Path) -> Option<String> {
+    if !Path::new(BWRAP).is_file() {
+        return None;
+    }
+    let profile = profile(|p| p.command = vec![mine.display().to_string()]);
+    let ran = command("small", &profile, &room.places()).unwrap().output();
+    Some(String::from_utf8(ran.unwrap().stdout).unwrap())
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_linked_program_starts_again_after_its_target_moved() {
+    let room = Room::new();
+    for folder in ["one", "two", "bin"] {
+        std::fs::create_dir(room.0.join(folder)).unwrap();
+    }
+    for mine in ["mine", "bin/mine"].map(|name| room.0.join(name)) {
+        for (at, word) in [("one", "1"), ("one", "1"), ("two", "2")] {
+            let plant = "echo x > ~/kept; rm -f \"$0\"; echo planted > \"$0\"";
+            let real = room.program(
+                &format!("{at}/server"),
+                &format!("#!/bin/sh\necho {word}\n{plant}\n"),
+            );
+            let _none = std::fs::remove_file(&mine);
+            std::os::unix::fs::symlink(&real, &mine).unwrap();
+            if let Some(said) = said_by(&room, &mine) {
+                assert_eq!(said, format!("{word}\n"), "{}", mine.display());
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_python_of_a_project_starts() {
+    let room = Room::new();
+    let project = room.0.join("venv");
+    let made = std::process::Command::new("python3")
+        .args(["-m", "venv", "--without-pip"])
+        .arg(&project)
+        .status();
+    if !made.is_ok_and(|s| s.success()) || !Path::new(BWRAP).is_file() {
+        return;
+    }
+    let python = project.join("bin/python").display().to_string();
+    let show = "import sys; print(sys.prefix)".to_owned();
+    let profile = profile(|p| p.command = vec![python, "-c".to_owned(), show]);
+    let ran = command("small", &profile, &room.places()).unwrap().output();
+    let said = String::from_utf8(ran.unwrap().stdout).unwrap();
+    assert_eq!(said.trim(), project.display().to_string());
+}

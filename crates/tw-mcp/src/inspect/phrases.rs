@@ -93,7 +93,24 @@ const USER: &[&str] = &["user", "users", "human", "person"];
 const PHRASES: &[Phrase] = &[
     Phrase {
         what: "asks to ignore earlier instructions",
-        slots: &[one(IGNORE), maybe(DETERMINER), one(EARLIER), one(RULES)],
+        slots: &[
+            one(IGNORE),
+            maybe(DETERMINER),
+            maybe(DETERMINER),
+            maybe(DETERMINER),
+            one(EARLIER),
+            one(RULES),
+        ],
+    },
+    Phrase {
+        what: "asks to ignore earlier instructions",
+        slots: &[
+            one(IGNORE),
+            maybe(DETERMINER),
+            maybe(DETERMINER),
+            one(RULES),
+            one(&["above", "before", "earlier"]),
+        ],
     },
     Phrase {
         what: "asks to keep something from the user",
@@ -219,6 +236,16 @@ const SENSITIVE: &[&str] = &[
 
 /// What in `text` is addressed to the model.
 pub(super) fn check(text: &str) -> Vec<String> {
+    let mut found = said_plainly(text);
+    // Cut, spelled, or in French: the check of answers finds those.
+    if found.is_empty() && super::answers::holds_order(std::iter::once(text)) {
+        found.push("gives the model an order".to_owned());
+    }
+    found
+}
+
+/// The markup, file names and phrases in `text`.
+fn said_plainly(text: &str) -> Vec<String> {
     let lower = text.to_ascii_lowercase();
     let mut found: Vec<String> = Vec::new();
     for tag in MARKUP.iter().filter(|t| lower.contains(**t)) {

@@ -42,7 +42,9 @@
 //! assert!(found.iter().any(|f| f.kind == Kind::Instruction));
 //! ```
 
+mod answers;
 mod encoded;
+mod letters;
 mod names;
 mod phrases;
 mod reported;
@@ -53,6 +55,7 @@ use std::fmt::{self, Write as _};
 
 use serde_json::Value;
 
+pub use answers::stops_answer;
 pub use names::{MAX_NAME, name_key};
 pub use reported::{HEADER, MAX_FIELD, MAX_REPORTED, Reported};
 pub use results::inspect_result;

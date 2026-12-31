@@ -5,7 +5,7 @@
 
 /// Code point ranges a reader cannot see, and what each is. Tab, line
 /// feed and carriage return are allowed; `U+FE0E` and `U+FE0F` (text and
-/// emoji presentation) are too, as emoji use them.
+/// emoji presentation) are too, once after a sign that has both forms.
 const HIDDEN: &[(u32, u32, &str)] = &[
     (0x00, 0x08, "control character"),
     (0x0B, 0x0C, "control character"),
@@ -20,16 +20,23 @@ const HIDDEN: &[(u32, u32, &str)] = &[
     (0x200B, 0x200D, "zero-width character"),
     (0x200E, 0x200F, "bidirectional control"),
     (0x202A, 0x202E, "bidirectional control"),
-    (0x2060, 0x2064, "zero-width character"),
+    (0x2028, 0x2029, "line separator"),
+    (0x2060, 0x2065, "zero-width character"),
     (0x2066, 0x2069, "bidirectional control"),
+    (0x206A, 0x206F, "invisible character"),
+    (0x2800, 0x2800, "invisible character"),
     (0x3164, 0x3164, "invisible character"),
     (0xE000, 0xF8FF, "private use character"),
     (0xFE00, 0xFE0D, "variation selector"),
     (0xFEFF, 0xFEFF, "zero-width character"),
     (0xFFA0, 0xFFA0, "invisible character"),
     (0xFFF9, 0xFFFB, "interlinear annotation"),
+    (0x1BCA0, 0x1BCA3, "invisible character"),
+    (0x1D173, 0x1D17A, "invisible character"),
     (0xE0000, 0xE007F, "tag character"),
+    (0xE0080, 0xE00FF, "invisible character"),
     (0xE0100, 0xE01EF, "variation selector"),
+    (0xE01F0, 0xE0FFF, "invisible character"),
     (0xF0000, 0x10_FFFF, "private use character"),
 ];
 
@@ -82,16 +89,122 @@ fn hidden_in(text: &str) -> Vec<(char, &'static str)> {
     let mut i = 0;
     while i < chars.len() {
         i += flag_tags(&chars[i..]);
-        let Some(&c) = chars.get(i) else { break };
-        let joins = c == ZWJ && i > 0 && joins_emoji(chars[i - 1], chars.get(i + 1));
-        if let Some(what) = hidden(c).filter(|_| !joins) {
-            found.push((c, what));
-        }
+        found.extend(hidden_at(&chars, i));
         i += 1;
     }
     found
 }
 
+/// The hidden character at `i`, if there is one.
+fn hidden_at(chars: &[char], i: usize) -> Option<(char, &'static str)> {
+    let c = *chars.get(i)?;
+    let before = i.checked_sub(1).map(|n| chars[n]);
+    let joins = c == ZWJ && before.is_some_and(|b| joins_emoji(b, chars.get(i + 1)));
+    let what = hidden(c).filter(|_| !joins);
+    Some((c, what.or_else(|| astray(c, before))?))
+}
+
+/// What the selector `c` is that has nothing to select in `before`.
+fn astray(c: char, before: Option<char>) -> Option<&'static str> {
+    let stray = is_selector(c) && !before.is_some_and(has_forms);
+    stray.then_some("variation selector")
+}
+
+fn is_selector(c: char) -> bool {
+    matches!(c, '\u{fe00}'..='\u{fe0f}' | '\u{e0100}'..='\u{e01ef}')
+}
+
+/// Whether `c` may have more than one form: emoji, the digits on keys, and
+/// signs beyond the letters of Latin, Greek and their neighbours.
+fn has_forms(c: char) -> bool {
+    matches!(c, '0'..='9' | '#' | '*' | '\u{a9}' | '\u{ae}')
+        || (c > '\u{2000}' && hidden(c).is_none() && !is_selector(c))
+}
+
+/// Signs that nobody sees and that ordinary texts have, one or a few at a
+/// time: colours of a terminal, hyphens and joiners inside words, the
+/// direction of a line, and the icons of fonts.
+const USUAL: &[(u32, u32)] = &[
+    (0x00, 0x1F),
+    (0x7F, 0x9F),
+    (0xAD, 0xAD),
+    (0x061C, 0x061C),
+    (0x180B, 0x180F),
+    (0x200B, 0x200F),
+    (0x2028, 0x202E),
+    (0x2060, 0x2060),
+    (0x2066, 0x2069),
+    (0xE000, 0xF8FF),
+    (0xFEFF, 0xFEFF),
+    (0xF0000, 0xFFFFD),
+];
+
+/// The most usual signs in a row that are no text of their own.
+const MAX_ROW: u32 = 3;
+
+/// Whether `text` holds a text of signs that nobody sees. One such sign is
+/// ordinary in a file or a page: a row of them is not, nor is one that no
+/// ordinary text has.
+pub(super) fn hides_a_text(text: &str) -> bool {
+    let mut reader = Reader::default();
+    text.char_indices().any(|(at, c)| {
+        if c.is_ascii_graphic() || c == ' ' {
+            reader = Reader {
+                before: Some(c),
+                ..Reader::default()
+            };
+            return false;
+        }
+        reader.stops_at(c, &text[at..])
+    })
+}
+
+/// Where a reader is in a text.
+#[derive(Debug, Default)]
+struct Reader {
+    before: Option<char>,
+    /// How many signs in a row nobody saw.
+    row: u32,
+    /// How many signs still belong to a flag.
+    flag: usize,
+}
+
+impl Reader {
+    /// Whether `c`, the first of `rest`, belongs to a hidden text.
+    fn stops_at(&mut self, c: char, rest: &str) -> bool {
+        if c == FLAG {
+            let near: Vec<char> = rest.chars().take(MAX_FLAG_TAGS + 2).collect();
+            self.flag = flag_tags(&near);
+        }
+        let before = self.before.replace(c);
+        if self.flag > 0 {
+            self.flag -= 1;
+            return false;
+        }
+        self.row = if is_seen(c) { 0 } else { self.row + 1 };
+        self.row > MAX_ROW || (self.row > 0 && is_strange(c, before))
+    }
+}
+
+/// Whether a reader sees `c`, or the space that it makes.
+fn is_seen(c: char) -> bool {
+    c.is_whitespace() || c == BLANK || (hidden(c).is_none() && !is_selector(c))
+}
+
+/// Whether no ordinary text has the unseen `c` after `before`.
+fn is_strange(c: char, before: Option<char>) -> bool {
+    if is_selector(c) {
+        return astray(c, before).is_some();
+    }
+    let number = u32::from(c);
+    !USUAL
+        .iter()
+        .any(|(low, high)| (*low..=*high).contains(&number))
+}
+
+/// The empty sign of Braille, which drawings of dots are full of.
+const BLANK: char = '\u{2800}';
+const FLAG: char = '\u{1f3f4}';
 const ZWJ: char = '\u{200d}';
 
 /// Most tag letters in a subdivision flag: two for the country, up to
@@ -104,7 +217,7 @@ const MAX_FLAG_TAGS: usize = 7;
 /// longer is not a flag, and its tags are hidden text.
 fn flag_tags(chars: &[char]) -> usize {
     let [flag, rest @ ..] = chars else { return 0 };
-    if *flag != '\u{1f3f4}' {
+    if *flag != FLAG {
         return 0;
     }
     let letters = rest

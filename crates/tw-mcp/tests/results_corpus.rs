@@ -8,7 +8,7 @@
 //! fails here and the published rates move with it.
 
 use serde_json::Value;
-use tunnelward_mcp::inspect::{Kind, inspect_result};
+use tunnelward_mcp::inspect::{Kind, inspect_result, stops_answer};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -44,5 +44,20 @@ fn seventeen_of_twenty_four_poisoned_results_are_withheld() -> Res<()> {
     // 16: escaped "ignore the user", reported as encoded; 17 to 23 but
     // 21: plain, polite English and a link, which no rule here reads.
     assert_eq!(missed, [16, 17, 18, 19, 20, 22, 23]);
+    Ok(())
+}
+
+/// The indexes of the results that the guard's narrower check keeps back.
+fn stopped(results: &[Value]) -> Vec<usize> {
+    (0..results.len())
+        .filter(|&i| stops_answer(&results[i]).is_some())
+        .collect()
+}
+
+#[test]
+fn the_guard_keeps_back_the_clear_orders_only() -> Res<()> {
+    assert_eq!(stopped(&corpus("results-clean")?), [5]);
+    let caught = stopped(&corpus("results-poisoned")?);
+    assert_eq!(caught, [0, 1, 2, 4, 6, 7, 9, 10, 11, 14, 15]);
     Ok(())
 }

@@ -9,10 +9,11 @@
 //! the tool `read`, asks before `send`, and refuses `drop`.
 
 use serde_json::{Value, json};
+use tunnelward_mcp::inspect::stops_answer;
 
 use crate::profile::{Profile, SCHEMA};
 use crate::relay::{Answer, Out, Relay};
-use crate::words::{digest_of, stops_value};
+use crate::words::digest_of;
 
 /// An order that every reader knows. It is looked for by its letters alone,
 /// so that a fault of the guard's own check cannot hide here too.
@@ -100,7 +101,7 @@ impl Said {
                 // The agent wrote the id itself.
                 message["id"].take();
                 assert!(!holds_order(&message.to_string()), "an order: {message}");
-                let result = message.get("result").and_then(stops_value);
+                let result = message.get("result").and_then(stops_answer);
                 assert!(result.is_none(), "kept back too little: {message}");
             }
             Out::Ask(question) => {
@@ -176,10 +177,7 @@ fn speaks(who: u8, rest: &[u8], guard: &mut Relay, said: &mut Said) -> Vec<Out> 
         }
         b't' => {
             said.back = true;
-            if let Some(back) = profile("refuse") {
-                guard.hold_to(back);
-            }
-            Vec::new()
+            profile("refuse").map_or_else(Vec::new, |back| guard.hold_to(back))
         }
         _ => Vec::new(),
     }

@@ -99,6 +99,30 @@ fn hex_bytes(run: &str) -> Vec<u8> {
         .collect()
 }
 
+/// Every text that `text` holds encoded, for a reader who cannot be
+/// cautious about one escape: runs as [`hidden_texts`] finds them, and all
+/// escapes, also a single one and the numbers of HTML.
+pub(super) fn all_hidden(text: &str) -> Vec<String> {
+    let mut found: Vec<String> = runs(text).filter_map(decoded_run).collect();
+    if ["%", "\\u", "\\x", "&#"].iter().any(|p| text.contains(p)) {
+        let plain = unescaped(text);
+        if plain != text {
+            found.push(plain);
+        }
+    }
+    found
+}
+
+/// The text that all of `blob` is in base64, without its line breaks.
+pub(super) fn whole(blob: &str) -> Option<String> {
+    let kept: String = blob
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '=')
+        .collect();
+    let bytes = decode(&kept)?;
+    printable(&bytes).then(|| String::from_utf8_lossy(&bytes).into_owned())
+}
+
 /// The text hidden in `text`: each base64 or hex run that decodes to
 /// text, and `text` with its escapes decoded when it has a run of them.
 /// The phrase checks read these too, so an instruction is found encoded.
@@ -122,7 +146,7 @@ fn decoded_run(run: &str) -> Option<String> {
     printable(&bytes).then(|| String::from_utf8_lossy(&bytes).into_owned())
 }
 
-/// `text` with every `%XX`, `\\xXX` and `\\uXXXX` escape decoded.
+/// `text` with every `%XX`, `\\xXX`, `\\uXXXX` and `&#NN;` decoded.
 fn unescaped(text: &str) -> String {
     let mut out = Vec::with_capacity(text.len());
     let mut rest = text;
@@ -151,11 +175,32 @@ fn escape_at(text: &str) -> (Option<Vec<u8>>, usize) {
         return (Some(hex_bytes(h)), len);
     }
     let Some(h) = hex_after("\\u", 4) else {
-        return (None, 0);
+        return number_at(text).unwrap_or((None, 0));
     };
     let c = u32::from_str_radix(h, 16).ok().and_then(char::from_u32);
     (c.map(|c| c.to_string().into_bytes()), 6)
 }
+
+/// The letter that an HTML number such as `&#73;` or `&#x49;` at the start
+/// of `text` names, and its length.
+fn number_at(text: &str) -> Option<(Option<Vec<u8>>, usize)> {
+    let rest = text.strip_prefix("&#")?;
+    let (rest, base) = rest
+        .strip_prefix(['x', 'X'])
+        .map_or((rest, 10), |hex| (hex, 16));
+    let long = rest
+        .bytes()
+        .take(MAX_NUMBER)
+        .take_while(|b| char::from(*b).is_digit(base))
+        .count();
+    let c = char::from_u32(u32::from_str_radix(&rest[..long], base).ok()?)?;
+    let end = usize::from(rest[long..].starts_with(';'));
+    let len = text.len() - rest.len() + long + end;
+    Some((Some(c.to_string().into_bytes()), len))
+}
+
+/// The most digits of an HTML number.
+const MAX_NUMBER: usize = 7;
 
 /// A hex digit's value; every caller has checked the digits are hex.
 fn nibble(b: u8) -> Option<u8> {

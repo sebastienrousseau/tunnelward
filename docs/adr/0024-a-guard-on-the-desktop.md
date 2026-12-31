@@ -34,8 +34,14 @@ owner decided on 2026-12-31 that it takes the guard and not the tunnel.
   agent adds beside the arguments, where the person does not see it, is
   left out. Ids and tokens have at most 64 bytes.
 - **Every text of an answer is read to its end**, names, pictures and
-  encoded text too. The blocks of an answer are also read as one text.
-  There is no size or depth after which something passes unread.
+  encoded text too. The letters of the whole answer are read as one text,
+  so that an order is found however it is cut or spelled. There is no size
+  or depth after which something passes unread.
+- **An answer is held to less than a tool's definition.** It is a file or a
+  page of somebody else. "You are now logged in", a link or `~/.ssh` is
+  ordinary there and strange in a definition. An answer is kept back for a
+  few clear orders to the model, for the markup of prompts, and for texts
+  in signs that nobody can see.
 - **A changed tool is gone.** It is not shown and not called, also when
   it changes back in the same session.
 - **The person decides.** Another program shows the question, by default
@@ -60,9 +66,13 @@ owner decided on 2026-12-31 that it takes the guard and not the tunnel.
   key and write a log that verifies. The log shows a change by somebody
   without the key.
 - A whole log file that is deleted is not noticed.
-- The check of answers knows common orders in English and the hidden signs
-  of Unicode. Other wordings and languages, and words inside a picture,
-  pass. It makes a trick harder; it proves nothing.
+- The check of answers is a help, not a wall. It knows a few clear orders
+  in English and French and the hidden signs of Unicode. Other wordings
+  and languages, and words inside a picture, pass. Of 24 poisoned answers
+  written for the tests it keeps back 11 (`docs/tool-checks.md`). What
+  protects the person is the question and the locked server.
+- The log is written by a thread of its own. The call that meets a full
+  disk may pass before the guard stops.
 - The network is open or closed. An open one reaches programs on this
   computer too.
 - The profile, the question and the answers in JSON are promises to

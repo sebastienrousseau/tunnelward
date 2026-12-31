@@ -176,7 +176,9 @@ impl Session<'_> {
     fn agent_said(&mut self, line: Line) -> Go {
         match line {
             Line::Message(message) => {
-                self.hold_to_profile()?;
+                if !self.hold_to_profile()? {
+                    return Ok(false);
+                }
                 let out = self.relay.agent_said(&message);
                 self.act(out)
             }
@@ -197,7 +199,9 @@ impl Session<'_> {
         match line {
             Line::Message(message) => {
                 // The guard's own list decides about calls that wait for it.
-                self.hold_to_profile()?;
+                if !self.hold_to_profile()? {
+                    return Ok(false);
+                }
                 let out = self.relay.server_said(message);
                 self.act(out)
             }
@@ -208,10 +212,10 @@ impl Session<'_> {
         }
     }
 
-    fn hold_to_profile(&mut self) -> Result<(), String> {
+    fn hold_to_profile(&mut self) -> Go {
         let profile = Profile::read(&self.places.profile(self.name))?;
-        self.relay.hold_to(profile);
-        Ok(())
+        let out = self.relay.hold_to(profile);
+        self.act(out)
     }
 
     fn answered(&mut self, serial: u64, answer: Answer) -> Go {

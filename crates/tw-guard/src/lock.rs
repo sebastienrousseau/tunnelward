@@ -6,6 +6,7 @@
 //! the person named. Everything else of the person is not there.
 
 use std::ffi::OsString;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -71,6 +72,7 @@ pub(crate) fn command(name: &str, profile: &Profile, places: &Places) -> Result<
         }
         let own = places.data.join(name);
         make(&own)?;
+        forget_link(&program, places, &own)?;
         let mut command = Command::new(BWRAP);
         command.args(walls(profile, places, &program, &own)?);
         command.arg("--").arg(&program.named);
@@ -83,6 +85,23 @@ pub(crate) fn command(name: &str, profile: &Profile, places: &Places) -> Result<
         surround(&mut command, profile, places);
     }
     Ok(command)
+}
+
+/// Removes what lies in the server's own home at the place of its program:
+/// the link of an earlier start, whose target may have moved, or a file by
+/// which a server would keep the next one from starting.
+fn forget_link(program: &Program, places: &Places, own: &Path) -> Result<(), String> {
+    let Ok(inside) = program.named.strip_prefix(&places.home) else {
+        return Ok(());
+    };
+    if inside.components().count() != 1 {
+        return Ok(());
+    }
+    let link = own.join(inside);
+    match std::fs::remove_file(&link) {
+        Err(e) if e.kind() != ErrorKind::NotFound => Err(format!("{}: {e}", link.display())),
+        _ => Ok(()),
+    }
 }
 
 /// Gives a locked server only the usual variables and those of its profile.
@@ -171,20 +190,36 @@ impl Args {
     }
 
     /// Opens the folder of a program that is not the system's, and puts the
-    /// link there by which the person named it.
+    /// link there by which the person named it. The Python of a project
+    /// needs all of the project's environment.
     fn program(&mut self, program: &Program, places: &Places) -> Result<(), String> {
         let folder = |p: &Path| p.parent().unwrap_or(p).to_owned();
-        let own = Folder {
-            path: folder(&program.real),
-            write: false,
-        };
-        if !own.path.starts_with("/usr") {
-            self.open(&own, places)?;
+        let (real, named) = (folder(&program.real), folder(&program.named));
+        let environment = folder(&named);
+        let is_whole = environment.join("pyvenv.cfg").is_file();
+        let is_link = real != named && !named.starts_with("/usr") && !is_whole;
+        if is_link && named != places.home {
+            // The home of the server stays, so a link in it would be in the
+            // way of the next one.
+            self.0.extend(["--tmpfs".into(), named.into()]);
         }
-        if folder(&program.named) != own.path && !program.named.starts_with("/usr") {
+        self.open_own(real, places)?;
+        if is_whole {
+            self.open_own(environment, places)?;
+        }
+        if is_link {
             self.bind("--symlink", &program.real, &program.named);
         }
         Ok(())
+    }
+
+    /// Opens the folder `path` of a program for reading. Those of the system
+    /// are open already.
+    fn open_own(&mut self, path: PathBuf, places: &Places) -> Result<(), String> {
+        if path.starts_with("/usr") {
+            return Ok(());
+        }
+        self.open(&Folder { path, write: false }, places)
     }
 
     /// Opens a folder of the person, unless it would open too much.

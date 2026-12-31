@@ -17,7 +17,7 @@ fn links() -> String {
 }
 
 /// Whether the agent gets this answer to a call.
-fn passes_on(said: Value) -> bool {
+pub(super) fn passes_on(said: Value) -> bool {
     let mut relay = listed();
     relay.agent_said(&call(1, "read"));
     let out = relay.server_said(result(1, said));

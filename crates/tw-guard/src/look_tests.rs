@@ -96,3 +96,16 @@ fn a_list_that_never_ends_is_given_up() {
             .contains("does not end")
     );
 }
+
+#[test]
+fn a_home_that_an_earlier_look_left_is_cleared() {
+    let room = Room::new();
+    let places = room.places();
+    let own = format!("{FIRST}{}", std::process::id());
+    for name in [own.as_str(), ".look-4294967295", "kept"] {
+        std::fs::create_dir_all(places.data.join(name).join("left")).unwrap();
+    }
+    let home = FirstHome::new(&places);
+    let there = |name: &str| places.data.join(name).exists();
+    assert!(!there(&home.name) && !there(".look-4294967295") && there("kept"));
+}

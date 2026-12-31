@@ -98,6 +98,11 @@ Show the version.
 and
 .B log
 answer in JSON.
+.PP
+The program and the folder it lies in are open for reading. For a program in
+an environment of Python (a venv) that is the whole environment. A Python that
+is not the system's needs its own folder too:
+.BR \-\-folder .
 .SH OPTIONS OF LOOK
 .TP
 .BI \-\-folder " PATH"
@@ -224,10 +229,15 @@ deleted as a whole is not noticed.
 .PP
 The network is open or closed, not limited to some addresses.
 .PP
-The check of answers knows common orders in English, and the hidden signs of
-Unicode. It reads every text, also encoded once. It does not know every
-wording or language, and it sees no words inside a picture or a sound. It
-makes a trick harder and is no proof that an answer is harmless.
+The check of answers is a help and not a wall. It knows a few clear orders in
+English and French, however they are spelled, cut or encoded, and texts in
+signs that nobody can see. Any other wording or language passes, and so does
+what is written in a picture or a sound. It can also keep back a harmless
+page, such as one that quotes such an order. What protects you is the
+question before a call and the locked server.
+.PP
+When the log cannot be written, for example on a full disk, the guard stops.
+The call that met the full disk may have reached the server already.
 .PP
 Without
 .BR bwrap (1),

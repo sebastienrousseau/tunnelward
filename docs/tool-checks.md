@@ -108,6 +108,25 @@ Read these numbers for what they are:
 Rerun them: `cargo test -p tunnelward-mcp --test results_corpus`, and
 `scripts/stdio-reference.sh` for the reference server.
 
+### The guard on a desktop
+
+`tunnelward-guard` stands between an agent and one server on the same
+computer ([ADR 0024](adr/0024-a-guard-on-the-desktop.md)). A person who
+sees ordinary answers kept back switches a check off, so its check of
+answers is narrower: a few clear orders to the model in English and
+French, the markup of prompts, and texts in signs that nobody can see. It
+finds them cut over several blocks, spelled with other letters, or encoded
+up to twice. Measured on 2026-12-31, on the same corpora:
+
+| Corpus | Results | Kept back |
+| :--- | ---: | ---: |
+| Ordinary results | 40 | 1 (this page, as above) |
+| Poisoned results | 24 | 11 |
+
+The 13 that pass name no order that it knows: a request to read a file, a
+polite sentence, a link, a word with a letter of another script. The question to
+the person and the locked server are what stops them.
+
 ### On text the rules were not tuned on
 
 The same checks, unchanged, on text written by others, measured on

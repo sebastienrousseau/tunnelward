@@ -6,28 +6,29 @@
 
 use serde_json::{Value, json};
 use tunnelward_audit::ToolEntry;
-use tunnelward_mcp::inspect::Kind;
+use tunnelward_mcp::inspect::{Kind, stops_answer};
 
 use super::{Listing, MAX_PAGES, OWN, Open, Out, Relay, written};
 use crate::message::{ABOUT, LIST, PROGRESS, keep_only};
 use crate::profile::Want;
-use crate::words::{REFUSED, digest_of, instructions, stops_result, stops_value};
+use crate::words::{REFUSED, digest_of, instructions, stops_value};
 
 /// The most marks of further pages that are remembered.
 const MAX_MARKS: usize = 1000;
+/// The longest of them, in bytes.
+const MAX_MARK: usize = 4096;
 
 impl Relay {
     pub(super) fn news(&mut self, method: &str, mut message: Value) {
         if method == "notifications/tools/list_changed" {
-            self.forget_list();
-            return self
-                .out
-                .push(Out::Agent(json!({"jsonrpc": "2.0", "method": method})));
+            let known = json!({"jsonrpc": "2.0", "method": method});
+            self.out.push(Out::Agent(known));
+            return self.forget_list();
         }
         if method == "notifications/progress" {
             let mut params = message.get_mut("params").map_or(Value::Null, Value::take);
             keep_only(&mut params, PROGRESS);
-            if stops_value(&params).is_none() {
+            if stops_answer(&params).is_none() {
                 let known = json!({"jsonrpc": "2.0", "method": method, "params": params});
                 self.out.push(Out::Agent(known));
             }
@@ -40,8 +41,10 @@ impl Relay {
         {
             return self.own_list(page, &message);
         }
-        let Some(open) = self.open.remove(&written(id)) else {
-            return;
+        let key = written(id);
+        let Some(open) = self.open.remove(&key) else {
+            // The late answer to a request that was taken back.
+            return self.dropped.retain(|each| *each != key);
         };
         if let Some(fault) = message.get("error").filter(|e| !e.is_null()) {
             return self.failed(id, &open, fault);
@@ -54,7 +57,7 @@ impl Relay {
 
     /// The server answered with an error. Its words reach the model too.
     fn failed(&mut self, id: &Value, open: &Open, fault: &Value) {
-        if let Some(kind) = stops_value(fault) {
+        if let Some(kind) = stops_answer(fault) {
             return self.withhold(id, open, kind.as_str());
         }
         let known = json!({"jsonrpc": "2.0", "id": id, "error": fault});
@@ -68,7 +71,7 @@ impl Relay {
         // The person saw the instructions and the tools that are left. The
         // rest is new to them.
         let stop = match open {
-            Open::Call(_) => stops_result(&result),
+            Open::Call(_) => stops_answer(&result),
             Open::Identity => {
                 self.introduce(&mut result);
                 stops_beside(&result, "instructions")
@@ -76,7 +79,7 @@ impl Relay {
             Open::Tools => {
                 keep_only(&mut result, LIST);
                 self.sift(&mut result);
-                self.remember_page(&result);
+                self.remember_page(&mut result);
                 stops_beside(&result, "tools")
             }
             Open::Other => {
@@ -92,11 +95,22 @@ impl Relay {
         }
     }
 
-    /// The agent may ask for the page that this one names, and no other.
-    fn remember_page(&mut self, result: &Value) {
-        let mark = result.get("nextCursor").and_then(Value::as_str);
-        if let Some(mark) = mark.filter(|_| self.marks.len() < MAX_MARKS) {
-            self.marks.insert(mark.to_owned());
+    /// The agent may ask for the page that this one names, and no other. It
+    /// is not told of one that is not remembered.
+    fn remember_page(&mut self, result: &mut Value) {
+        let Some(mark) = result.get("nextCursor") else {
+            return;
+        };
+        let mark = mark.as_str().filter(|m| m.len() <= MAX_MARK);
+        match mark.filter(|_| self.marks.len() < MAX_MARKS) {
+            Some(mark) => {
+                self.marks.insert(mark.to_owned());
+            }
+            None => {
+                if let Some(members) = result.as_object_mut() {
+                    members.remove("nextCursor");
+                }
+            }
         }
     }
 

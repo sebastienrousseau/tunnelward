@@ -24,6 +24,8 @@ mod answers;
 const MAX_OPEN: usize = 64;
 /// The most pages of a list that the guard asks for itself.
 const MAX_PAGES: u32 = 100;
+/// The most ids of requests that were taken back and still have no answer.
+const MAX_DROPPED: usize = 1000;
 /// A tool that has cost the person so much is not asked about again. A no
 /// counts twice, a question without an answer once.
 const NOES: u32 = 4;
@@ -76,6 +78,8 @@ pub(crate) enum Out {
 #[derive(Debug, Clone)]
 struct Call {
     id: Value,
+    /// Who called, as it named itself then.
+    agent: String,
     tool: String,
     message: Value,
 }
@@ -97,7 +101,7 @@ enum Open {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Listing {
     None,
-    /// This many pages were asked for.
+    /// This many pages were asked for, also of a list that began again.
     Asked(u32),
     Done,
 }
@@ -122,6 +126,8 @@ pub(crate) struct Relay {
     noes: BTreeMap<String, u32>,
     /// The marks of further pages that the server gave the agent.
     marks: BTreeSet<String>,
+    /// Ids that were taken back. A late answer must find no new request.
+    dropped: VecDeque<String>,
     serial: u64,
     out: Vec<Out>,
 }
@@ -141,6 +147,7 @@ impl Relay {
             session: BTreeSet::new(),
             noes: BTreeMap::new(),
             marks: BTreeSet::new(),
+            dropped: VecDeque::new(),
             serial: 0,
             out: Vec::new(),
         }
@@ -148,7 +155,7 @@ impl Relay {
 
     /// Holds to `profile` from now on. What the person said about a tool
     /// ends when its entry changes.
-    pub(crate) fn hold_to(&mut self, profile: Profile) {
+    pub(crate) fn hold_to(&mut self, profile: Profile) -> Vec<Out> {
         let old = &self.profile.tools;
         let stays = |name: &String| old.get(name) == profile.tools.get(name);
         self.session.retain(|name| stays(name));
@@ -157,6 +164,7 @@ impl Relay {
             self.forget_list();
         }
         self.profile = profile;
+        std::mem::take(&mut self.out)
     }
 
     /// Whether something still waits, for the server or for the person.
@@ -256,6 +264,7 @@ impl Relay {
     fn is_known(&self, key: &str) -> bool {
         let waits = |call: &Call| written(&call.id) == key;
         self.open.contains_key(key)
+            || self.dropped.iter().any(|each| each == key)
             || self.waiting.iter().any(waits)
             || self.unlisted.iter().any(waits)
     }
@@ -276,6 +285,10 @@ impl Relay {
             return;
         };
         if self.open.remove(&written(&id)).is_some() {
+            self.dropped.push_back(written(&id));
+            if self.dropped.len() > MAX_DROPPED {
+                self.dropped.pop_front();
+            }
             let known = json!({"jsonrpc": "2.0", "method": method, "params": {"requestId": id}});
             return self.out.push(Out::Server(known));
         }
@@ -295,7 +308,13 @@ impl Relay {
         let Some(tool) = tool.map(str::to_owned) else {
             return self.refuse(&id, SHAPE, "a call names its tool");
         };
-        self.judge(Call { id, tool, message });
+        let agent = self.agent.clone();
+        self.judge(Call {
+            id,
+            agent,
+            tool,
+            message,
+        });
     }
 
     /// What becomes of a call, before the person is asked.
@@ -388,7 +407,7 @@ impl Relay {
         let arguments = call.message.pointer("/params/arguments").cloned();
         self.out.push(Out::Ask(Question {
             serial: self.serial,
-            agent: self.agent.clone(),
+            agent: call.agent.clone(),
             tool: call.tool.clone(),
             arguments: arguments.unwrap_or_else(|| json!({})),
         }));
@@ -426,16 +445,23 @@ impl Relay {
             .message
             .pointer("/params/arguments")
             .unwrap_or(&Value::Null);
-        let entry = ToolEntry::new(&self.agent, &call.tool, digest_of(arguments), decision, why);
+        let entry = ToolEntry::new(&call.agent, &call.tool, digest_of(arguments), decision, why);
         self.out.push(Out::Note(Box::new(entry)));
     }
 
     fn forget_list(&mut self) {
         self.same.clear();
         self.changed.clear();
-        if self.listing == Listing::Done {
-            self.listing = Listing::None;
-        }
+        // A list that is on its way is about the tools as they were.
+        self.listing = match self.listing {
+            Listing::Asked(page) if page < MAX_PAGES => {
+                let first = self.unlisted.first();
+                let meta = first.and_then(|c| c.message.pointer("/params/_meta"));
+                return self.ask_list(page + 1, None, meta.cloned());
+            }
+            Listing::Asked(page) => Listing::Asked(page),
+            Listing::None | Listing::Done => Listing::None,
+        };
     }
 }
 
