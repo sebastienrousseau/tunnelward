@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+# SPDX-License-Identifier: GPL-3.0-only
+
+[package]
+name = "tunnelward-guard"
+description = "Stands between an AI agent and one MCP tool server on this computer: pins its tools, asks the person, locks it in and keeps a signed log"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords = ["mcp", "agents", "sandbox", "audit", "cli"]
+categories = ["command-line-utilities"]
+
+[[bin]]
+name = "tunnelward-guard"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tunnelward-audit.workspace = true
+tunnelward-crypto.workspace = true
+tunnelward-mcp.workspace = true
+
+[lints]
+workspace = true

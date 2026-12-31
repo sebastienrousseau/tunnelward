@@ -90,3 +90,17 @@ fn registrations_are_authentication_logons() {
     assert_eq!(event["status_id"], 1);
     assert!(event.get("status_detail").is_none() && event.get("src_endpoint").is_none());
 }
+
+#[test]
+fn a_call_on_a_computer_is_an_api_activity() {
+    let refused = event(&line(
+        r#""kind":"tool","agent":"Codex","tool":"send","digest":"ab","decision":"refused","why":"no""#,
+    ))
+    .unwrap();
+    assert_eq!(
+        (&refused["class_uid"], &refused["status_id"]),
+        (&json!(6003), &json!(2))
+    );
+    assert_eq!(refused["api"]["operation"], "send");
+    assert_eq!(refused["status_detail"], "no");
+}

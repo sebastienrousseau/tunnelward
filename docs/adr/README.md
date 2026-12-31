@@ -30,3 +30,4 @@ never rewritten once accepted; a new record supersedes it.
 | [0020](0020-result-checks.md) | The tool checks on tool results | Accepted, implemented in 0.0.34; amended in 0.0.36 |
 | [0021](0021-delegated-identity-and-client-limits.md) | Delegated identity and a rate per OAuth client | Accepted, implemented in 0.0.35; amended in 0.0.36 |
 | [0022](0022-listed-tools-and-held-credentials.md) | Only the tools an agent may call, and a credential the agent never holds | Accepted, implemented in 0.0.37 |
+| [0024](0024-a-guard-on-the-desktop.md) | A guard between an agent and an MCP server on one computer | Accepted, not released yet |

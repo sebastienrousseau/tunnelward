@@ -220,6 +220,40 @@ pub struct RegistrationEntry {
     pub tools_digest: Option<String>,
 }
 
+/// A call of a tool on this computer, as the guard between an agent and
+/// the tool server decided it (ADR 0024). It holds the digest of what the
+/// agent gave the tool, never the values.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct ToolEntry {
+    /// The agent, as it calls itself.
+    pub agent: String,
+    /// The tool.
+    pub tool: String,
+    /// SHA-256 of the arguments, or of the definition of a changed tool,
+    /// in hex.
+    pub digest: String,
+    /// `passed`, `refused`, or `withheld` (the call passed, its answer
+    /// did not).
+    pub decision: String,
+    /// Why, in one word, such as `once` or `changed`.
+    pub why: String,
+}
+
+impl ToolEntry {
+    /// The decision `decision` for a call of `tool`.
+    #[must_use]
+    pub fn new(agent: &str, tool: &str, digest: String, decision: &str, why: &str) -> Self {
+        Self {
+            agent: agent.to_owned(),
+            tool: tool.to_owned(),
+            digest,
+            decision: decision.to_owned(),
+            why: why.to_owned(),
+        }
+    }
+}
+
 /// What a [`crate::Sink`] records.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
@@ -231,4 +265,6 @@ pub enum Entry {
     Admin(AdminEntry),
     /// A connector registration.
     Registration(Box<RegistrationEntry>),
+    /// A call that the guard on a computer decided.
+    Tool(Box<ToolEntry>),
 }

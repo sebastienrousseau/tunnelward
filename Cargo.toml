@@ -16,6 +16,7 @@ members = [
   "crates/tw-connector",
   "crates/tw-crypto",
   "crates/tw-gateway",
+  "crates/tw-guard",
   "crates/tw-identity",
   "crates/tw-mcp",
   "crates/tw-policy",

@@ -39,7 +39,7 @@ Releases adhere strictly to https://github.com/sebastienrousseau/passmcp/release
 
 **The Tunnelward ecosystem**
 
-- [The Tunnelward ecosystem](#the-tunnelward-ecosystem): tunnelward-proto, tunnelward-crypto, tunnelward-identity, tunnelward-attest, tunnelward-policy, tunnelward-mcp, tunnelward-audit, tunnelward-risk, tunnelward-gateway, tunnelward-connector, tunnelward-conformance, tunnelward
+- [The Tunnelward ecosystem](#the-tunnelward-ecosystem): tunnelward-proto, tunnelward-crypto, tunnelward-identity, tunnelward-attest, tunnelward-policy, tunnelward-mcp, tunnelward-audit, tunnelward-risk, tunnelward-gateway, tunnelward-connector, tunnelward-conformance, tunnelward-guard, tunnelward
 
 **Library reference**
 
@@ -151,6 +151,7 @@ its own.
 | `tunnelward-gateway` | Ingress, routing, admission, admin API | The public side agents connect to |
 | `tunnelward-connector` | Outbound registration, stdio bridge | The private side next to the MCP server |
 | `tunnelward-conformance` | Protocol checks run against a gateway as a connector, conformance 1.0 | Showing a gateway, ours or another, speaks `tw/1` and refuses what it must |
+| `tunnelward-guard` | A guard between an agent and one MCP server on the same computer: pinned tools, a question to the person, a locked server, a signed list | Letting a desktop agent use a tool without trusting it |
 | `tunnelward` | The `tunnelward` binary | Operating all of the above |
 
 ---
@@ -382,7 +383,7 @@ Two licences, split by what you embed (decision D8):
 | Crates | Licence | Why |
 | :--- | :--- | :--- |
 | `tunnelward-proto`, `tunnelward-crypto`, `tunnelward-identity`, `tunnelward-mcp`, `tunnelward-connector`, `tunnelward-conformance`, `tunnelward-testpki`, and the Java Testcontainers module (`sdk/java/testcontainers`) | [MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE), at your option | They ship inside your services, as the connector library and the SDKs' base |
-| `tunnelward-gateway`, `tunnelward-policy`, `tunnelward-audit`, `tunnelward-attest`, `tunnelward-risk`, `tunnelward` (the `tunnelward` binary), `xtask` | [GPL-3.0-only](LICENSE-GPL) | The gateway and tools you run, not embed |
+| `tunnelward-gateway`, `tunnelward-policy`, `tunnelward-audit`, `tunnelward-attest`, `tunnelward-risk`, `tunnelward-guard`, `tunnelward` (the `tunnelward` binary), `xtask` | [GPL-3.0-only](LICENSE-GPL) | The gateway and tools you run, not embed |
 
 The gate fails if a permissive crate depends on a GPL one
 (`scripts/licence-boundary.sh`). Every file names its licence in an SPDX

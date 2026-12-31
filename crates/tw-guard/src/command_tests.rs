@@ -1,0 +1,103 @@
+// SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+// SPDX-License-Identifier: GPL-3.0-only
+
+use super::*;
+use crate::shared_tests::Room;
+
+fn said(args: &[&str]) -> Result<String, String> {
+    main(&args.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>())
+}
+
+#[test]
+fn the_help_names_every_command_and_an_unknown_one_is_an_error() {
+    let help = said(&[]).unwrap();
+    for command in ["look", "allow", "run", "list", "log", "stop"] {
+        assert!(
+            help.contains(&format!("tunnelward-guard {command}")),
+            "{command}"
+        );
+    }
+    assert_eq!(said(&["--help"]).unwrap(), help);
+    assert!(
+        said(&["--version"])
+            .unwrap()
+            .starts_with("tunnelward-guard 0.")
+    );
+    assert!(said(&["dance"]).unwrap_err().contains("no such command"));
+}
+
+#[test]
+fn a_name_that_is_a_path_reaches_no_file() {
+    for command in ["run", "allow", "log", "stop"] {
+        assert!(
+            said(&[command, "../other"])
+                .unwrap_err()
+                .contains("a name has")
+        );
+    }
+    assert!(said(&["look", "--dance"]).unwrap_err().contains("after --"));
+}
+
+#[test]
+fn the_words_of_a_look_become_a_profile() {
+    let profile = wanted(&[
+        "--folder",
+        "/a",
+        "--write",
+        "/b",
+        "--network",
+        "--env",
+        "TOKEN",
+        "--",
+        "server",
+        "--env",
+    ])
+    .unwrap();
+    assert_eq!(profile.command, ["server", "--env"]);
+    assert_eq!(
+        profile.folders.iter().map(|f| f.write).collect::<Vec<_>>(),
+        [false, true]
+    );
+    assert!(profile.network && profile.locked);
+    assert_eq!(profile.environment, ["TOKEN"]);
+    assert!(wanted(&["--folder"]).unwrap_err().contains("needs a value"));
+    assert!(wanted(&["--"]).unwrap_err().contains("no program"));
+}
+
+#[test]
+fn a_kept_server_is_listed_and_can_be_stopped() {
+    let room = Room::new();
+    let places = room.places();
+    let text = json!({"schema": SCHEMA, "command": ["server"], "tools": {}}).to_string();
+    assert!(
+        allow("small", &places, text.as_bytes())
+            .unwrap()
+            .contains("run small")
+    );
+    keep(&places.profile("odd"), b"{}", true).unwrap();
+    for file in ["small-1.json", "small-2.json", "small-er-3.json"] {
+        keep(&places.running.join(file), b"{}", true).unwrap();
+    }
+    let servers = &list(&places)["servers"];
+    assert_eq!(
+        (&servers[1]["name"], &servers[1]["running"]),
+        (&json!("small"), &json!(2))
+    );
+    assert!(servers[0]["fault"].is_string());
+    assert_eq!(stop(Some("small"), &places).unwrap(), "Stopped: 2\n");
+    assert_eq!(stop(None, &places).unwrap(), "Stopped: 1\n");
+}
+
+#[test]
+fn a_profile_with_a_fault_is_not_kept() {
+    let room = Room::new();
+    let places = room.places();
+    assert!(allow("small", &places, &b"{}"[..]).is_err());
+    assert!(
+        allow("small", &places, std::io::repeat(b' '))
+            .unwrap_err()
+            .contains("too large")
+    );
+    assert!(allow("small", &places, &b"\xff"[..]).is_err());
+    assert!(!places.profile("small").exists());
+}

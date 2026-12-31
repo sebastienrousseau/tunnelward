@@ -12,7 +12,7 @@
 
 use serde_json::{Value, json};
 
-use crate::{AdminEntry, Entry, RegistrationEntry, RequestEntry};
+use crate::{AdminEntry, Entry, RegistrationEntry, RequestEntry, ToolEntry};
 
 /// The OCSF schema version written.
 pub const VERSION: &str = "1.3.0";
@@ -28,6 +28,7 @@ pub fn event(line: &str) -> Option<Value> {
         Entry::Request(entry) => Some(request(&entry, seq, time)),
         Entry::Admin(entry) => Some(admin(&entry, seq, time)),
         Entry::Registration(entry) => Some(registration(&entry, seq, time)),
+        Entry::Tool(entry) => Some(tool(&entry, seq, time)),
     }
 }
 
@@ -193,6 +194,28 @@ fn registration(entry: &RegistrationEntry, seq: u64, time: u64) -> Value {
         event["message"] = json!(reason);
     }
     event
+}
+
+fn tool(entry: &ToolEntry, seq: u64, time: u64) -> Value {
+    // API activity, Other: a tool may read or change anything.
+    let activity = 99;
+    let passed = entry.decision == "passed";
+    json!({
+        "category_uid": 6,
+        "class_uid": 6003,
+        "activity_id": activity,
+        "activity_name": "tools/call",
+        "type_uid": 600_300 + activity,
+        "time": time,
+        "severity_id": if passed { 1 } else { 3 },
+        "status_id": if passed { 1 } else { 2 },
+        "status_detail": entry.why,
+        "metadata": metadata(seq, None, &[]),
+        "actor": { "app_name": entry.agent },
+        "api": { "operation": entry.tool },
+        "src_endpoint": { "svc_name": entry.agent },
+        "unmapped": { "decision": entry.decision, "digest": entry.digest },
+    })
 }
 
 #[cfg(test)]

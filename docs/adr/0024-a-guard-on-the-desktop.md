@@ -1,0 +1,66 @@
+<!-- SPDX-FileCopyrightText: 2026 Sebastien Rousseau -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
+# ADR 0024: A guard between an agent and an MCP server on one computer
+
+- Status: Accepted, not released yet
+- Date: 2026-12-31
+
+## Context
+
+The gateway and the connector protect servers in a network. On a desktop
+an agent starts an MCP server as a child process, over stdio. That server
+has all rights of the person: it reads their keys, uses the network and
+can change its tools from one day to the next. The checks of ADR 0017,
+0019 and 0020 and the signed log exist, but only behind a gateway.
+
+Beonux, a Linux desktop, needs these checks for its first release. The
+owner decided on 2026-12-31 that it takes the guard and not the tunnel.
+
+## Decision
+
+- **A program of its own, `tunnelward-guard`.** The agent starts it in
+  place of the server. It has no network code and no async runtime, and
+  uses only crates that are in the workspace already.
+- **A profile for each server.** It names the program, the folders, the
+  network, the variables and each tool with the digest of its definition.
+  A person sees it before it is kept. The guard reads it again before
+  each call and after each answer of the person.
+- **Only tools pass.** Every method but the handshake, `ping`,
+  `tools/list` and `tools/call` is refused. The server cannot use the
+  agent's model or question the person. Messages are written anew, so
+  that the agent, the guard and the server read the same thing.
+- **A changed tool is gone.** It is not shown and not called, also when
+  it changes back in the same session.
+- **The person decides.** Another program shows the question, by default
+  `/usr/lib/tunnelward/ask`, which belongs to the system. Without an
+  answer there is no yes. After two refusals the person is not asked
+  again for this tool in this session.
+- **The server is locked in** with bubblewrap: namespaces of its own, no
+  network unless allowed, an empty home that is kept for it, and the named
+  folders. No folder may hold the whole home, the guard's own files or the
+  sockets of the system. Where bubblewrap is missing, the server does not
+  start unless the profile says `"locked": false`.
+- **Each decision is signed.** One log for each session, a checkpoint
+  after each line, with the digest of the arguments and never the values.
+
+## Consequences
+
+- An agent that can run commands by itself can go around the guard, by
+  starting the server directly. The guard protects from tools, not from
+  the agent.
+- A program that runs as the same person can change a profile, read the
+  key and write a log that verifies. The log shows a change by somebody
+  without the key.
+- A whole log file that is deleted is not noticed.
+- The network is open or closed. An open one reaches programs on this
+  computer too.
+- The profile, the question and the answers in JSON are promises to
+  programs that use them. They carry a version in their schema.
+
+## Alternatives
+
+- **A command of the `tunnelward` binary.** It holds the gateway and its
+  network code, about 9 MB. A guard should be small enough to read.
+- **To ask in the agent's window (elicitation).** The agent could answer
+  for the person.
