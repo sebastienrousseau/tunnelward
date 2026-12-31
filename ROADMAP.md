@@ -37,14 +37,15 @@ agents see only the tools they may call, and the downstream key held
 by the connector, so agents never hold it. v0.0.38 shipped answers the
 connector signs, beside the gateway's receipts; signing keys scoped to
 routes; and MCP's 2026-07-28 revision through the gateway and the
-connector.)
+connector. v0.0.39 shipped the guard on the desktop, a program between an
+agent and one MCP server on the same computer.)
 
 From a review of the research on MCP security: enforcement belongs
 outside the model, so each of these is a deterministic check at the
 gateway or connector.
 
-- **v0.0.39**: a connector in Java. **v0.0.40**: certificates by ACME.
-  **v0.0.41**: a control-plane console.
+- **v0.0.40**: a connector in Java. **v0.0.41**: certificates by ACME.
+  **v0.0.42**: a control-plane console.
 - **When what they need exists**: attestations that name the tool set,
   sensitivity levels and labels on tools (a passmcp release whose
   statements name each tool's digest); external timestamps on audit

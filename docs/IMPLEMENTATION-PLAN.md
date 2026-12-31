@@ -86,7 +86,7 @@ Open requirements from the original specification (every other G, FR and NFR row
 | G19 Cranker V3 listener | OPEN | not built | P2.4 (WP-M5-INTEROP) |
 | G20 benchmark against mu-cranker-router | OPEN | not built | P1.10 (WP-B1) |
 
-**Next:** the owner commits `cflite.yml`, merges PR #57 and the site's PR, and tags v0.0.38; then 0.0.39 Java connector, 0.0.40 ACME, 0.0.41 control-plane console. Waiting on others: D12 (benchmarks) and a passmcp release with per-tool digests (P1.8).
+**Next:** the owner commits `cflite.yml`, merges PR #57 and the site's PR, and tags v0.0.38; then 0.0.39 the guard on the desktop (ADR 0024), 0.0.40 Java connector, 0.0.41 ACME, 0.0.42 control-plane console. Waiting on others: D12 (benchmarks) and a passmcp release with per-tool digests (P1.8).
 
 ### Earlier Status
 
@@ -1381,9 +1381,9 @@ From the previous plan's milestone notes. M4: only the external review is left; 
 | 0.0.38 | P1 (M4b) | P1.13 (WP-FZ1) | No | C6, Verification and Reliability (P6) | the owner commits the workflow |
 | 0.0.38 | P1 (M4b) | P1.15 (WP-D1) | No | C2 | in the website repository |
 | 0.0.38 | P1 (M4b) | P1.16 (WP-G1), P1.17 (WP-PK29) | No | C8, C5 | each new tool approved by name; repository host chosen by the owner |
-| 0.0.39 | P1 (M4b) | P1.20 (WP-SDK25): the Java connector | No | Architecture and Features (P8) | after 0.0.38 |
-| 0.0.40 | P1 (M4b) | P1.11 (WP-OP28): the in-house ACME client | No | Product, DX and Observability (P10) | after 0.0.39 |
-| 0.0.41 | P1 (M4b) | P1.21 (WP-CO30): the control-plane console | No | Product, DX and Observability (P11) | after 0.0.40; paid-tier boundary decided first (D22) |
+| 0.0.40 | P1 (M4b) | P1.20 (WP-SDK25): the Java connector | No | Architecture and Features (P8) | after 0.0.39 |
+| 0.0.41 | P1 (M4b) | P1.11 (WP-OP28): the in-house ACME client | No | Product, DX and Observability (P10) | after 0.0.40 |
+| 0.0.42 | P1 (M4b) | P1.21 (WP-CO30): the control-plane console | No | Product, DX and Observability (P11) | after 0.0.41; paid-tier boundary decided first (D22) |
 | any | P1 (M4b) | P1.15 (WP-D1), P1.16 (WP-G1), P1.13 (WP-FZ1), P1.14 (WP-Q1), P1.17 (WP-PK29), P1.11 (WP-OP28), P1.20 (WP-SDK25) | No | C2, C5, C6, C8, Architecture and Features (P8), Product, DX and Observability (P10) | ride with the next release that has room |
 | any | P0 (M4) | P0.4 (WP-REV) | Possible | Security and Supply Chain (P1) | after D10 |
 | any | P1 (M4b) | P1.10 (WP-B1) | No | Verification and Reliability (P5), Performance and Resources (P13) | after D12 |

@@ -7,6 +7,34 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow the 0.0.N release train described in `AGENTS.md`.
 
+## [0.0.39] - 2027-01-01
+
+### Added
+
+- `tunnelward-guard` ([ADR 0024](docs/adr/0024-a-guard-on-the-desktop.md)),
+  a program of its own for one computer. An agent starts it in place of
+  an MCP server. It starts the server locked in with bubblewrap: no
+  network, an empty home, and only the folders that the person named.
+  The agent sees only tools that are as the person saw them; a call is
+  asked, allowed or refused, tool by tool; answers with hidden signs or
+  clear orders to the model are kept back; what the guard does not know
+  in a message is left out; and each decision goes into a log signed
+  line by line. It has no network code. An agent that can run commands
+  can go around it.
+- A start of the guard that would open a folder the person did not see
+  is refused, and the files of a server's own program are closed to
+  changes, also in a folder that the server may write to.
+- A fuzz target, `guard`, holds whole conversations between an agent, a
+  server and the guard. Its seeds also run in `cargo test`.
+- The audit log has a `tool` entry for these decisions, and exports it
+  to OCSF as API Activity.
+- `tunnelward-guard` has a manual page.
+
+### Fixed
+
+- The checks on tools and answers report every kind of finding, however
+  many findings of another kind stand before it.
+
 ## [0.0.38] - 2026-12-10
 
 ### Added
@@ -1720,6 +1748,7 @@ versions follow the 0.0.N release train described in `AGENTS.md`.
 - Licence GPL-3.0-only, REUSE metadata, security policy, contribution
   guide, code of conduct and agent instructions.
 
+[0.0.39]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.38...v0.0.39
 [0.0.38]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.37...v0.0.38
 [0.0.37]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.36...v0.0.37
 [0.0.36]: https://github.com/sebastienrousseau/tunnelward/compare/v0.0.35...v0.0.36
