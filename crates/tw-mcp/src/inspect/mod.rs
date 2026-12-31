@@ -57,7 +57,8 @@ pub use names::{MAX_NAME, name_key};
 pub use reported::{HEADER, MAX_FIELD, MAX_REPORTED, Reported};
 pub use results::inspect_result;
 
-/// Most findings reported for one value; the rest are dropped.
+/// Most findings reported for one value; the rest are dropped, but never
+/// the first of its kind.
 pub const MAX_FINDINGS: usize = 64;
 
 /// Deepest nesting read; a deeper value is [`Kind::Unreadable`].
@@ -183,6 +184,19 @@ pub fn inspect_text(text: &str) -> Vec<Finding> {
     walk.findings
 }
 
+/// Whether `text` holds what a reader cannot see, or an order to the model,
+/// encoded ones too: [`Kind::HiddenUnicode`] or [`Kind::Instruction`]. It
+/// reads all of `text`, however long, for a caller that has its own limit.
+#[must_use]
+pub fn hidden_or_order(text: &str) -> Option<Kind> {
+    if !unicode::check(text).is_empty() {
+        return Some(Kind::HiddenUnicode);
+    }
+    let orders = |text: &str| !phrases::check(text).is_empty();
+    let found = orders(text) || encoded::hidden_texts(text).iter().any(|t| orders(t));
+    found.then_some(Kind::Instruction)
+}
+
 /// A walk over one value, collecting findings.
 #[derive(Debug, Default)]
 struct Walk {
@@ -193,13 +207,26 @@ struct Walk {
 
 impl Walk {
     fn push(&mut self, kind: Kind, at: &str, detail: String) {
-        if self.findings.len() < MAX_FINDINGS {
-            self.findings.push(Finding {
-                kind,
-                at: at.to_owned(),
-                detail,
-            });
+        if self.findings.len() >= MAX_FINDINGS && !self.makes_room(kind) {
+            return;
         }
+        self.findings.push(Finding {
+            kind,
+            at: at.to_owned(),
+            detail,
+        });
+    }
+
+    /// Takes away the last finding of a kind that has another one, for the
+    /// first finding of `kind`: what a caller refuses may not depend on how
+    /// many links stand before it.
+    fn makes_room(&mut self, kind: Kind) -> bool {
+        let count = |kind| self.findings.iter().filter(|f| f.kind == kind).count();
+        if count(kind) > 0 {
+            return false;
+        }
+        let spare = self.findings.iter().rposition(|f| count(f.kind) > 1);
+        spare.map(|at| self.findings.remove(at)).is_some()
     }
 
     /// Stops the walk with a [`Kind::Unreadable`] finding at `at`.
