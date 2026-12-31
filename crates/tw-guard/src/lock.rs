@@ -34,8 +34,26 @@ const NEEDED: [&str; 12] = [
     "/etc/ssl",
 ];
 /// Parts of the system that no folder may open: devices, and the sockets
-/// of the desktop and of other programs.
-const CLOSED: [&str; 5] = ["/dev", "/proc", "/run", "/sys", "/var/run"];
+/// of the desktop and of other programs. `/tmp` as a whole has some too.
+const CLOSED: [&str; 7] = [
+    "/dev",
+    "/proc",
+    "/run",
+    "/sys",
+    "/tmp/.ICE-unix",
+    "/tmp/.X11-unix",
+    "/var/run",
+];
+
+/// A program that was found.
+#[derive(Debug, PartialEq, Eq)]
+struct Program {
+    /// By the name that the person gave it. Some programs read it to know
+    /// what they are, such as the Python of a project.
+    named: PathBuf,
+    /// Without links.
+    real: PathBuf,
+}
 
 /// The command that starts the server `name`.
 ///
@@ -55,23 +73,28 @@ pub(crate) fn command(name: &str, profile: &Profile, places: &Places) -> Result<
         make(&own)?;
         let mut command = Command::new(BWRAP);
         command.args(walls(profile, places, &program, &own)?);
-        command.arg("--").arg(&program);
+        command.arg("--").arg(&program.named);
         command
     } else {
-        Command::new(&program)
+        Command::new(&program.named)
     };
     command.args(profile.command.iter().skip(1));
     if profile.locked {
-        command.env_clear().env("PATH", PATH);
-        command.env("HOME", &places.home).env("TMPDIR", "/tmp");
-        let named = profile.environment.iter().map(String::as_str);
-        for key in USUAL.into_iter().chain(named) {
-            if let Some(value) = std::env::var_os(key).filter(|_| may_pass(key)) {
-                command.env(key, value);
-            }
-        }
+        surround(&mut command, profile, places);
     }
     Ok(command)
+}
+
+/// Gives a locked server only the usual variables and those of its profile.
+fn surround(command: &mut Command, profile: &Profile, places: &Places) {
+    command.env_clear().env("PATH", PATH);
+    command.env("HOME", &places.home).env("TMPDIR", "/tmp");
+    let named = profile.environment.iter().map(String::as_str);
+    for key in USUAL.into_iter().chain(named) {
+        if let Some(value) = std::env::var_os(key).filter(|_| may_pass(key)) {
+            command.env(key, value);
+        }
+    }
 }
 
 /// Whether a variable may go to a server. Those of the loader would work
@@ -80,26 +103,28 @@ fn may_pass(key: &str) -> bool {
     !key.starts_with("LD_") && !["PATH", "HOME", "TMPDIR"].contains(&key)
 }
 
-/// The whole path of `program`, without links.
-fn find(program: &str) -> Option<PathBuf> {
-    let is_file = |p: PathBuf| p.canonicalize().ok().filter(|p| p.is_file());
-    if program.contains('/') {
-        return Path::new(program)
-            .is_absolute()
-            .then(|| is_file(program.into()))
-            .flatten();
+/// The program that `wanted` names.
+fn find(wanted: &str) -> Option<Program> {
+    if wanted.contains('/') {
+        return program_at(Path::new(wanted));
     }
     let path = std::env::var_os("PATH").unwrap_or_else(|| PATH.into());
-    std::env::split_paths(&path)
-        .filter(|folder| folder.is_absolute())
-        .find_map(|folder| is_file(folder.join(program)))
+    std::env::split_paths(&path).find_map(|folder| program_at(&folder.join(wanted)))
+}
+
+/// The program at `path`, if there is one.
+fn program_at(path: &Path) -> Option<Program> {
+    let real = path.canonicalize().ok().filter(|p| p.is_file())?;
+    let folder = path.parent().filter(|_| path.is_absolute())?;
+    let named = folder.canonicalize().ok()?.join(path.file_name()?);
+    Some(Program { named, real })
 }
 
 /// What bubblewrap is told.
 fn walls(
     profile: &Profile,
     places: &Places,
-    program: &Path,
+    program: &Program,
     own: &Path,
 ) -> Result<Vec<OsString>, String> {
     let mut args = Args::default();
@@ -107,26 +132,10 @@ fn walls(
     if profile.network {
         args.flags("--share-net");
     }
-    args.bind("--ro-bind", Path::new("/usr"), Path::new("/usr"));
-    for part in ["/bin", "/lib", "/lib64", "/sbin"].map(Path::new) {
-        match std::fs::read_link(part) {
-            Ok(target) => args.bind("--symlink", &target, part),
-            Err(_) => args.bind("--ro-bind-try", part, part),
-        }
-    }
-    for part in NEEDED.map(Path::new) {
-        args.bind("--ro-bind-try", part, part);
-    }
+    args.system();
     args.flags("--proc /proc --dev /dev --tmpfs /tmp");
     args.bind("--bind", own, &places.home);
-    if !program.starts_with("/usr") {
-        let folder = program.parent().unwrap_or(program);
-        let folder = Folder {
-            path: folder.to_owned(),
-            write: false,
-        };
-        args.open(&folder, places)?;
-    }
+    args.program(program, places)?;
     for folder in &profile.folders {
         args.open(folder, places)?;
     }
@@ -145,6 +154,37 @@ impl Args {
 
     fn bind(&mut self, how: &str, from: &Path, to: &Path) {
         self.0.extend([how.into(), from.into(), to.into()]);
+    }
+
+    /// The system's programs and what they need.
+    fn system(&mut self) {
+        self.bind("--ro-bind", Path::new("/usr"), Path::new("/usr"));
+        for part in ["/bin", "/lib", "/lib64", "/sbin"].map(Path::new) {
+            match std::fs::read_link(part) {
+                Ok(target) => self.bind("--symlink", &target, part),
+                Err(_) => self.bind("--ro-bind-try", part, part),
+            }
+        }
+        for part in NEEDED.map(Path::new) {
+            self.bind("--ro-bind-try", part, part);
+        }
+    }
+
+    /// Opens the folder of a program that is not the system's, and puts the
+    /// link there by which the person named it.
+    fn program(&mut self, program: &Program, places: &Places) -> Result<(), String> {
+        let folder = |p: &Path| p.parent().unwrap_or(p).to_owned();
+        let own = Folder {
+            path: folder(&program.real),
+            write: false,
+        };
+        if !own.path.starts_with("/usr") {
+            self.open(&own, places)?;
+        }
+        if folder(&program.named) != own.path && !program.named.starts_with("/usr") {
+            self.bind("--symlink", &program.real, &program.named);
+        }
+        Ok(())
     }
 
     /// Opens a folder of the person, unless it would open too much.

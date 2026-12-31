@@ -138,6 +138,13 @@ impl Sink {
         }
     }
 
+    /// Entries that are not written yet because the queue was full or the
+    /// file took none.
+    #[must_use]
+    pub fn dropped(&self) -> u64 {
+        self.dropped.load(Ordering::Relaxed)
+    }
+
     /// The pseudonyms this log writes.
     #[must_use]
     pub fn pseudonyms(&self) -> &Pseudonyms {

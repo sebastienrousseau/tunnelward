@@ -13,22 +13,29 @@ use tunnelward_audit::{Entry, verify};
 
 use crate::places::Places;
 
+/// Whether `path` is a log of the server `name`: `NAME-START-PROGRAM.jsonl`
+/// with two numbers. Another server may be called `NAME-more` or `NAME-2`.
+fn is_of(path: &Path, name: &str) -> bool {
+    let file = path.file_name().and_then(|f| f.to_str()).unwrap_or("");
+    let numbers = file
+        .strip_suffix(".jsonl")
+        .and_then(|f| f.strip_prefix(name))
+        .and_then(|f| f.strip_prefix('-'))
+        .and_then(|f| f.split_once('-'));
+    let is_number = |n: &str| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit());
+    numbers.is_some_and(|(start, program)| is_number(start) && is_number(program))
+}
+
 /// The files of the server `name`, oldest first.
 fn files(name: &str, places: &Places) -> Vec<PathBuf> {
-    let is_one = |path: &PathBuf| {
-        let stem = path.file_name().and_then(|f| f.to_str());
-        let stem = stem.and_then(|f| f.strip_suffix(".jsonl"));
-        let numbers = stem
-            .and_then(|s| s.strip_prefix(name))
-            .and_then(|s| s.strip_prefix('-'));
-        // Another server may be called `NAME-more`.
-        numbers.is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit() || b == b'-'))
-    };
     let folder = std::fs::read_dir(&places.state)
         .into_iter()
         .flatten()
         .flatten();
-    let mut files: Vec<_> = folder.map(|f| f.path()).filter(is_one).collect();
+    let mut files: Vec<_> = folder
+        .map(|f| f.path())
+        .filter(|path| is_of(path, name))
+        .collect();
     files.sort();
     files
 }
@@ -51,6 +58,10 @@ pub(crate) fn history(name: &str, places: &Places) -> Result<Value, String> {
             changed.push(json!({"file": path, "line": problem.line, "what": problem.what}));
         } else if report.unsigned > 0 {
             changed.push(json!({"file": path, "what": "its end is not signed"}));
+        }
+        if report.dropped > 0 {
+            let what = format!("{} lines could not be written", report.dropped);
+            changed.push(json!({"file": path, "what": what}));
         }
         read_calls(&path, &mut calls).map_err(shown)?;
     }

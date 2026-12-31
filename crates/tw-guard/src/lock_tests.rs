@@ -15,7 +15,11 @@ fn profile(change: impl FnOnce(&mut Profile)) -> Profile {
 }
 
 fn told(profile: &Profile, room: &Room, program: &Path) -> Result<String, String> {
-    let args = walls(profile, &room.places(), program, &room.0.join("own"))?;
+    let program = program_at(program).unwrap_or(Program {
+        named: program.to_owned(),
+        real: program.to_owned(),
+    });
+    let args = walls(profile, &room.places(), &program, &room.0.join("own"))?;
     let args: Vec<_> = args.iter().map(|a| a.to_str().unwrap()).collect();
     Ok(args.join(" "))
 }
@@ -84,6 +88,7 @@ fn no_folder_opens_the_whole_home_the_guards_files_or_the_sockets() {
         room.0.join("link"),
         "/".into(),
         "/dev".into(),
+        "/tmp/.X11-unix".into(),
         config,
         above,
     ];
@@ -109,8 +114,30 @@ fn a_program_outside_the_system_brings_only_its_own_folder() {
 }
 
 #[test]
+fn a_linked_program_keeps_its_name_and_brings_the_folder_of_its_target() {
+    let room = Room::new();
+    let (tools, bin) = (room.0.join("tools"), room.0.join("bin"));
+    std::fs::create_dir(&tools).unwrap();
+    std::fs::create_dir(&bin).unwrap();
+    let real = room.program("tools/server", "");
+    let named = bin.join("server");
+    std::os::unix::fs::symlink(&real, &named).unwrap();
+    let args = told(&profile(|_| {}), &room, &named).unwrap();
+    assert!(args.contains(&format!("--ro-bind {0} {0}", tools.display())));
+    assert!(args.contains(&format!("--symlink {} {}", real.display(), named.display())));
+    assert!(!args.contains(&format!("--ro-bind {}", bin.display())));
+    let beside = tools.join("other");
+    std::os::unix::fs::symlink(&real, &beside).unwrap();
+    let args = told(&profile(|_| {}), &room, &beside).unwrap();
+    assert!(
+        !args.contains(&beside.display().to_string()),
+        "it is there already"
+    );
+}
+
+#[test]
 fn a_program_is_found_by_its_whole_path_or_by_name() {
-    assert!(find("sh").unwrap().is_absolute());
+    assert!(find("sh").unwrap().real.is_absolute());
     assert!(find("/bin/sh").is_some());
     assert!(find("./sh").is_none() && find("no-such-program").is_none());
 }
@@ -178,4 +205,27 @@ fn what_a_locked_server_keeps_stays_in_its_own_home() {
         assert!(!room.0.join("note").exists());
         assert_eq!(inside(&room, "cat ~/note").unwrap(), "kept\n");
     }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_folder_for_everybody_is_not_opened_whole() {
+    assert!(opens(&Room::new(), Path::new("/tmp")).is_err());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_program_that_reads_its_own_name_finds_its_project() {
+    let room = Room::new();
+    let project = room.0.join("project");
+    std::fs::create_dir(&project).unwrap();
+    std::os::unix::fs::symlink("/bin/sh", project.join("mine")).unwrap();
+    if !Path::new(BWRAP).is_file() {
+        return;
+    }
+    let mine = project.join("mine").display().to_string();
+    let profile = profile(|p| p.command = vec![mine.clone(), "-c".into(), "echo $0".into()]);
+    let ran = command("small", &profile, &room.places()).unwrap();
+    let ran = { ran }.output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&ran.stdout).trim(), mine);
 }

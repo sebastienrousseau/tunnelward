@@ -16,6 +16,7 @@ pub mod conversation;
 mod history;
 mod lock;
 mod look;
+mod message;
 mod pipe;
 mod places;
 mod profile;

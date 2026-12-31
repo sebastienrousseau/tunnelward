@@ -18,7 +18,7 @@ use crate::relay::{Answer, Question};
 /// system, so that a program of the person cannot take its place.
 pub(crate) const PROGRAM: &str = "/usr/lib/tunnelward/ask";
 /// How long a question may stay open.
-const PATIENCE: Duration = Duration::from_secs(120);
+const PATIENCE: Duration = Duration::from_secs(if cfg!(test) { 3 } else { 120 });
 /// The longest answer that is read.
 const MAX_ANSWER: u64 = 16;
 

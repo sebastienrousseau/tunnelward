@@ -68,19 +68,17 @@ impl Places {
     /// The key cannot be read or written.
     pub(crate) fn key(&self) -> Result<SigningKey, String> {
         let path = self.state.join("key");
-        let shown = path.display().to_string();
-        match read_key(&path) {
-            Err(e) if e.kind() == ErrorKind::NotFound => {
-                let (_, bytes) = SigningKey::generate().map_err(|e| e.to_string())?;
-                keep(&path, &bytes, false)?;
-                // Another guard may have been first: its key counts.
-                let bytes = read_key(&path).map_err(|e| format!("{shown}: {e}"))?;
-                SigningKey::from_bytes(&bytes)
-            }
-            Err(e) => return Err(format!("{shown}: {e}")),
-            Ok(bytes) => SigningKey::from_bytes(&bytes),
+        let shown = |e: String| format!("{}: {e}", path.display());
+        let is_new = |e: &std::io::Error| e.kind() == ErrorKind::NotFound;
+        let mut read = read_key(&path);
+        if read.as_ref().is_err_and(is_new) {
+            let (_, bytes) = SigningKey::generate().map_err(|e| e.to_string())?;
+            keep(&path, &bytes, false)?;
+            // Another guard may have been first: its key counts.
+            read = read_key(&path);
         }
-        .map_err(|e| format!("{shown}: {e}"))
+        let bytes = read.map_err(|e| shown(e.to_string()))?;
+        SigningKey::from_bytes(&bytes).map_err(|e| shown(e.to_string()))
     }
 }
 

@@ -28,6 +28,7 @@ fn a_whole_log_tells_each_decision_of_its_server_only() {
     let room = Room::new();
     logged(&room, "small-1-2.jsonl");
     logged(&room, "small-er-1-2.jsonl");
+    logged(&room, "small-2-1-2.jsonl");
     let log = history("small", &room.places()).unwrap();
     assert_eq!(log["whole"], true);
     assert_eq!(log["calls"].as_array().unwrap().len(), 2);

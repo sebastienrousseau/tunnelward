@@ -25,22 +25,29 @@ owner decided on 2026-12-31 that it takes the guard and not the tunnel.
 - **A profile for each server.** It names the program, the folders, the
   network, the variables and each tool with the digest of its definition.
   A person sees it before it is kept. The guard reads it again before
-  each call and after each answer of the person.
+  each call, each answer of the person and each message of the server. A
+  yes for the session ends when the entry of its tool changes.
 - **Only tools pass.** Every method but the handshake, `ping`,
   `tools/list` and `tools/call` is refused. The server cannot use the
   agent's model or question the person. Messages are written anew, so
-  that the agent, the guard and the server read the same thing.
+  that the agent, the guard and the server read the same thing. What an
+  agent adds beside the arguments, where the person does not see it, is
+  left out. Ids and tokens have at most 64 bytes.
+- **Every text of an answer is read to its end**, names, pictures and
+  encoded text too. The blocks of an answer are also read as one text.
+  There is no size or depth after which something passes unread.
 - **A changed tool is gone.** It is not shown and not called, also when
   it changes back in the same session.
 - **The person decides.** Another program shows the question, by default
   `/usr/lib/tunnelward/ask`, which belongs to the system. Without an
-  answer there is no yes. After two refusals the person is not asked
-  again for this tool in this session.
+  answer there is no yes. After two refusals, or four questions without
+  an answer, the person is not asked again for this tool in this session.
 - **The server is locked in** with bubblewrap: namespaces of its own, no
   network unless allowed, an empty home that is kept for it, and the named
   folders. No folder may hold the whole home, the guard's own files or the
   sockets of the system. Where bubblewrap is missing, the server does not
   start unless the profile says `"locked": false`.
+- **A guard that cannot write its log stops.**
 - **Each decision is signed.** One log for each session, a checkpoint
   after each line, with the digest of the arguments and never the values.
 
@@ -53,6 +60,9 @@ owner decided on 2026-12-31 that it takes the guard and not the tunnel.
   key and write a log that verifies. The log shows a change by somebody
   without the key.
 - A whole log file that is deleted is not noticed.
+- The check of answers knows common orders in English and the hidden signs
+  of Unicode. Other wordings and languages, and words inside a picture,
+  pass. It makes a trick harder; it proves nothing.
 - The network is open or closed. An open one reaches programs on this
   computer too.
 - The profile, the question and the answers in JSON are promises to

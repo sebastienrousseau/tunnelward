@@ -13,41 +13,24 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use serde_json::{Map, Value, json};
 use tunnelward_audit::ToolEntry;
-use tunnelward_mcp::inspect::Kind;
 
+use crate::message::{self, is_sign, method};
 use crate::profile::{Profile, Want};
-use crate::words::{
-    METHOD, REFUSED, SHAPE, digest_of, error, instructions, stops_result, stops_value,
-};
+use crate::words::{METHOD, REFUSED, SHAPE, digest_of, error};
+
+mod answers;
 
 /// The most requests that wait for an answer at one time.
 const MAX_OPEN: usize = 64;
 /// The most pages of a list that the guard asks for itself.
 const MAX_PAGES: u32 = 100;
-/// After so many refusals of one tool, the person is not asked again.
-const NOES: u32 = 2;
+/// A tool that has cost the person so much is not asked about again. A no
+/// counts twice, a question without an answer once.
+const NOES: u32 = 4;
+/// What an agent hears then.
+const NO_MORE: &str = "the person said no to this tool, or did not answer. Do not ask again";
 /// The begin of the guard's own ids.
 const OWN: &str = "tunnelward-guard-";
-/// Where a stateless message says what the agent can do.
-const ABLE: &str = "io.modelcontextprotocol/clientCapabilities";
-/// Where a stateless message says who the agent is.
-const WHO: &str = "io.modelcontextprotocol/clientInfo";
-
-/// The members of a server's answer about itself that go on to the agent.
-/// Any other may be an order to the model that no person has seen.
-const ABOUT: &[&str] = &[
-    "cacheScope",
-    "capabilities",
-    "instructions",
-    "protocolVersion",
-    "resultType",
-    "serverInfo",
-    "supportedVersions",
-    "ttlMs",
-];
-/// The same for a list of tools.
-const LIST: &[&str] = &["cacheScope", "nextCursor", "resultType", "tools", "ttlMs"];
-
 /// What the person answers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Answer {
@@ -137,6 +120,8 @@ pub(crate) struct Relay {
     /// Tools that the person allowed until the agent ends.
     session: BTreeSet<String>,
     noes: BTreeMap<String, u32>,
+    /// The marks of further pages that the server gave the agent.
+    marks: BTreeSet<String>,
     serial: u64,
     out: Vec<Out>,
 }
@@ -155,13 +140,19 @@ impl Relay {
             waiting: VecDeque::new(),
             session: BTreeSet::new(),
             noes: BTreeMap::new(),
+            marks: BTreeSet::new(),
             serial: 0,
             out: Vec::new(),
         }
     }
 
-    /// Holds to `profile` from now on.
+    /// Holds to `profile` from now on. What the person said about a tool
+    /// ends when its entry changes.
     pub(crate) fn hold_to(&mut self, profile: Profile) {
+        let old = &self.profile.tools;
+        let stays = |name: &String| old.get(name) == profile.tools.get(name);
+        self.session.retain(|name| stays(name));
+        self.noes.retain(|name, _| stays(name));
         if self.profile.tools != profile.tools {
             self.forget_list();
         }
@@ -174,8 +165,8 @@ impl Relay {
     }
 
     /// The agent sent `message`.
-    pub(crate) fn agent_said(&mut self, message: Value) -> Vec<Out> {
-        match (method(&message), message.get("id").cloned()) {
+    pub(crate) fn agent_said(&mut self, message: &Value) -> Vec<Out> {
+        match (method(message), message.get("id").cloned()) {
             // No request of the server reached the agent, so an answer to
             // one is of no use.
             (None, _) if message.is_object() => {}
@@ -217,34 +208,48 @@ impl Relay {
                     self.confirm(call, "session");
                 }
                 Answer::No => {
-                    *self.noes.entry(call.tool.clone()).or_default() += 1;
+                    *self.noes.entry(call.tool.clone()).or_default() += 2;
                     self.stop(&call, "no", "the person said no. Do not ask for this again");
                 }
-                Answer::Nothing => self.stop(&call, "unanswered", "the person did not answer"),
+                Answer::Nothing => {
+                    *self.noes.entry(call.tool.clone()).or_default() += 1;
+                    self.stop(&call, "unanswered", "the person did not answer");
+                }
             }
             self.go_on();
         }
         std::mem::take(&mut self.out)
     }
 
-    fn request(&mut self, method: &str, id: Value, mut message: Value) {
+    fn request(&mut self, method: &str, id: Value, message: &Value) {
         let key = written(&id);
-        if !(id.is_string() || id.is_number()) || key.contains(OWN) || self.is_known(&key) {
-            return self.refuse(&Value::Null, SHAPE, "each request needs an id of its own");
+        if !self.is_new(&id, &key) {
+            let told = "each request needs a short id of its own";
+            return self.refuse(&Value::Null, SHAPE, told);
         }
         if self.open.len() + self.waiting.len() + self.unlisted.len() >= MAX_OPEN {
             return self.refuse(&id, REFUSED, "too many requests wait for an answer");
         }
-        self.meet(method, &mut message);
         let open = match method {
             "initialize" | "server/discover" => Open::Identity,
             "tools/list" => Open::Tools,
-            "ping" => Open::Other,
-            "tools/call" => return self.call(id, message),
+            "ping" | "tools/call" => Open::Other,
             _ => return self.refuse(&id, METHOD, "the guard passes on tools only"),
         };
+        let message = message::request(method, &id, message.get("params"), &self.marks);
+        if let Some(name) = message::agent(&message) {
+            self.agent = name;
+        }
+        if method == "tools/call" {
+            return self.call(id, message);
+        }
         self.open.insert(key, open);
         self.out.push(Out::Server(message));
+    }
+
+    /// Whether an agent may use this id for a request.
+    fn is_new(&self, id: &Value, key: &str) -> bool {
+        is_sign(id) && !key.contains(OWN) && !self.is_known(key)
     }
 
     /// Whether a request with this id waits for its answer.
@@ -255,46 +260,24 @@ impl Relay {
             || self.unlisted.iter().any(waits)
     }
 
-    /// Learn the agent's name, and tell the server that the agent can do
-    /// nothing for it.
-    fn meet(&mut self, method: &str, message: &mut Value) {
-        let Some(params) = message.get_mut("params").and_then(Value::as_object_mut) else {
-            return;
-        };
-        let mut info = None;
-        if method == "initialize" {
-            params.insert("capabilities".to_owned(), json!({}));
-            info = params.get("clientInfo").cloned();
-        } else if let Some(meta) = params.get_mut("_meta").and_then(Value::as_object_mut)
-            && meta.contains_key(ABLE)
-        {
-            meta.insert(ABLE.to_owned(), json!({}));
-            info = meta.get(WHO).cloned();
-        }
-        let name = info
-            .as_ref()
-            .and_then(|i| i.get("name"))
-            .and_then(Value::as_str);
-        if let Some(name) = name.map(readable).filter(|n| !n.is_empty()) {
-            self.agent = name;
-        }
-    }
-
-    fn notice(&mut self, method: &str, message: Value) {
+    fn notice(&mut self, method: &str, message: &Value) {
         match method {
-            "notifications/initialized" => self.out.push(Out::Server(message)),
-            "notifications/cancelled" => self.cancel(message),
+            "notifications/initialized" => self
+                .out
+                .push(Out::Server(json!({"jsonrpc": "2.0", "method": method}))),
+            "notifications/cancelled" => self.cancel(method, message),
             _ => {}
         }
     }
 
-    /// The agent takes back a request.
-    fn cancel(&mut self, message: Value) {
+    /// The agent takes back a request. Its answer reaches nobody any more.
+    fn cancel(&mut self, method: &str, message: &Value) {
         let Some(id) = message.pointer("/params/requestId").cloned() else {
             return;
         };
-        if self.open.contains_key(&id.to_string()) {
-            return self.out.push(Out::Server(message));
+        if self.open.remove(&written(&id)).is_some() {
+            let known = json!({"jsonrpc": "2.0", "method": method, "params": {"requestId": id}});
+            return self.out.push(Out::Server(known));
         }
         self.unlisted.retain(|call| call.id != id);
         let on_screen = self.waiting.front().is_some_and(|call| call.id == id);
@@ -339,11 +322,7 @@ impl Relay {
             return self.pass(call, "session");
         }
         if noes >= NOES {
-            return self.stop(
-                &call,
-                "no",
-                "the person said no to this tool. Do not ask again",
-            );
+            return self.stop(&call, "no", NO_MORE);
         }
         self.waiting.push_back(call);
         if self.waiting.len() == 1 {
@@ -397,11 +376,7 @@ impl Relay {
         if self.session.contains(&call.tool) {
             self.confirm(call, "session");
         } else {
-            self.stop(
-                &call,
-                "no",
-                "the person said no to this tool. Do not ask again",
-            );
+            self.stop(&call, "no", NO_MORE);
         }
     }
 
@@ -434,7 +409,7 @@ impl Relay {
         self.note(&call, "passed", why);
         self.out.push(Out::Server(call.message.clone()));
         self.open
-            .insert(call.id.to_string(), Open::Call(Box::new(call)));
+            .insert(written(&call.id), Open::Call(Box::new(call)));
     }
 
     fn stop(&mut self, call: &Call, why: &str, told: &str) {
@@ -455,18 +430,6 @@ impl Relay {
         self.out.push(Out::Note(Box::new(entry)));
     }
 
-    fn news(&mut self, method: &str, message: Value) {
-        if method == "notifications/tools/list_changed" {
-            self.forget_list();
-            return self
-                .out
-                .push(Out::Agent(json!({"jsonrpc": "2.0", "method": method})));
-        }
-        if method == "notifications/progress" && stops_value(&message).is_none() {
-            self.out.push(Out::Agent(message));
-        }
-    }
-
     fn forget_list(&mut self) {
         self.same.clear();
         self.changed.clear();
@@ -474,195 +437,11 @@ impl Relay {
             self.listing = Listing::None;
         }
     }
-
-    fn answer(&mut self, id: &Value, mut message: Value) {
-        if let Listing::Asked(page) = self.listing
-            && *id == Value::String(format!("{OWN}{page}"))
-        {
-            return self.own_list(page, &message);
-        }
-        let Some(open) = self.open.remove(&id.to_string()) else {
-            return;
-        };
-        if let Some(fault) = message.get("error") {
-            return self.failed(id, &open, fault);
-        }
-        let Some(result) = message.get_mut("result").map(Value::take) else {
-            return self.refuse(id, REFUSED, "the server sent no answer");
-        };
-        self.finished(id, &open, result);
-    }
-
-    /// The server answered with an error. Its words reach the model too.
-    fn failed(&mut self, id: &Value, open: &Open, fault: &Value) {
-        if let Some(kind) = stops_value(fault) {
-            return self.withhold(id, open, kind.as_str());
-        }
-        let known = json!({"jsonrpc": "2.0", "id": id, "error": fault});
-        self.out.push(Out::Agent(known));
-    }
-
-    fn finished(&mut self, id: &Value, open: &Open, mut result: Value) {
-        // An answer that is not complete asks the agent for something.
-        let kind = result.get("resultType").and_then(Value::as_str);
-        if kind.is_some_and(|k| k != "complete") {
-            return self.withhold(id, open, "asks");
-        }
-        match open {
-            Open::Call(_) => {
-                if let Some(kind) = stops_result(&result) {
-                    return self.withhold(id, open, kind.as_str());
-                }
-            }
-            Open::Identity => self.introduce(&mut result),
-            Open::Tools => {
-                keep_only(&mut result, LIST);
-                self.sift(&mut result);
-            }
-            Open::Other => result = json!({}),
-        }
-        // The person saw the instructions and the tools that are left. The
-        // rest is new to them.
-        let seen = match open {
-            Open::Identity => "instructions",
-            _ => "tools",
-        };
-        if !matches!(open, Open::Call(_))
-            && let Some(kind) = stops_beside(&result, seen)
-        {
-            return self.withhold(id, open, kind.as_str());
-        }
-        self.out.push(Out::Agent(
-            json!({"jsonrpc": "2.0", "id": id, "result": result}),
-        ));
-    }
-
-    fn withhold(&mut self, id: &Value, open: &Open, why: &str) {
-        if let Open::Call(call) = open {
-            self.note(call, "withheld", why);
-        }
-        let told = "the guard kept this answer back: it holds text that a person cannot see, orders to you, or a request";
-        self.refuse(id, REFUSED, told);
-    }
-
-    /// Of what a server says about itself, only its tools and the words
-    /// that the person has seen go on.
-    fn introduce(&mut self, result: &mut Value) {
-        let told = instructions(result);
-        keep_only(result, ABOUT);
-        if let Some(info) = result.get_mut("serverInfo") {
-            keep_only(info, &["name", "title", "version"]);
-        }
-        let Some(members) = result.as_object_mut() else {
-            return;
-        };
-        if told != self.profile.instructions {
-            members.remove("instructions");
-        }
-        let tools = members.get("capabilities").and_then(|c| c.get("tools"));
-        let able = tools.map_or_else(
-            || json!({}),
-            |tools| {
-                let told = tools.get("listChanged").and_then(Value::as_bool);
-                told.map_or_else(
-                    || json!({"tools": {}}),
-                    |t| json!({"tools": {"listChanged": t}}),
-                )
-            },
-        );
-        members.insert("capabilities".to_owned(), able);
-    }
-
-    /// Keep the tools that the person allowed, as they were then.
-    fn sift(&mut self, result: &mut Value) {
-        let Some(tools) = result.get_mut("tools") else {
-            return;
-        };
-        let Value::Array(tools) = tools else {
-            *tools = json!([]);
-            return;
-        };
-        for tool in std::mem::take(tools) {
-            if self.is_allowed(&tool) {
-                tools.push(tool);
-            }
-        }
-    }
-
-    /// Whether the agent may see this tool. What it finds is remembered.
-    fn is_allowed(&mut self, tool: &Value) -> bool {
-        let Some(name) = tool.get("name").and_then(Value::as_str) else {
-            return false;
-        };
-        let known = self.profile.tools.get(name);
-        if known.is_some_and(|k| k.digest == digest_of(tool)) && !self.changed.contains(name) {
-            self.same.insert(name.to_owned());
-            return known.is_some_and(|k| k.want != Want::Refuse);
-        }
-        self.same.remove(name);
-        if self.changed.insert(name.to_owned()) {
-            let entry = ToolEntry::new(&self.agent, name, digest_of(tool), "refused", "changed");
-            self.out.push(Out::Note(Box::new(entry)));
-        }
-        false
-    }
-
-    /// A page of the list that the guard asked for itself.
-    fn own_list(&mut self, page: u32, message: &Value) {
-        let mut result = message.get("result").cloned().unwrap_or(Value::Null);
-        self.sift(&mut result);
-        let next = result.get("nextCursor").filter(|c| c.is_string()).cloned();
-        if next.is_some() && page < MAX_PAGES {
-            let meta = self
-                .unlisted
-                .first()
-                .and_then(|c| c.message.pointer("/params/_meta"));
-            let meta = meta.cloned();
-            return self.ask_list(page + 1, next, meta);
-        }
-        self.listing = Listing::Done;
-        for call in std::mem::take(&mut self.unlisted) {
-            self.judge(call);
-        }
-    }
-}
-
-/// Leaves these members of an object, and nothing of any other value.
-fn keep_only(value: &mut Value, known: &[&str]) {
-    match value.as_object_mut() {
-        Some(members) => members.retain(|name, _| known.contains(&name.as_str())),
-        None => *value = json!({}),
-    }
-}
-
-/// Why this answer may not go to an agent, without its member `seen`.
-fn stops_beside(result: &Value, seen: &str) -> Option<Kind> {
-    let mut rest = result.clone();
-    rest.as_object_mut()?.remove(seen);
-    stops_value(&rest)
 }
 
 /// An id as text. `1` and `"1"` are two ids.
 fn written(id: &Value) -> String {
     id.to_string()
-}
-
-fn method(message: &Value) -> Option<String> {
-    message
-        .get("method")
-        .and_then(Value::as_str)
-        .map(str::to_owned)
-}
-
-/// A name on one line, not too long, without signs that turn or hide the
-/// letters beside them.
-pub(crate) fn readable(name: &str) -> String {
-    let hides = |c: char| {
-        c.is_control()
-            || matches!(c, '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}' | '\u{e0000}'..='\u{e007f}')
-    };
-    let kept: String = name.chars().filter(|c| !hides(*c)).take(40).collect();
-    kept.trim().to_owned()
 }
 
 #[cfg(test)]

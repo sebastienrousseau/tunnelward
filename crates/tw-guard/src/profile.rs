@@ -95,20 +95,26 @@ impl Profile {
     /// Why it cannot be used.
     pub(crate) fn parse(text: &str) -> Result<Self, String> {
         let profile: Self = serde_json::from_str(text).map_err(|e| e.to_string())?;
-        if profile.schema != SCHEMA {
-            return Err(format!("its schema is not {SCHEMA}"));
+        match profile.fault() {
+            Some(fault) => Err(fault),
+            None => Ok(profile),
         }
-        if profile.command.first().is_none_or(String::is_empty) {
-            return Err("it names no program".to_owned());
+    }
+
+    /// Why this profile cannot be used.
+    fn fault(&self) -> Option<String> {
+        if self.schema != SCHEMA {
+            return Some(format!("its schema is not {SCHEMA}"));
+        }
+        if self.command.first().is_none_or(String::is_empty) {
+            return Some("it names no program".to_owned());
         }
         let whole = |p: &Path| p.is_absolute() && !p.components().any(|c| c.as_os_str() == "..");
-        if let Some(folder) = profile.folders.iter().find(|f| !whole(&f.path)) {
-            return Err(format!("{} is not a whole path", folder.path.display()));
+        if self.ask.as_deref().is_some_and(|p| !whole(p)) {
+            return Some("the program that asks needs its whole path".to_owned());
         }
-        if profile.ask.as_deref().is_some_and(|p| !whole(p)) {
-            return Err("the program that asks needs its whole path".to_owned());
-        }
-        Ok(profile)
+        let folder = self.folders.iter().find(|f| !whole(&f.path))?;
+        Some(format!("{} is not a whole path", folder.path.display()))
     }
 
     /// The profile in the file at `path`.

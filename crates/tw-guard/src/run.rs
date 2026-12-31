@@ -5,6 +5,7 @@
 //! the person in between. One loop holds all state; threads only read
 //! and write.
 
+use std::collections::VecDeque;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
@@ -12,14 +13,14 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
-use tunnelward_audit::{Entry, Settings, Sink, now_ms};
+use tunnelward_audit::{Entry, Settings, Sink, ToolEntry, now_ms};
 
 use crate::ask::{Asking, PROGRAM};
 use crate::lock;
 use crate::pipe::{Line, Writer, read};
 use crate::places::{Places, keep};
 use crate::profile::Profile;
-use crate::relay::{Answer, Out, Relay};
+use crate::relay::{Answer, Out, Question, Relay};
 use crate::words::{PARSE, error};
 
 /// How often the guard looks whether it was stopped.
@@ -138,23 +139,31 @@ impl Session<'_> {
     /// Works until the session ends.
     fn last(&mut self, events: &Receiver<Event>) -> Result<(), String> {
         loop {
-            let event = match events.recv_timeout(BEAT) {
-                Ok(event) => Some(event),
-                Err(RecvTimeoutError::Timeout) => None,
-                Err(RecvTimeoutError::Disconnected) => return Ok(()),
-            };
+            let event = events.recv_timeout(BEAT);
             if !self.file.exists() {
                 return Err("the person stopped it".to_owned());
             }
-            let goes_on = match event {
-                Some(Event::Agent(line)) => self.agent_said(line)?,
-                Some(Event::Server(line)) => self.server_said(line)?,
-                Some(Event::Person(serial, answer)) => self.answered(serial, answer)?,
-                None => self.beat()?,
-            };
-            if !goes_on || self.has_said_farewell() {
+            if !self.goes_on(event)? {
                 return Ok(());
             }
+        }
+    }
+
+    /// Whether the session goes on after `event`, or after some time.
+    fn goes_on(&mut self, event: Result<Event, RecvTimeoutError>) -> Go {
+        let goes_on = match event {
+            Ok(event) => self.happened(event)?,
+            Err(RecvTimeoutError::Timeout) => true,
+            Err(RecvTimeoutError::Disconnected) => false,
+        };
+        Ok(goes_on && self.beat()? && !self.has_said_farewell())
+    }
+
+    fn happened(&mut self, event: Event) -> Go {
+        match event {
+            Event::Agent(line) => self.agent_said(line),
+            Event::Server(line) => self.server_said(line),
+            Event::Person(serial, answer) => self.answered(serial, answer),
         }
     }
 
@@ -167,9 +176,8 @@ impl Session<'_> {
     fn agent_said(&mut self, line: Line) -> Go {
         match line {
             Line::Message(message) => {
-                self.relay
-                    .hold_to(Profile::read(&self.places.profile(self.name))?);
-                let out = self.relay.agent_said(message);
+                self.hold_to_profile()?;
+                let out = self.relay.agent_said(&message);
                 self.act(out)
             }
             Line::Broken => {
@@ -188,6 +196,8 @@ impl Session<'_> {
     fn server_said(&mut self, line: Line) -> Go {
         match line {
             Line::Message(message) => {
+                // The guard's own list decides about calls that wait for it.
+                self.hold_to_profile()?;
                 let out = self.relay.server_said(message);
                 self.act(out)
             }
@@ -198,17 +208,27 @@ impl Session<'_> {
         }
     }
 
+    fn hold_to_profile(&mut self) -> Result<(), String> {
+        let profile = Profile::read(&self.places.profile(self.name))?;
+        self.relay.hold_to(profile);
+        Ok(())
+    }
+
     fn answered(&mut self, serial: u64, answer: Answer) -> Go {
-        if self.asking.as_ref().is_some_and(|a| a.serial == serial) {
-            self.asking.take();
-        }
-        // What the person took back while the question was open counts.
-        self.relay
-            .hold_to(Profile::read(&self.places.profile(self.name))?);
-        let out = self.relay.answered(serial, answer);
+        let out = self.decided(serial, answer)?;
         self.act(out)
     }
 
+    /// What the relay makes of an answer.
+    fn decided(&mut self, serial: u64, answer: Answer) -> Result<Vec<Out>, String> {
+        self.asking.take_if(|a| a.serial == serial);
+        // What the person took back while the question was open counts.
+        self.hold_to_profile()?;
+        Ok(self.relay.answered(serial, answer))
+    }
+
+    /// Ends a question that nobody answers. A server that talks all the
+    /// time does not keep it open.
     fn beat(&mut self) -> Go {
         match self.asking.take_if(|a| a.is_over()) {
             Some(asking) => self.answered(asking.serial, Answer::Nothing),
@@ -216,37 +236,21 @@ impl Session<'_> {
         }
     }
 
-    /// Does what the relay decided.
+    /// Does what the relay decided, and what follows from it.
     fn act(&mut self, out: Vec<Out>) -> Go {
-        for step in out {
+        let mut steps = VecDeque::from(out);
+        while let Some(step) = steps.pop_front() {
             let sent = match step {
                 Out::Server(message) => self.server.send(message),
                 Out::Agent(message) => self.agent.send(message),
-                Out::Note(entry) => {
-                    self.sink.record(Entry::Tool(entry), None);
-                    true
-                }
+                Out::Note(entry) => self.note(entry)?,
                 Out::Dismiss => {
                     self.asking.take();
                     true
                 }
-                // Nobody is there any more who could use a yes.
-                Out::Ask(question) if self.left.is_some() => {
-                    return self.answered(question.serial, Answer::Nothing);
-                }
                 Out::Ask(question) => {
-                    let events = self.events.clone();
-                    let give = move |serial, answer| {
-                        let _heard = events.send(Event::Person(serial, answer));
-                    };
-                    match Asking::start(Path::new(&self.ask), self.name, &question, give) {
-                        Ok(asking) => {
-                            self.asking = Some(asking);
-                            true
-                        }
-                        // Without a question there is no yes.
-                        Err(_) => return self.answered(question.serial, Answer::Nothing),
-                    }
+                    steps.extend(self.asks(&question)?);
+                    true
                 }
             };
             if !sent {
@@ -254,6 +258,33 @@ impl Session<'_> {
             }
         }
         Ok(true)
+    }
+
+    /// Writes down a decision. A guard that cannot do that stops.
+    fn note(&mut self, entry: Box<ToolEntry>) -> Go {
+        self.sink.record(Entry::Tool(entry), None);
+        match self.sink.dropped() {
+            0 => Ok(true),
+            _ => Err("the log cannot be written".to_owned()),
+        }
+    }
+
+    /// Asks the person, and gives what to do when that is not possible:
+    /// without a question there is no yes. After the agent has left, nobody
+    /// is there who could use one.
+    fn asks(&mut self, question: &Question) -> Result<Vec<Out>, String> {
+        let events = self.events.clone();
+        let give = move |serial, answer| {
+            let _heard = events.send(Event::Person(serial, answer));
+        };
+        self.asking = match self.left {
+            Some(_) => None,
+            None => Asking::start(Path::new(&self.ask), self.name, question, give).ok(),
+        };
+        match self.asking {
+            Some(_) => Ok(Vec::new()),
+            None => self.decided(question.serial, Answer::Nothing),
+        }
     }
 
     /// Writes down the last lines and gives the agent its last messages.

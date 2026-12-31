@@ -30,6 +30,9 @@ tunnelward-guard stands between an AI agent and the tools of one server.
   tunnelward-guard help | --version
 ";
 
+/// What somebody hears after another word.
+const UNKNOWN: &str = "there is no such command. `tunnelward-guard help` lists them";
+
 /// The most that is read of a profile, one byte more than one may have.
 const MAX_INPUT: u64 = (1 << 20) + 1;
 
@@ -42,24 +45,38 @@ pub(crate) fn main(args: &[String]) -> Result<String, String> {
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     let places = Places::find(|name| std::env::var_os(name).map(PathBuf::from))?;
     match words.as_slice() {
-        [] | ["help" | "--help" | "-h"] => Ok(HELP.to_owned()),
-        ["--version" | "-V"] => Ok(format!("tunnelward-guard {}\n", env!("CARGO_PKG_VERSION"))),
-        ["run", name] => {
-            run(
-                server_name(name)?,
-                &places,
-                std::io::stdin(),
-                std::io::stdout(),
-            )?;
-            Ok(String::new())
-        }
+        [] => Ok(HELP.to_owned()),
+        [word] => alone(word, &places),
         ["look", rest @ ..] => look(wanted(rest)?, &places).map(|v| pretty(&v)),
-        ["allow", name] => allow(server_name(name)?, &places, std::io::stdin()),
-        ["list"] => Ok(pretty(&list(&places))),
-        ["log", name] => history(server_name(name)?, &places).map(|v| pretty(&v)),
-        ["stop"] => stop(None, &places),
-        ["stop", name] => stop(Some(server_name(name)?), &places),
-        _ => Err("there is no such command. `tunnelward-guard help` lists them".to_owned()),
+        [word, name] => one(word, name, &places),
+        _ => Err(UNKNOWN.to_owned()),
+    }
+}
+
+/// Does what `word` says without a name.
+fn alone(word: &str, places: &Places) -> Result<String, String> {
+    match word {
+        "help" | "--help" | "-h" => Ok(HELP.to_owned()),
+        "--version" | "-V" => Ok(format!("tunnelward-guard {}\n", env!("CARGO_PKG_VERSION"))),
+        "list" => Ok(pretty(&list(places))),
+        "stop" => stop(None, places),
+        "look" => look(wanted(&[])?, places).map(|v| pretty(&v)),
+        _ => Err(UNKNOWN.to_owned()),
+    }
+}
+
+/// Does what `word` says with the server `name`.
+fn one(word: &str, name: &str, places: &Places) -> Result<String, String> {
+    let name = server_name(name)?;
+    match word {
+        "run" => {
+            let (input, output) = (std::io::stdin(), std::io::stdout());
+            run(name, places, input, output).map(|()| String::new())
+        }
+        "allow" => allow(name, places, std::io::stdin()),
+        "log" => history(name, places).map(|v| pretty(&v)),
+        "stop" => stop(Some(name), places),
+        _ => Err(UNKNOWN.to_owned()),
     }
 }
 
@@ -70,25 +87,18 @@ fn pretty(value: &Value) -> String {
 /// A profile without tools, from the arguments of `look`.
 fn wanted(args: &[&str]) -> Result<Profile, String> {
     let mut profile = json!({"schema": SCHEMA, "command": [], "tools": {}});
-    let mut folders = Vec::new();
-    let mut environment = Vec::new();
+    let (mut folders, mut environment) = (Vec::new(), Vec::new());
     let mut args = args.iter().copied();
     while let Some(arg) = args.next() {
-        let mut value = || args.next().ok_or_else(|| format!("{arg} needs a value"));
         match arg {
-            "--folder" => folders.push(Folder {
-                path: value()?.into(),
-                write: false,
+            "--folder" | "--write" => folders.push(Folder {
+                path: value(arg, args.next())?.into(),
+                write: arg == "--write",
             }),
-            "--write" => folders.push(Folder {
-                path: value()?.into(),
-                write: true,
-            }),
-            "--env" => environment.push(value()?),
+            "--env" => environment.push(value(arg, args.next())?),
             "--network" => profile["network"] = true.into(),
             "--" => {
                 profile["command"] = args.by_ref().collect();
-                break;
             }
             _ => return Err(format!("{arg}: put the program after --")),
         }
@@ -96,6 +106,11 @@ fn wanted(args: &[&str]) -> Result<Profile, String> {
     profile["folders"] = json!(folders);
     profile["environment"] = json!(environment);
     Profile::parse(&profile.to_string())
+}
+
+/// What stands after the option `name`.
+fn value<'a>(name: &str, given: Option<&'a str>) -> Result<&'a str, String> {
+    given.ok_or_else(|| format!("{name} needs a value"))
 }
 
 fn allow(name: &str, places: &Places, input: impl Read) -> Result<String, String> {

@@ -6,7 +6,8 @@
 //! kept: the person decides on what is shown here.
 
 use std::collections::BTreeMap;
-use std::process::{Child, Stdio};
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, sync_channel};
 use std::time::{Duration, Instant};
 
@@ -14,10 +15,10 @@ use serde_json::{Value, json};
 use tunnelward_mcp::inspect::{Finding, Kind, inspect_tool, inspect_value};
 
 use crate::lock;
+use crate::message::readable;
 use crate::pipe::{Line, Writer, read};
 use crate::places::Places;
 use crate::profile::{Profile, Tool, Want};
-use crate::relay::readable;
 use crate::words::{digest_of, instructions};
 
 /// How long a server has for everything it says.
@@ -43,47 +44,13 @@ struct Talk {
 ///
 /// It cannot start, or does not answer as a server does.
 pub(crate) fn look(mut profile: Profile, places: &Places) -> Result<Value, String> {
-    let mut command = lock::command("a-first-look", &profile, places)?;
-    command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit());
-    let mut child = command
-        .spawn()
-        .map_err(|e| format!("{}: {e}", profile.command[0]))?;
-    let said = Talk::with(&mut child).and_then(|mut talk| {
-        let identity = talk.greet()?;
-        Ok((identity, talk.tools()?))
-    });
-    let _stopped = child.kill();
-    let _gone = child.wait();
-    let (identity, tools) = said?;
+    let home = FirstHome::new(places);
+    let mut command = lock::command(&home.name, &profile, places)?;
+    let (identity, tools) = heard(&mut command)?;
     let mut shown = Vec::new();
-    let mut kept = BTreeMap::new();
     for tool in &tools {
-        let Some(name) = tool.get("name").and_then(Value::as_str) else {
-            continue;
-        };
-        let found = inspect_tool(tool);
-        let want = if found.iter().any(refuses) {
-            Want::Refuse
-        } else {
-            Want::Ask
-        };
-        shown.push(described(name, tool, &found));
-        // Two tools of one name are two answers to one question.
-        let digest = digest_of(tool);
-        if kept
-            .insert(name.to_owned(), Tool { digest, want })
-            .is_some()
-        {
-            return Err(format!(
-                "the server has two tools called {}",
-                readable(name)
-            ));
-        }
+        shown.extend(described(tool, &mut profile.tools)?);
     }
-    profile.tools = kept;
     let told = identity.get("instructions").cloned().unwrap_or(Value::Null);
     let hides = inspect_value(&told).iter().any(refuses);
     profile.instructions = instructions(&identity).filter(|_| !hides);
@@ -97,24 +64,83 @@ pub(crate) fn look(mut profile: Profile, places: &Places) -> Result<Value, Strin
     }))
 }
 
+/// What the server that `command` starts says about itself and its tools.
+fn heard(command: &mut Command) -> Result<(Value, Vec<Value>), String> {
+    command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit());
+    let mut child = command
+        .spawn()
+        .map_err(|e| format!("{}: {e}", command.get_program().display()))?;
+    let said = Talk::with(&mut child).and_then(|mut talk| {
+        let identity = talk.greet()?;
+        Ok((identity, talk.tools()?))
+    });
+    let _stopped = child.kill();
+    let _gone = child.wait();
+    said
+}
+
+/// The home of a server that is only looked at. It is gone afterwards.
+struct FirstHome {
+    name: String,
+    path: PathBuf,
+}
+
+impl FirstHome {
+    fn new(places: &Places) -> Self {
+        // No server that the person keeps can have a name with a dot.
+        let name = format!(".look-{}", std::process::id());
+        let path = places.data.join(&name);
+        Self { name, path }
+    }
+}
+
+impl Drop for FirstHome {
+    fn drop(&mut self) {
+        let _gone = std::fs::remove_dir_all(&self.path);
+    }
+}
+
 /// Whether a finding is a reason to refuse a tool from the start.
 fn refuses(finding: &Finding) -> bool {
     !matches!(finding.kind, Kind::Url | Kind::Encoded)
 }
 
-fn described(name: &str, tool: &Value, found: &[Finding]) -> Value {
+/// What the person sees of `tool`, which is added to `kept`. A tool without
+/// a name cannot be called, so it is left out.
+fn described(tool: &Value, kept: &mut BTreeMap<String, Tool>) -> Result<Option<Value>, String> {
+    let Some(name) = tool.get("name").and_then(Value::as_str) else {
+        return Ok(None);
+    };
+    let found = inspect_tool(tool);
+    let want = if found.iter().any(refuses) {
+        Want::Refuse
+    } else {
+        Want::Ask
+    };
+    let digest = digest_of(tool);
+    // Two tools of one name are two answers to one question.
+    if kept
+        .insert(name.to_owned(), Tool { digest, want })
+        .is_some()
+    {
+        let name = readable(name);
+        return Err(format!("the server has two tools called {name}"));
+    }
     let title = tool
         .pointer("/title")
         .or_else(|| tool.pointer("/annotations/title"));
     let found = found
         .iter()
         .map(|f| json!({"kind": f.kind.as_str(), "at": f.at, "detail": f.detail}));
-    json!({
+    Ok(Some(json!({
         "name": name,
         "title": title.and_then(Value::as_str).map(readable),
         "description": tool.get("description"),
         "findings": found.collect::<Vec<_>>(),
-    })
+    })))
 }
 
 impl Talk {

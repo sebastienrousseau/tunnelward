@@ -48,6 +48,9 @@ The agent sees only the tools that you have seen before. A tool that has
 changed since then is refused. Before a call you are asked, unless you chose
 otherwise for that tool. An answer that holds hidden signs or orders to the
 model is kept back. A signed log says what was asked for, and what passed.
+.PP
+The server gets the name of a tool and what the agent gives it, as you were
+shown it. Anything else that an agent adds to a message is left out.
 .SH COMMANDS
 .TP
 .BI look
@@ -73,6 +76,11 @@ Show the servers, their tools and how many of each run.
 Show what
 .I NAME
 was asked for, and what passed.
+.B whole
+is false when a file was changed after the guard signed it, or lines are
+missing;
+.B changed
+names the files. The calls in them may then be wrong.
 .TP
 .BR stop " [\fINAME\fR]"
 Stop
@@ -120,7 +128,8 @@ and
 .BR write .
 .TP
 .B network
-Whether it may use the network. Without it, no.
+Whether it may use the network. Without it, no. With it, the server also
+reaches the services of this computer that listen on the network.
 .TP
 .B environment
 The names of the variables that it is given.
@@ -147,13 +156,33 @@ or
 .BR refuse .
 .SH THE QUESTION
 The guard starts
-.I /usr/lib/tunnelward/ask
-and hands it the question as JSON. The program answers with one word:
+.IR /usr/lib/tunnelward/ask ,
+or the program that the profile names, and hands it the question on the
+standard input, as one JSON object with
+.BR schema ,
+.BR server ,
+.BR agent ,
+.B tool
+and
+.BR arguments .
+The guard cleans the name of the agent. The arguments are as the agent sent
+them: the program must make hidden signs visible itself.
+.PP
+The program answers with one word on the standard output:
 .BR once ,
 .B session
-(until the agent ends) or
+or
 .BR no .
-Any other answer, none within 120 seconds, or no such program is a no.
+Any other answer, none within 120 seconds, or no such program is a no. The
+guard brings no such program: without one, every tool with
+.B ask
+is refused.
+.PP
+.B session
+allows the tool until the agent ends, also for calls that wait already. It
+ends sooner when you change the entry of the tool in the profile. After two
+times no, or four questions without an answer, the tool is refused until the
+agent starts again.
 .SH FILES
 The first three follow the XDG base directories.
 .TP
@@ -191,7 +220,21 @@ in place of the server.
 .SH LIMITS
 An agent that can run commands can go around the guard. So can any program
 that runs as you: it can change a profile or read the key. A log that is
-deleted as a whole is not noticed. The network is open or closed, not limited
-to some addresses.
+deleted as a whole is not noticed.
+.PP
+The network is open or closed, not limited to some addresses.
+.PP
+The check of answers knows common orders in English, and the hidden signs of
+Unicode. It reads every text, also encoded once. It does not know every
+wording or language, and it sees no words inside a picture or a sound. It
+makes a trick harder and is no proof that an answer is harmless.
+.PP
+Without
+.BR bwrap (1),
+for example on macOS, only a profile with
+.B locked
+set to
+.B false
+starts.
 .SH SEE ALSO
 .BR bwrap (1)

@@ -195,3 +195,54 @@ fn a_session_without_a_profile_or_a_program_does_not_start() {
     assert!(start().is_err());
     assert_eq!(std::fs::read_dir(room.places().running).unwrap().count(), 0);
 }
+
+#[test]
+fn a_tool_taken_back_before_the_list_comes_does_not_pass() {
+    let room = room(&both(), "once");
+    let server = room.0.join("server");
+    let called = room.0.join("called");
+    let text = std::fs::read_to_string(&server).unwrap();
+    let text = text
+        .replace("*'\"tools/list\"'*) ", "*'\"tools/list\"'*) sleep 1; ")
+        .replace(
+            "*'\"tools/call\"'*) ",
+            &format!("*'\"tools/call\"'*) touch {}; ", called.display()),
+        );
+    std::fs::write(&server, text).unwrap();
+    let mut agent = Agent::new(room.places());
+    agent.call(1, "read");
+    std::thread::sleep(Duration::from_millis(500));
+    let path = room.places().profile("small");
+    let now = std::fs::read_to_string(&path).unwrap();
+    let now = now.replace("\"want\":\"allow\"", "\"want\":\"refuse\"");
+    std::fs::write(&path, now).unwrap();
+    let heard = agent.hears();
+    assert!(heard.get("error").is_some() && !called.exists(), "{heard}");
+}
+
+#[test]
+fn calls_behind_a_question_that_cannot_be_shown_are_answered() {
+    let room = room(&both(), "once");
+    std::fs::remove_file(room.0.join("asker")).unwrap();
+    let mut agent = Agent::new(room.places());
+    agent.call(1, "send");
+    agent.call(2, "read");
+    let mut ids: Vec<_> = (0..2).map(|_| agent.hears()["id"].as_u64()).collect();
+    ids.sort_unstable();
+    assert_eq!(ids, [Some(1), Some(2)]);
+}
+
+#[test]
+fn a_server_that_talks_does_not_keep_a_question_open() {
+    let room = room(&both(), "once");
+    room.program("asker", "#!/bin/sh\nexec sleep 60\n");
+    let server = room.0.join("server");
+    let text = std::fs::read_to_string(&server).unwrap();
+    let talks = "#!/bin/sh\n(while sleep 0.1; do echo '{\"jsonrpc\":\"2.0\",\"method\":\"notifications/message\"}'; done) &\ntrap 'kill $!' EXIT\n";
+    std::fs::write(&server, text.replacen("#!/bin/sh\n", talks, 1)).unwrap();
+    let start = Instant::now();
+    let mut agent = Agent::new(room.places());
+    agent.call(1, "send");
+    assert_eq!(agent.hears()["id"], 1);
+    assert!(start.elapsed() < Duration::from_secs(20));
+}

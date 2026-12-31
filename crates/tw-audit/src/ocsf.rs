@@ -22,14 +22,15 @@ pub const VERSION: &str = "1.3.0";
 #[must_use]
 pub fn event(line: &str) -> Option<Value> {
     let value: Value = serde_json::from_str(line).ok()?;
-    let seq = value.get("seq")?.as_u64()?;
-    let time = value.get("time")?.as_u64()?;
-    match serde_json::from_value::<Entry>(value).ok()? {
-        Entry::Request(entry) => Some(request(&entry, seq, time)),
-        Entry::Admin(entry) => Some(admin(&entry, seq, time)),
-        Entry::Registration(entry) => Some(registration(&entry, seq, time)),
-        Entry::Tool(entry) => Some(tool(&entry, seq, time)),
-    }
+    let number = |name: &str| value.get(name).and_then(Value::as_u64);
+    let (seq, time) = number("seq").zip(number("time"))?;
+    let entry: Entry = serde_json::from_value(value).ok()?;
+    Some(match entry {
+        Entry::Request(entry) => request(&entry, seq, time),
+        Entry::Admin(entry) => admin(&entry, seq, time),
+        Entry::Registration(entry) => registration(&entry, seq, time),
+        Entry::Tool(entry) => tool(&entry, seq, time),
+    })
 }
 
 fn metadata(seq: u64, uid: Option<&str>, profiles: &[&str]) -> Value {

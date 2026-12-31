@@ -6,7 +6,7 @@
 
 use serde_json::{Value, json};
 use tunnelward_audit::digest;
-use tunnelward_mcp::inspect::{Finding, Kind, inspect_result, inspect_value};
+use tunnelward_mcp::inspect::{Kind, hidden_or_order};
 
 /// JSON-RPC: the text is no JSON.
 pub(crate) const PARSE: i64 = -32700;
@@ -23,24 +23,30 @@ pub(crate) fn digest_of(value: &Value) -> String {
     digest(value.to_string().as_bytes())
 }
 
-/// The kinds of finding that keep an answer from an agent: signs that a
-/// person cannot see, and orders to the model. A link or encoded text is
-/// ordinary in an answer.
-fn stops(found: Vec<Finding>) -> Option<Kind> {
-    let found = found.into_iter().map(|f| f.kind);
-    found
-        .into_iter()
-        .find(|kind| matches!(kind, Kind::HiddenUnicode | Kind::Instruction))
-}
-
-/// Why this answer of a tool may not go to an agent.
-pub(crate) fn stops_result(result: &Value) -> Option<Kind> {
-    stops(inspect_result(result))
-}
-
-/// The same for any other value.
+/// Why this value may not go to an agent: a sign that a person cannot see,
+/// or an order to the model, in any of its texts. Every text is read to its
+/// end, also names, pictures and other data: nothing passes unread. A link
+/// or encoded text is ordinary in an answer.
 pub(crate) fn stops_value(value: &Value) -> Option<Kind> {
-    stops(inspect_value(value))
+    match value {
+        Value::String(text) => hidden_or_order(text),
+        Value::Array(items) => items.iter().find_map(stops_value),
+        Value::Object(members) => members
+            .iter()
+            .find_map(|(name, item)| hidden_or_order(name).or_else(|| stops_value(item))),
+        Value::Null | Value::Bool(_) | Value::Number(_) => None,
+    }
+}
+
+/// The same for the answer of a tool. A model reads its blocks as one text,
+/// so an order may not be cut in pieces either.
+pub(crate) fn stops_result(result: &Value) -> Option<Kind> {
+    let blocks = result.get("content").and_then(Value::as_array);
+    let texts = blocks.into_iter().flatten();
+    let texts: Vec<_> = texts
+        .filter_map(|b| b.get("text").and_then(Value::as_str))
+        .collect();
+    stops_value(result).or_else(|| hidden_or_order(&texts.join(" ")))
 }
 
 /// An error for the agent, or for the server.
