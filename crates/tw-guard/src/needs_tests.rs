@@ -26,8 +26,8 @@ fn uv(room: &Room, at: &str, by: &Path) -> PathBuf {
 /// The folders that the program `named` brings, seen from the room.
 fn seen(room: &Room, named: &Path) -> Vec<String> {
     let (parts, _) = of(named, &named.canonicalize().unwrap()).unwrap();
-    let shown = |part: &Part| {
-        part.seen
+    let shown = |part: &Opened| {
+        part.path
             .strip_prefix(&room.0)
             .unwrap()
             .display()

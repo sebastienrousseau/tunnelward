@@ -10,9 +10,9 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::needs::{self, PATH, Part, folder_of};
+use crate::needs::{self, PATH, folder_of};
 use crate::places::{Places, make};
-use crate::profile::{Folder, Profile};
+use crate::profile::{Folder, Opened, Profile};
 
 /// The program that locks in.
 const BWRAP: &str = "/usr/bin/bwrap";
@@ -55,38 +55,136 @@ struct Program {
     real: PathBuf,
 }
 
+/// The way in which a server starts.
+#[derive(Debug)]
+struct Way {
+    program: Program,
+    /// The folder in which its own programs are found.
+    programs: Option<PathBuf>,
+    /// The folders that are opened, those within others last.
+    opens: Vec<(Opened, bool)>,
+}
+
+/// All that the server of `profile` would find open.
+///
+/// # Errors
+///
+/// Its program or a folder is not there, or would open too much.
+pub(crate) fn opens(profile: &Profile, places: &Places) -> Result<Vec<Opened>, String> {
+    if !profile.locked {
+        return Ok(Vec::new());
+    }
+    let way = way(profile, places)?;
+    Ok(way.opens.into_iter().map(|(opened, _)| opened).collect())
+}
+
 /// The command that starts the server `name`.
 ///
 /// # Errors
 ///
-/// It cannot be locked in, or its program is not there.
+/// It cannot be locked in, its program is not there, or more would be open
+/// for it than the person allowed.
 pub(crate) fn command(name: &str, profile: &Profile, places: &Places) -> Result<Command, String> {
-    let wanted = profile.command.first().map_or("", String::as_str);
-    let program = find(wanted).ok_or_else(|| format!("{wanted}: there is no such program"))?;
-    let mut programs = None;
-    let mut command = if profile.locked {
-        if !Path::new(BWRAP).is_file() {
-            return Err(format!(
-                "{BWRAP} is missing, so the server cannot be locked in"
-            ));
-        }
-        let own = places.data.join(name);
-        make(&own)?;
-        forget_link(&program, places, &own)?;
-        let mut command = Command::new(BWRAP);
-        let (walls, own_programs) = walls(profile, places, &program, &own)?;
-        programs = own_programs;
-        command.args(walls);
-        command.arg("--").arg(&program.named);
-        command
-    } else {
-        Command::new(&program.named)
-    };
-    command.args(profile.command.iter().skip(1));
-    if profile.locked {
-        surround(&mut command, profile, places, programs.as_deref());
+    if !profile.locked {
+        let mut command = Command::new(program(profile)?.named);
+        command.args(profile.command.iter().skip(1));
+        return Ok(command);
     }
+    let way = allowed(name, profile, places)?;
+    if !Path::new(BWRAP).is_file() {
+        return Err(format!(
+            "{BWRAP} is missing, so the server cannot be locked in"
+        ));
+    }
+    let own = places.data.join(name);
+    make(&own)?;
+    forget_link(&way.program, places, &own)?;
+    let mut command = Command::new(BWRAP);
+    command.args(walls(profile, places, &way, &own));
+    command.arg("--").arg(&way.program.named);
+    command.args(profile.command.iter().skip(1));
+    surround(&mut command, profile, places, way.programs.as_deref());
     Ok(command)
+}
+
+/// Why the server `name` would not start now, if so.
+pub(crate) fn refusal(name: &str, profile: &Profile, places: &Places) -> Option<String> {
+    let start = if profile.locked {
+        allowed(name, profile, places).map(drop)
+    } else {
+        program(profile).map(drop)
+    };
+    start.err()
+}
+
+/// The way in which the server `name` starts, when it opens no more than the
+/// person allowed.
+fn allowed(name: &str, profile: &Profile, places: &Places) -> Result<Way, String> {
+    let way = way(profile, places)?;
+    match way.opens.iter().find(|(o, _)| !profile.opens.contains(o)) {
+        None => Ok(way),
+        Some((new, _)) => Err(format!(
+            "{name} would now open {}, which you have not allowed. It may have changed its own files. \
+             Look at it again to allow it",
+            new.real.display()
+        )),
+    }
+}
+
+fn program(profile: &Profile) -> Result<Program, String> {
+    let wanted = profile.command.first().map_or("", String::as_str);
+    find(wanted).ok_or_else(|| format!("{wanted}: there is no such program"))
+}
+
+/// Works out what the server of `profile` needs. Nothing is changed.
+fn way(profile: &Profile, places: &Places) -> Result<Way, String> {
+    let program = program(profile)?;
+    let (parts, programs) = needs::of(&program.named, &program.real)?;
+    let named = profile.folders.iter().map(named_by_the_person);
+    let mut opens = named.collect::<Result<Vec<_>, _>>()?;
+    for part in parts {
+        let part = within(part, &opens);
+        // What the person named goes before what a program needs.
+        if !opens.iter().any(|(o, _)| o.path == part.path) {
+            opens.push((part, false));
+        }
+    }
+    if let Some((bad, _)) = opens.iter().find(|(o, _)| opens_too_much(&o.real, places)) {
+        return Err(format!(
+            "{}: a server may not see your whole home, the system's sockets or the guard's own files",
+            bad.path.display()
+        ));
+    }
+    // A folder of the program stays closed to changes in one that is not, and
+    // the other way round.
+    opens.sort_by_key(|(o, _)| o.path.components().count());
+    Ok(Way {
+        program,
+        programs,
+        opens,
+    })
+}
+
+fn named_by_the_person(folder: &Folder) -> Result<(Opened, bool), String> {
+    let real = folder.path.canonicalize();
+    let real = real.map_err(|e| format!("{}: {e}", folder.path.display()))?;
+    let path = folder.path.clone();
+    Ok((Opened { path, real }, folder.write))
+}
+
+/// `part` by its real path, when its own path leads through a link in one of
+/// the folders `opens`: that link is inside too.
+fn within(part: Opened, opens: &[(Opened, bool)]) -> Opened {
+    let is_linked = |(folder, _): &(Opened, bool)| {
+        let rest = part.path.strip_prefix(&folder.path);
+        rest.is_ok_and(|rest| folder.real.join(rest) != part.real)
+    };
+    let path = if opens.iter().any(is_linked) {
+        part.real.clone()
+    } else {
+        part.path
+    };
+    Opened { path, ..part }
 }
 
 /// Removes what lies in the server's own home at the place of its program:
@@ -150,12 +248,7 @@ fn program_at(path: &Path) -> Option<Program> {
 }
 
 /// What bubblewrap is told.
-fn walls(
-    profile: &Profile,
-    places: &Places,
-    program: &Program,
-    own: &Path,
-) -> Result<(Vec<OsString>, Option<PathBuf>), String> {
+fn walls(profile: &Profile, places: &Places, way: &Way, own: &Path) -> Vec<OsString> {
     let mut args = Args::default();
     args.flags("--unshare-all --unshare-user --disable-userns --die-with-parent --new-session");
     if profile.network {
@@ -164,13 +257,10 @@ fn walls(
     args.system();
     args.flags("--proc /proc --dev /dev --tmpfs /tmp");
     args.bind("--bind", own, &places.home);
-    let programs = args.program(program, places)?;
-    for folder in &profile.folders {
-        args.open(folder, places)?;
-    }
+    args.open(way, places);
     args.0.push("--chdir".into());
     args.0.push(places.home.clone().into());
-    Ok((args.0, programs))
+    args.0
 }
 
 #[derive(Debug, Default)]
@@ -199,58 +289,26 @@ impl Args {
         }
     }
 
-    /// Opens what a program needs that is not the system's, and puts the
-    /// link there by which the person named it, when nothing else shows it.
-    /// Gives back the folder of its own programs.
-    fn program(&mut self, program: &Program, places: &Places) -> Result<Option<PathBuf>, String> {
-        let (parts, programs) = needs::of(&program.named, &program.real)?;
-        let folder = folder_of(&program.named);
-        let is_there =
-            folder.starts_with("/usr") || parts.iter().any(|p| folder.starts_with(&p.seen));
+    /// Opens the folders, and puts the link there by which the person named
+    /// the program, when nothing else shows it.
+    fn open(&mut self, way: &Way, places: &Places) {
+        let Program { named, real } = &way.program;
+        let folder = folder_of(named);
+        let shows = |(o, _): &(Opened, bool)| folder.starts_with(&o.path);
+        let is_there = folder.starts_with("/usr") || way.opens.iter().any(shows);
         if !is_there && folder != places.home {
             // The home of the server stays, so a link in it would be in the
             // way of the next one.
             self.0.extend(["--tmpfs".into(), folder.into()]);
         }
-        for part in &parts {
-            self.part(part, places)?;
+        for (opened, write) in &way.opens {
+            let how = if *write { "--bind" } else { "--ro-bind" };
+            self.bind(how, &opened.real, &opened.path);
         }
         if !is_there {
-            self.bind("--symlink", &program.real, &program.named);
+            self.bind("--symlink", real, named);
         }
-        Ok(programs)
     }
-
-    /// Opens a part of a program for reading.
-    fn part(&mut self, part: &Part, places: &Places) -> Result<(), String> {
-        if opens_too_much(&part.real, places) {
-            return Err(too_much(&part.seen));
-        }
-        self.bind("--ro-bind", &part.real, &part.seen);
-        Ok(())
-    }
-
-    /// Opens a folder of the person, unless it would open too much.
-    fn open(&mut self, folder: &Folder, places: &Places) -> Result<(), String> {
-        let shown = folder.path.display();
-        let real = folder
-            .path
-            .canonicalize()
-            .map_err(|e| format!("{shown}: {e}"))?;
-        if opens_too_much(&real, places) {
-            return Err(too_much(&folder.path));
-        }
-        let how = if folder.write { "--bind" } else { "--ro-bind" };
-        self.bind(how, &real, &folder.path);
-        Ok(())
-    }
-}
-
-fn too_much(folder: &Path) -> String {
-    format!(
-        "{}: a server may not see your whole home, the system's sockets or the guard's own files",
-        folder.display()
-    )
 }
 
 /// Whether `folder` holds the person's home, or meets the guard's own
@@ -269,3 +327,7 @@ fn opens_too_much(folder: &Path, places: &Places) -> bool {
 #[cfg(test)]
 #[path = "lock_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "lock_opens_tests.rs"]
+mod opens_tests;

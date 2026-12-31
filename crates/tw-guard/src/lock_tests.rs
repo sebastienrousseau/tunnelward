@@ -7,24 +7,29 @@ use super::*;
 use crate::profile::SCHEMA;
 use crate::shared_tests::Room;
 
-fn profile(change: impl FnOnce(&mut Profile)) -> Profile {
+pub(super) fn profile(change: impl FnOnce(&mut Profile)) -> Profile {
     let text = json!({"schema": SCHEMA, "command": ["sh", "-c", "true"], "tools": {}});
     let mut profile = Profile::parse(&text.to_string()).unwrap();
     change(&mut profile);
     profile
 }
 
-fn told(profile: &Profile, room: &Room, program: &Path) -> Result<String, String> {
-    let program = program_at(program).unwrap_or(Program {
-        named: program.to_owned(),
-        real: program.to_owned(),
-    });
-    let (args, _) = walls(profile, &room.places(), &program, &room.0.join("own"))?;
+pub(super) fn told(profile: &Profile, room: &Room, program: &Path) -> Result<String, String> {
+    let mut profile = profile.clone();
+    profile.command[0] = program.display().to_string();
+    let way = way(&profile, &room.places())?;
+    let args = walls(&profile, &room.places(), &way, &room.0.join("own"));
     let args: Vec<_> = args.iter().map(|a| a.to_str().unwrap()).collect();
     Ok(args.join(" "))
 }
 
-fn opens(room: &Room, path: &Path) -> Result<String, String> {
+/// The command that starts `profile`, after the person looked at it.
+pub(super) fn allowed(mut profile: Profile, room: &Room) -> Result<Command, String> {
+    profile.opens = super::opens(&profile, &room.places())?;
+    command("small", &profile, &room.places())
+}
+
+fn opened(room: &Room, path: &Path) -> Result<String, String> {
     let folder = Folder {
         path: path.to_owned(),
         write: false,
@@ -59,7 +64,7 @@ fn a_named_folder_is_open_and_only_writable_when_allowed() {
     std::fs::create_dir(&notes).unwrap();
     let shown = notes.display();
     assert!(
-        opens(&room, &notes)
+        opened(&room, &notes)
             .unwrap()
             .contains(&format!("--ro-bind {shown} {shown}"))
     );
@@ -93,9 +98,9 @@ fn no_folder_opens_the_whole_home_the_guards_files_or_the_sockets() {
         above,
     ];
     for path in bad {
-        assert!(opens(&room, &path).is_err(), "{}", path.display());
+        assert!(opened(&room, &path).is_err(), "{}", path.display());
     }
-    assert!(opens(&room, &room.0.join("missing")).is_err());
+    assert!(opened(&room, &room.0.join("missing")).is_err());
 }
 
 #[test]
@@ -151,11 +156,7 @@ fn variables_of_the_loader_never_reach_a_server() {
 #[test]
 fn a_locked_server_starts_locked_or_not_at_all() {
     let room = Room::new();
-    let locked = command(
-        "small",
-        &profile(|p| p.environment = vec!["USER".into()]),
-        &room.places(),
-    );
+    let locked = allowed(profile(|p| p.environment = vec!["USER".into()]), &room);
     if Path::new(BWRAP).is_file() {
         assert_eq!(locked.unwrap().get_program(), BWRAP);
     } else {
@@ -173,10 +174,7 @@ fn inside(room: &Room, script: &str) -> Option<String> {
         return None;
     }
     let profile = profile(|p| p.command = ["sh", "-c", script].map(String::from).into());
-    let ran = command("small", &profile, &room.places())
-        .unwrap()
-        .output()
-        .unwrap();
+    let ran = allowed(profile, &room).unwrap().output().unwrap();
     assert!(
         ran.status.success(),
         "{}",
@@ -210,7 +208,7 @@ fn what_a_locked_server_keeps_stays_in_its_own_home() {
 #[cfg(target_os = "linux")]
 #[test]
 fn the_folder_for_everybody_is_not_opened_whole() {
-    assert!(opens(&Room::new(), Path::new("/tmp")).is_err());
+    assert!(opened(&Room::new(), Path::new("/tmp")).is_err());
 }
 
 #[cfg(target_os = "linux")]
@@ -225,7 +223,7 @@ fn a_program_that_reads_its_own_name_finds_its_project() {
     }
     let mine = project.join("mine").display().to_string();
     let profile = profile(|p| p.command = vec![mine.clone(), "-c".into(), "echo $0".into()]);
-    let ran = command("small", &profile, &room.places()).unwrap();
+    let ran = allowed(profile, &room).unwrap();
     let ran = { ran }.output().unwrap();
     assert_eq!(String::from_utf8_lossy(&ran.stdout).trim(), mine);
 }
@@ -237,15 +235,8 @@ fn the_python_of_a_project_has_its_environment() {
     std::fs::create_dir_all(&bin).unwrap();
     std::fs::write(room.0.join("venv/pyvenv.cfg"), "home = /usr/bin\n").unwrap();
     std::os::unix::fs::symlink("/usr/bin/true", bin.join("python")).unwrap();
-    let found = find(bin.join("python").to_str().unwrap()).unwrap();
-    let (args, _) = walls(
-        &profile(|_| {}),
-        &room.places(),
-        &found,
-        &room.0.join("own"),
-    )
-    .unwrap();
-    let args: Vec<_> = args.iter().map(|a| a.to_str().unwrap()).collect();
+    let args = told(&profile(|_| {}), &room, &bin.join("python")).unwrap();
+    let args: Vec<_> = args.split(' ').collect();
     assert!(
         args.iter().any(|a| a.ends_with("/venv")),
         "pyvenv.cfg is not inside"
@@ -259,7 +250,7 @@ fn said_by(room: &Room, mine: &Path) -> Option<String> {
         return None;
     }
     let profile = profile(|p| p.command = vec![mine.display().to_string()]);
-    let ran = command("small", &profile, &room.places()).unwrap().output();
+    let ran = allowed(profile, &room).unwrap().output();
     Some(String::from_utf8(ran.unwrap().stdout).unwrap())
 }
 
@@ -301,7 +292,7 @@ fn the_python_of_a_project_starts() {
     let python = project.join("bin/python").display().to_string();
     let show = "import sys; print(sys.prefix)".to_owned();
     let profile = profile(|p| p.command = vec![python, "-c".to_owned(), show]);
-    let ran = command("small", &profile, &room.places()).unwrap().output();
+    let ran = allowed(profile, &room).unwrap().output();
     let said = String::from_utf8(ran.unwrap().stdout).unwrap();
     assert_eq!(said.trim(), project.display().to_string());
 }
@@ -318,15 +309,8 @@ fn a_python_that_uv_installed_has_its_library_inside() {
     std::fs::create_dir_all(&bin).unwrap();
     std::fs::write(room.0.join("venv/pyvenv.cfg"), "home = x\n").unwrap();
     std::os::unix::fs::symlink(base.join("bin/python3.12"), bin.join("python")).unwrap();
-    let found = find(bin.join("python").to_str().unwrap()).unwrap();
-    let (args, _) = walls(
-        &profile(|_| {}),
-        &room.places(),
-        &found,
-        &room.0.join("own"),
-    )
-    .unwrap();
-    let args: Vec<_> = args.iter().map(|a| a.to_str().unwrap()).collect();
+    let args = told(&profile(|_| {}), &room, &bin.join("python")).unwrap();
+    let args: Vec<_> = args.split(' ').collect();
     assert!(
         args.iter()
             .any(|a| a.ends_with("/cpython-3.12") || a.ends_with("/cpython-3.12/lib")),

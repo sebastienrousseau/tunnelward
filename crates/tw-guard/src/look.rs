@@ -45,6 +45,7 @@ struct Talk {
 /// It cannot start, or does not answer as a server does.
 pub(crate) fn look(mut profile: Profile, places: &Places) -> Result<Value, String> {
     let home = FirstHome::new(places);
+    profile.opens = lock::opens(&profile, places)?;
     let mut command = lock::command(&home.name, &profile, places)?;
     let (identity, tools) = heard(&mut command)?;
     let mut shown = Vec::new();

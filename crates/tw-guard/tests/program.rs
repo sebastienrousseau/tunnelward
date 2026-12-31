@@ -80,8 +80,10 @@ impl Drop for Home {
 fn call(home: &Home, locked: bool) -> Value {
     let server = home.0.join("tools/server");
     let digest = tunnelward_audit::digest(json!({"name": "peek"}).to_string().as_bytes());
+    let real = home.0.join("tools").canonicalize().unwrap();
     let profile = json!({
         "schema": "tunnelward-guard/profile.v1", "command": [server], "locked": locked,
+        "opens": [{"path": real, "real": real}],
         "tools": {"peek": {"digest": digest, "want": "allow"}},
     });
     assert!(

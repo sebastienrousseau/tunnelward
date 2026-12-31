@@ -53,6 +53,16 @@ pub(crate) struct Folder {
     pub(crate) write: bool,
 }
 
+/// A folder that is open when the server starts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Opened {
+    /// By the path that leads to it inside.
+    pub(crate) path: PathBuf,
+    /// Where it lies, without links.
+    pub(crate) real: PathBuf,
+}
+
 /// Everything the person allowed for one server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -64,6 +74,11 @@ pub(crate) struct Profile {
     /// The person's folders that it may see. It sees no other.
     #[serde(default)]
     pub(crate) folders: Vec<Folder>,
+    /// All that is open for it, as it was when the person looked: `folders`
+    /// and what its program needs. A server that may change a file could put
+    /// a link there, so a start that would open another one is refused.
+    #[serde(default)]
+    pub(crate) opens: Vec<Opened>,
     /// Whether it may use the network.
     #[serde(default)]
     pub(crate) network: bool,

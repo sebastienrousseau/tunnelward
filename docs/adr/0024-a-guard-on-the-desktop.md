@@ -53,6 +53,11 @@ owner decided on 2026-12-31 that it takes the guard and not the tunnel.
   folders. No folder may hold the whole home, the guard's own files or the
   sockets of the system. Where bubblewrap is missing, the server does not
   start unless the profile says `"locked": false`.
+- **No start opens more than the person saw.** A server that may write to a
+  folder can leave a link there, also in place of its own program. So the
+  first look keeps the real path of all that is open, and a start that
+  would open another folder is refused. The files of the program are
+  closed to changes, also in a folder that the server may write to.
 - **A guard that cannot write its log stops.**
 - **Each decision is signed.** One log for each session, a checkpoint
   after each line, with the digest of the arguments and never the values.

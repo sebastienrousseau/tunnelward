@@ -70,7 +70,7 @@ Run the server
 An agent starts this in place of the server itself.
 .TP
 .B list
-Show the servers, their tools and how many of each run.
+Show the servers, their tools, how many of each run, and why one would not start now.
 .TP
 .BI log " NAME"
 Show what
@@ -105,7 +105,12 @@ the whole environment, with the Python behind it and its library. A script of
 Node brings the Node that lies beside its name, as nvm installs it. What else
 lies beside a program or its library stays closed:
 .BR \-\-folder
-opens it.
+opens it. The profile lists under
+.B opens
+all that will be open. When a start would open another folder, for instance
+because the server changed a link in a folder that it may write to, or because
+its Python was updated, the server is not started: look at it again. The files
+of the program itself stay closed to changes, also in such a folder.
 .SH OPTIONS OF LOOK
 .TP
 .BI \-\-folder " PATH"
@@ -134,6 +139,14 @@ The folders that the server may see, each with
 .B path
 and
 .BR write .
+.TP
+.B opens
+All that is open for it, as
+.B look
+found it: these folders and those that its program needs, each with
+.B path
+and, without links,
+.BR real .
 .TP
 .B network
 Whether it may use the network. Without it, no. With it, the server also

@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use serde_json::{Value, json};
 
 use crate::history::history;
+use crate::lock;
 use crate::look::look;
 use crate::places::{Places, keep};
 use crate::profile::{Folder, Profile, SCHEMA, server_name};
@@ -154,7 +155,10 @@ fn list(places: &Places) -> Value {
     let servers = names(&places.config).into_iter().map(|name| {
         let guards = running.iter().filter(|file| is_of(file, &name)).count();
         match Profile::read(&places.profile(&name)) {
-            Ok(profile) => json!({"name": name, "running": guards, "profile": profile}),
+            Ok(profile) => {
+                let refusal = lock::refusal(&name, &profile, places);
+                json!({"name": name, "running": guards, "profile": profile, "refusal": refusal})
+            }
             Err(why) => json!({"name": name, "running": guards, "fault": why}),
         }
     });

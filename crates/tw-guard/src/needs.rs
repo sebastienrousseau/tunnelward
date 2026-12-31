@@ -9,6 +9,8 @@ use std::ffi::OsStr;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Component, Path, PathBuf};
 
+use crate::profile::Opened;
+
 /// The most links that lead from one to the next.
 const MAX_LINKS: usize = 8;
 /// The most of a first line that is read.
@@ -16,22 +18,13 @@ const FIRST_LINE: u64 = 256;
 /// Where a locked server finds programs.
 pub(crate) const PATH: [&str; 3] = ["/usr/local/bin", "/usr/bin", "/bin"];
 
-/// A folder that a program needs.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Part {
-    /// Without links.
-    pub(crate) real: PathBuf,
-    /// By the path that leads to it inside.
-    pub(crate) seen: PathBuf,
-}
-
 /// The folders of the program that is named `named` and lies at `real`, and
 /// the folder in which its own programs are found.
 ///
 /// # Errors
 ///
 /// It runs with a program that a locked server does not have.
-pub(crate) fn of(named: &Path, real: &Path) -> Result<(Vec<Part>, Option<PathBuf>), String> {
+pub(crate) fn of(named: &Path, real: &Path) -> Result<(Vec<Opened>, Option<PathBuf>), String> {
     let mut parts = Parts::default();
     if let Some(environment) = environment(named).or_else(|| environment(real)) {
         parts.add(&environment, &environment);
@@ -91,7 +84,7 @@ fn is_of_the_system(name: &str) -> bool {
 }
 
 #[derive(Debug, Default)]
-struct Parts(Vec<Part>);
+struct Parts(Vec<Opened>);
 
 impl Parts {
     /// Adds a folder, unless it is the system's or lies in one that is there.
@@ -101,15 +94,15 @@ impl Parts {
         };
         if !real.starts_with("/usr") && !self.shows(seen) {
             // One that was added before may lie in this one.
-            self.0.retain(|part| !part.seen.starts_with(seen));
-            let seen = seen.to_owned();
-            self.0.push(Part { real, seen });
+            self.0.retain(|part| !part.path.starts_with(seen));
+            let path = seen.to_owned();
+            self.0.push(Opened { path, real });
         }
     }
 
     /// Whether `path` is inside already.
     fn shows(&self, path: &Path) -> bool {
-        self.0.iter().any(|part| path.starts_with(&part.seen))
+        self.0.iter().any(|part| path.starts_with(&part.path))
     }
 
     /// Adds each folder on the way from the link `named` to its program, by

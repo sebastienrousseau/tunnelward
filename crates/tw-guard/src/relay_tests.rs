@@ -38,6 +38,7 @@ fn profile() -> Profile {
         schema: SCHEMA.to_owned(),
         command: vec!["server".to_owned()],
         folders: Vec::new(),
+        opens: Vec::new(),
         network: false,
         environment: Vec::new(),
         locked: true,
