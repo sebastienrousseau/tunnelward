@@ -101,3 +101,25 @@ fn a_profile_with_a_fault_is_not_kept() {
     assert!(allow("small", &places, &b"\xff"[..]).is_err());
     assert!(!places.profile("small").exists());
 }
+
+#[test]
+fn the_manual_page_names_each_command_and_option() {
+    let page = include_str!("../man/tunnelward-guard.1").replace('\\', "");
+    let words = HELP.split(|c: char| c.is_whitespace() || "[]|.".contains(c));
+    let mut named = 0;
+    for word in words.filter(|w| w.starts_with("--") && w.len() > 2) {
+        assert!(page.contains(word), "{word}");
+        named += 1;
+    }
+    let lines = HELP
+        .lines()
+        .filter_map(|l| l.strip_prefix("  tunnelward-guard "));
+    for word in lines.filter_map(|l| l.split(' ').next()) {
+        assert!(
+            page.contains(&format!(".B tunnelward-guard {word}")),
+            "{word}"
+        );
+        named += 1;
+    }
+    assert!(named > 10, "{named}");
+}

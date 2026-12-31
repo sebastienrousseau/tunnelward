@@ -1,0 +1,197 @@
+.\" SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
+.\" SPDX-License-Identifier: GPL-3.0-only
+.TH TUNNELWARD\-GUARD 1 "" "tunnelward" "User commands"
+.SH NAME
+tunnelward\-guard \- stand between an AI agent and the tools of one server
+.SH SYNOPSIS
+.B tunnelward\-guard look
+.RB [ \-\-folder
+.IR PATH ]
+.RB [ \-\-write
+.IR PATH ]
+.RB [ \-\-network ]
+.RB [ \-\-env
+.IR NAME ]
+.B \-\-
+.IR PROGRAM " [" ARGUMENT ]...
+.br
+.B tunnelward\-guard allow
+.I NAME
+.br
+.B tunnelward\-guard run
+.I NAME
+.br
+.B tunnelward\-guard list
+.br
+.B tunnelward\-guard log
+.I NAME
+.br
+.B tunnelward\-guard stop
+.RI [ NAME ]
+.br
+.B tunnelward\-guard help
+|
+.B \-\-version
+.SH DESCRIPTION
+A tool server gives an AI agent tools, for example to read files or to
+search the web, over the Model Context Protocol (MCP).
+.B tunnelward\-guard
+takes the place of one such server. The agent starts the guard, and the guard
+starts the server.
+.PP
+The server is locked in with
+.BR bwrap (1).
+It sees the programs of the system, an empty home folder of its own, and the
+folders that you named. It has no network unless you gave it one.
+.PP
+The agent sees only the tools that you have seen before. A tool that has
+changed since then is refused. Before a call you are asked, unless you chose
+otherwise for that tool. An answer that holds hidden signs or orders to the
+model is kept back. A signed log says what was asked for, and what passed.
+.SH COMMANDS
+.TP
+.BI look
+Start a server locked in, show its tools and a profile for it, and stop it.
+Nothing is kept. In the profile every tool is set to
+.BR ask .
+.TP
+.BI allow " NAME"
+Read a profile from the standard input and keep it as
+.IR NAME ,
+in place of an older one.
+A name has 1 to 64 small letters, digits, - or _, and starts with no -.
+.TP
+.BI run " NAME"
+Run the server
+.IR NAME .
+An agent starts this in place of the server itself.
+.TP
+.B list
+Show the servers, their tools and how many of each run.
+.TP
+.BI log " NAME"
+Show what
+.I NAME
+was asked for, and what passed.
+.TP
+.BR stop " [\fINAME\fR]"
+Stop
+.IR NAME ,
+or every server. An agent may start it again.
+.TP
+.BR help ", " \-\-help ", " \-h
+Show the commands.
+.TP
+.BR \-\-version ", " \-V
+Show the version.
+.PP
+.BR look ,
+.B list
+and
+.B log
+answer in JSON.
+.SH OPTIONS OF LOOK
+.TP
+.BI \-\-folder " PATH"
+Let the server read this folder. The whole path is needed.
+.TP
+.BI \-\-write " PATH"
+Let the server read and change this folder.
+.TP
+.B \-\-network
+Let the server use the network. It can then reach every address.
+.TP
+.BI \-\-env " NAME"
+Give the server this variable, for example one that holds a key.
+.SH PROFILE
+A profile is one JSON object. A member that the guard does not know makes the
+whole profile unreadable, and nothing runs.
+.TP
+.B schema
+.BR tunnelward\-guard/profile.v1 .
+.TP
+.B command
+The program and its arguments, as a list.
+.TP
+.B folders
+The folders that the server may see, each with
+.B path
+and
+.BR write .
+.TP
+.B network
+Whether it may use the network. Without it, no.
+.TP
+.B environment
+The names of the variables that it is given.
+.TP
+.B locked
+Whether it is locked in. Without it, yes. With
+.B false
+the server can do whatever you can.
+.TP
+.B ask
+The whole path of another program that asks you.
+.TP
+.B instructions
+The SHA-256 of what the server tells every agent.
+.TP
+.B tools
+Each tool with
+.BR digest ,
+the SHA-256 of its definition, and
+.BR want :
+.BR ask ,
+.B allow
+or
+.BR refuse .
+.SH THE QUESTION
+The guard starts
+.I /usr/lib/tunnelward/ask
+and hands it the question as JSON. The program answers with one word:
+.BR once ,
+.B session
+(until the agent ends) or
+.BR no .
+Any other answer, none within 120 seconds, or no such program is a no.
+.SH FILES
+The first three follow the XDG base directories.
+.TP
+.I ~/.config/tunnelward/guard/NAME.json
+The profile.
+.TP
+.I ~/.local/share/tunnelward/guard/NAME
+The home folder that the server sees.
+.TP
+.I ~/.local/state/tunnelward/guard
+The logs, and the key that signs them.
+.TP
+.I $XDG_RUNTIME_DIR/tunnelward\-guard
+One file for each guard that runs. When it is gone, the guard stops.
+.SH EXIT STATUS
+.TP
+.B 0
+It is done.
+.TP
+.B 1
+It could not be done. The standard error says why.
+.SH EXAMPLE
+Look at a server, keep what it may do, and let an agent use it:
+.PP
+.nf
+tunnelward\-guard look \-\-folder ~/Documents \-\- /usr/bin/notes\-server | jq .profile > notes.json
+tunnelward\-guard allow notes < notes.json
+.fi
+.PP
+Change
+.I notes.json
+between the two, if you want. Then tell the agent to start
+.B tunnelward\-guard run notes
+in place of the server.
+.SH LIMITS
+An agent that can run commands can go around the guard. So can any program
+that runs as you: it can change a profile or read the key. A log that is
+deleted as a whole is not noticed. The network is open or closed, not limited
+to some addresses.
+.SH SEE ALSO
+.BR bwrap (1)
