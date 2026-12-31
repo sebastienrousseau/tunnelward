@@ -35,7 +35,7 @@ tunnelward-testpki.workspace = true
 # workspace's and that no other file has unsafe code.
 [lints.rust]
 unsafe_code = "deny"
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)", "cfg(kani)"] }
 missing_docs = "deny"
 unreachable_pub = "warn"
 
