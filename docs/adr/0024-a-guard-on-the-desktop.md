@@ -70,6 +70,9 @@ owner decided on 2026-12-31 that it takes the guard and not the tunnel.
 - A program that runs as the same person can change a profile, read the
   key and write a log that verifies. The log shows a change by somebody
   without the key.
+- Whoever starts the guard gives it its surroundings, the socket of the
+  desktop among them. An agent that can run commands can start one with a
+  false desktop that says yes.
 - A whole log file that is deleted is not noticed.
 - The check of answers is a help, not a wall. It knows a few clear orders
   in English and French and the hidden signs of Unicode. Other wordings
