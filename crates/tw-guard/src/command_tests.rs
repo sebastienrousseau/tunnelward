@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use super::*;
+use crate::places::hold;
 use crate::shared_tests::Room;
 
 fn said(args: &[&str]) -> Result<String, String> {
@@ -75,9 +76,8 @@ fn a_kept_server_is_listed_and_can_be_stopped() {
             .contains("run small")
     );
     keep(&places.profile("odd"), b"{}", true).unwrap();
-    for file in ["small-1.json", "small-2.json", "small-er-3.json"] {
-        keep(&places.running.join(file), b"{}", true).unwrap();
-    }
+    let _guards = ["small-1.json", "small-2.json", "small-er-3.json"]
+        .map(|file| hold(&places.running.join(file), b"{}").unwrap());
     let servers = &list(&places)["servers"];
     assert_eq!(
         (&servers[1]["name"], &servers[1]["running"]),
@@ -86,6 +86,22 @@ fn a_kept_server_is_listed_and_can_be_stopped() {
     assert!(servers[0]["fault"].is_string());
     assert_eq!(stop(Some("small"), &places).unwrap(), "Stopped: 2\n");
     assert_eq!(stop(None, &places).unwrap(), "Stopped: 1\n");
+}
+
+#[test]
+fn a_guard_that_was_killed_is_not_counted_and_its_file_goes_with_a_stop() {
+    let room = Room::new();
+    let places = room.places();
+    let text = json!({"schema": SCHEMA, "command": ["server"], "tools": {}}).to_string();
+    allow("small", &places, text.as_bytes()).unwrap();
+    let left = places.running.join("small-1.json");
+    let guard = hold(&left, b"{}").unwrap();
+    assert_eq!(list(&places)["servers"][0]["running"], 1);
+    drop(guard);
+    assert!(left.exists());
+    assert_eq!(list(&places)["servers"][0]["running"], 0);
+    assert_eq!(stop(None, &places).unwrap(), "Stopped: 0\n");
+    assert!(!left.exists());
 }
 
 #[test]

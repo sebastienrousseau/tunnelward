@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use crate::history::history;
 use crate::lock;
 use crate::look::look;
-use crate::places::{Places, keep};
+use crate::places::{Places, is_held, keep};
 use crate::profile::{Folder, Profile, SCHEMA, server_name};
 use crate::run::run;
 
@@ -150,10 +150,17 @@ fn is_of(file: &str, name: &str) -> bool {
         .is_some_and(|(server, _)| server == name)
 }
 
+/// Whether the guard of the running file `file` still runs. One that was
+/// killed leaves its file behind.
+fn runs(file: &str, places: &Places) -> bool {
+    is_held(&places.running.join(format!("{file}.json")))
+}
+
 fn list(places: &Places) -> Value {
     let running = names(&places.running);
     let servers = names(&places.config).into_iter().map(|name| {
-        let guards = running.iter().filter(|file| is_of(file, &name)).count();
+        let guards = running.iter().filter(|file| is_of(file, &name));
+        let guards = guards.filter(|file| runs(file, places)).count();
         match Profile::read(&places.profile(&name)) {
             Ok(profile) => {
                 let refusal = lock::refusal(&name, &profile, places);
@@ -170,9 +177,9 @@ fn stop(name: Option<&str>, places: &Places) -> Result<String, String> {
     let mut stopped = 0;
     for file in names(&places.running) {
         if name.is_none_or(|n| is_of(&file, n)) {
+            stopped += usize::from(runs(&file, places));
             let path = places.running.join(format!("{file}.json"));
             std::fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-            stopped += 1;
         }
     }
     Ok(format!("Stopped: {stopped}\n"))

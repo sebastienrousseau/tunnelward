@@ -9,7 +9,7 @@
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
-use std::process::{Command, Output, Stdio};
+use std::process::{Child, Command, Output, Stdio};
 
 use serde_json::{Value, json};
 
@@ -39,7 +39,7 @@ impl Home {
         Self(path)
     }
 
-    fn guard(&self, args: &[&str], input: &str) -> Output {
+    fn start(&self, args: &[&str]) -> Child {
         let mut command = Command::new(env!("CARGO_BIN_EXE_tunnelward-guard"));
         command.args(args).env("HOME", &self.0);
         for name in ["CONFIG_HOME", "DATA_HOME", "STATE_HOME", "RUNTIME_DIR"] {
@@ -49,7 +49,11 @@ impl Home {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let mut child = command.spawn().unwrap();
+        command.spawn().unwrap()
+    }
+
+    fn guard(&self, args: &[&str], input: &str) -> Output {
+        let mut child = self.start(args);
         child
             .stdin
             .take()
@@ -115,6 +119,20 @@ fn an_allowed_call_is_answered_listed_and_signed() {
     );
     assert_eq!(home.guard(&["stop"], "").stdout, b"Stopped: 0\n");
     assert_eq!(home.guard(&["stop", "small"], "").stdout, b"Stopped: 0\n");
+}
+
+#[test]
+fn a_guard_that_is_killed_stops_being_counted_at_once() {
+    let home = Home::new("killed");
+    call(&home, false);
+    let running = || home.says(&["list"], "")["servers"][0]["running"].clone();
+    let mut guard = home.start(&["run", "small"]);
+    while running() != 1 {
+        assert_eq!(guard.try_wait().unwrap(), None);
+    }
+    guard.kill().unwrap();
+    guard.wait().unwrap();
+    assert_eq!(running(), 0);
 }
 
 #[test]

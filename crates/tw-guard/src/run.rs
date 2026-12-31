@@ -18,7 +18,7 @@ use tunnelward_audit::{Entry, Settings, Sink, ToolEntry, now_ms};
 use crate::ask::{Asking, PROGRAM};
 use crate::lock;
 use crate::pipe::{Line, Writer, read};
-use crate::places::{Places, keep};
+use crate::places::{Places, hold};
 use crate::profile::Profile;
 use crate::relay::{Answer, Out, Question, Relay};
 use crate::words::{PARSE, error};
@@ -79,7 +79,7 @@ pub(crate) fn run(
         .running
         .join(format!("{name}-{}.json", std::process::id()));
     let about = json!({"schema": "tunnelward-guard/running.v1", "server": name, "since": now_ms()});
-    keep(&file, about.to_string().as_bytes(), true)?;
+    let _held = hold(&file, about.to_string().as_bytes())?;
     let child = command
         .spawn()
         .map_err(|e| format!("{}: {e}", profile.command[0]));

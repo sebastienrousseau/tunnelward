@@ -4,7 +4,7 @@
 //! Where the guard keeps its files, by the XDG base directories, and how
 //! it writes them: for this person only, whole or not at all.
 
-use std::fs::{DirBuilder, File, OpenOptions};
+use std::fs::{DirBuilder, File, OpenOptions, TryLockError};
 use std::io::{ErrorKind, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
@@ -124,6 +124,30 @@ pub(crate) fn keep(path: &Path, bytes: &[u8], replace: bool) -> Result<(), Strin
     });
     let _gone = std::fs::remove_file(&part);
     written.map_err(shown)
+}
+
+/// Writes `bytes` to `path` and holds the file for as long as the returned
+/// one is open. The system lets go of it also when this program is killed.
+/// It is held before it has its name, so nobody ever finds it free.
+///
+/// # Errors
+///
+/// It cannot be written or held.
+pub(crate) fn hold(path: &Path, bytes: &[u8]) -> Result<File, String> {
+    let new = path.with_extension("new");
+    keep(&new, bytes, true)?;
+    let held = File::open(&new).and_then(|file| {
+        file.try_lock()?;
+        std::fs::rename(&new, path)?;
+        Ok(file)
+    });
+    held.map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Whether a running program holds the file at `path`.
+pub(crate) fn is_held(path: &Path) -> bool {
+    File::open(path)
+        .is_ok_and(|file| matches!(file.try_lock_shared(), Err(TryLockError::WouldBlock)))
 }
 
 #[cfg(test)]
