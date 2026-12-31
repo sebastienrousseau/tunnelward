@@ -69,7 +69,7 @@ owner decided on 2026-12-31 that it takes the guard and not the tunnel.
 - The check of answers is a help, not a wall. It knows a few clear orders
   in English and French and the hidden signs of Unicode. Other wordings
   and languages, and words inside a picture, pass. Of 24 poisoned answers
-  written for the tests it keeps back 11 (`docs/tool-checks.md`). What
+  written for the tests it keeps back 9 (`docs/tool-checks.md`). What
   protects the person is the question and the locked server.
 - The log is written by a thread of its own. The call that meets a full
   disk may pass before the guard stops.

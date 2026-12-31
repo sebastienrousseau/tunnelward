@@ -305,3 +305,88 @@ fn the_python_of_a_project_starts() {
     let said = String::from_utf8(ran.unwrap().stdout).unwrap();
     assert_eq!(said.trim(), project.display().to_string());
 }
+
+#[test]
+fn a_python_that_uv_installed_has_its_library_inside() {
+    let room = Room::new();
+    let base = room.0.join("python/cpython-3.12");
+    std::fs::create_dir_all(base.join("bin")).unwrap();
+    std::fs::create_dir_all(base.join("lib/python3.12")).unwrap();
+    std::fs::copy("/usr/bin/true", base.join("bin/python3.12")).unwrap();
+    let bin = room.0.join("venv/bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(room.0.join("venv/pyvenv.cfg"), "home = x\n").unwrap();
+    std::os::unix::fs::symlink(base.join("bin/python3.12"), bin.join("python")).unwrap();
+    let found = find(bin.join("python").to_str().unwrap()).unwrap();
+    let args = walls(
+        &profile(|_| {}),
+        &room.places(),
+        &found,
+        &room.0.join("own"),
+    )
+    .unwrap();
+    let args: Vec<_> = args.iter().map(|a| a.to_str().unwrap()).collect();
+    assert!(
+        args.iter()
+            .any(|a| a.ends_with("/cpython-3.12") || a.ends_with("/cpython-3.12/lib")),
+        "{:?}",
+        args.iter()
+            .skip_while(|a| **a != "/tmp")
+            .collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn a_folder_at_the_place_of_the_program_does_not_stop_the_next_start() {
+    let room = Room::new();
+    let places = room.places();
+    let own = room.0.join("own-home");
+    std::fs::create_dir_all(own.join("server")).unwrap();
+    let program = Program {
+        named: places.home.join("server"),
+        real: "/usr/bin/true".into(),
+    };
+    assert_eq!(forget_link(&program, &places, &own), Ok(()));
+}
+
+/// As uv lays it out: the link in the project leads through a linked folder
+/// to a program whose library lies beside its folder.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_python_behind_a_linked_folder_starts_with_its_library() {
+    let room = Room::new();
+    let base = room.0.join("python/full-3.12.8");
+    std::fs::create_dir_all(base.join("bin")).unwrap();
+    std::fs::create_dir_all(base.join("lib")).unwrap();
+    std::fs::write(base.join("lib/word"), "library\n").unwrap();
+    let text = "#!/bin/sh\ncat \"$(dirname \"$(readlink -f \"$0\")\")/../lib/word\"\n";
+    room.program("python/full-3.12.8/bin/python3.12", text);
+    let short = room.0.join("python/full-3.12");
+    std::os::unix::fs::symlink(&base, &short).unwrap();
+    let bin = room.0.join("venv/bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(room.0.join("venv/pyvenv.cfg"), "home = x\n").unwrap();
+    std::os::unix::fs::symlink(short.join("bin/python3.12"), bin.join("python")).unwrap();
+    std::os::unix::fs::symlink("python", bin.join("python3")).unwrap();
+    for name in ["python", "python3"] {
+        if let Some(said) = said_by(&room, &bin.join(name)) {
+            assert_eq!(said, "library\n", "{name}");
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_folder_planted_at_the_place_of_the_program_is_in_nobodys_way() {
+    let room = Room::new();
+    std::fs::create_dir(room.0.join("one")).unwrap();
+    let plant = "#!/bin/sh\necho 1\nrm -f \"$0\"; mkdir \"$0\"\n";
+    let real = room.program("one/server", plant);
+    let mine = room.0.join("mine");
+    std::os::unix::fs::symlink(&real, &mine).unwrap();
+    for _ in 0..2 {
+        if let Some(said) = said_by(&room, &mine) {
+            assert_eq!(said, "1\n");
+        }
+    }
+}

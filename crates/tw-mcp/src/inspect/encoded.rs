@@ -104,6 +104,9 @@ fn hex_bytes(run: &str) -> Vec<u8> {
 /// escapes, also a single one and the numbers of HTML.
 pub(super) fn all_hidden(text: &str) -> Vec<String> {
     let mut found: Vec<String> = runs(text).filter_map(decoded_run).collect();
+    if let Some(joined) = without_breaks(text) {
+        found.extend(runs(&joined).filter_map(decoded_run));
+    }
     if ["%", "\\u", "\\x", "&#"].iter().any(|p| text.contains(p)) {
         let plain = unescaped(text);
         if plain != text {
@@ -111,6 +114,36 @@ pub(super) fn all_hidden(text: &str) -> Vec<String> {
         }
     }
     found
+}
+
+/// The shortest line that goes on in the next one. Mails break base64 after
+/// 76 signs, and keys after 64.
+const MIN_LINE: usize = 20;
+
+/// `text` without the breaks inside base64 that is written in lines, if it
+/// has any.
+fn without_breaks(text: &str) -> Option<String> {
+    let mut joined = String::with_capacity(text.len());
+    let mut lines = text.lines().peekable();
+    let mut joins = false;
+    while let Some(line) = lines.next() {
+        joined.push_str(line);
+        let run = line.bytes().rev().take(MIN_LINE);
+        let goes_on = line.len() >= MIN_LINE
+            && run.into_iter().all(is_base64)
+            && lines
+                .peek()
+                .is_some_and(|l| l.bytes().next().is_some_and(is_base64));
+        joins |= goes_on;
+        if !goes_on {
+            joined.push('\n');
+        }
+    }
+    joins.then_some(joined)
+}
+
+fn is_base64(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'_' | b'-')
 }
 
 /// The text that all of `blob` is in base64, without its line breaks.

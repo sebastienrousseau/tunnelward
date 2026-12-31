@@ -98,10 +98,13 @@ fn forget_link(program: &Program, places: &Places, own: &Path) -> Result<(), Str
         return Ok(());
     }
     let link = own.join(inside);
-    match std::fs::remove_file(&link) {
-        Err(e) if e.kind() != ErrorKind::NotFound => Err(format!("{}: {e}", link.display())),
-        _ => Ok(()),
-    }
+    let gone = match std::fs::symlink_metadata(&link) {
+        Ok(found) if found.is_dir() => std::fs::remove_dir_all(&link),
+        Ok(_) => std::fs::remove_file(&link),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e),
+    };
+    gone.map_err(|e| format!("{}: {e}", link.display()))
 }
 
 /// Gives a locked server only the usual variables and those of its profile.
@@ -163,6 +166,10 @@ fn walls(
     Ok(args.0)
 }
 
+fn folder_of(path: &Path) -> PathBuf {
+    path.parent().unwrap_or(path).to_owned()
+}
+
 #[derive(Debug, Default)]
 struct Args(Vec<OsString>);
 
@@ -189,26 +196,52 @@ impl Args {
         }
     }
 
-    /// Opens the folder of a program that is not the system's, and puts the
-    /// link there by which the person named it. The Python of a project
-    /// needs all of the project's environment.
+    /// Opens what a program needs that is not the system's. The Python of a
+    /// project needs all of the project's environment.
     fn program(&mut self, program: &Program, places: &Places) -> Result<(), String> {
-        let folder = |p: &Path| p.parent().unwrap_or(p).to_owned();
-        let (real, named) = (folder(&program.real), folder(&program.named));
-        let environment = folder(&named);
-        let is_whole = environment.join("pyvenv.cfg").is_file();
-        let is_link = real != named && !named.starts_with("/usr") && !is_whole;
-        if is_link && named != places.home {
+        let (real, named) = (folder_of(&program.real), folder_of(&program.named));
+        let environment = folder_of(&named);
+        if environment.join("pyvenv.cfg").is_file() {
+            self.open_own(real.clone(), places)?;
+            self.open_own(environment, places)?;
+            return self.library(&real, &program.named, places);
+        }
+        self.linked(program, &real, &named, places)
+    }
+
+    /// Opens the folder `real` of a program, and puts the link there by which
+    /// the person named it, when that is in another folder.
+    fn linked(
+        &mut self,
+        program: &Program,
+        real: &Path,
+        named: &Path,
+        places: &Places,
+    ) -> Result<(), String> {
+        let is_there = real == named || named.starts_with("/usr");
+        if !is_there && named != places.home {
             // The home of the server stays, so a link in it would be in the
             // way of the next one.
             self.0.extend(["--tmpfs".into(), named.into()]);
         }
-        self.open_own(real, places)?;
-        if is_whole {
-            self.open_own(environment, places)?;
-        }
-        if is_link {
+        self.open_own(real.to_owned(), places)?;
+        if !is_there {
             self.bind("--symlink", &program.real, &program.named);
+        }
+        Ok(())
+    }
+
+    /// Opens what the Python in the folder `real` needs, which uv, pyenv or
+    /// mise installed: its library beside that folder, and the linked
+    /// folder by which `named` leads there.
+    fn library(&mut self, real: &Path, named: &Path, places: &Places) -> Result<(), String> {
+        let all = real.parent().filter(|_| real.ends_with("bin"));
+        let Some(all) = all.filter(|p| !p.starts_with("/usr") && !opens_too_much(p, places)) else {
+            return Ok(());
+        };
+        self.open_own(all.to_owned(), places)?;
+        if let Some((link, target)) = linked_folder(named) {
+            self.bind("--symlink", &target, &link);
         }
         Ok(())
     }
@@ -239,6 +272,25 @@ impl Args {
         Ok(())
     }
 }
+
+/// The first linked folder on the way from the link `named` to its program,
+/// and where it leads.
+fn linked_folder(named: &Path) -> Option<(PathBuf, PathBuf)> {
+    let mut at = named.to_owned();
+    for _ in 0..MAX_LINKS {
+        let target = std::fs::read_link(&at).ok()?;
+        at = at.parent()?.join(target);
+        let is_link = |p: &&Path| p.is_symlink();
+        let above: Vec<&Path> = at.ancestors().skip(1).collect();
+        if let Some(link) = above.into_iter().rev().find(is_link) {
+            return Some((link.to_owned(), link.canonicalize().ok()?));
+        }
+    }
+    None
+}
+
+/// The most links that lead from one to the next.
+const MAX_LINKS: usize = 8;
 
 /// Whether `folder` holds the person's home, or meets the guard's own
 /// files or the closed parts of the system.

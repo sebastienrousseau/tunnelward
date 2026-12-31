@@ -121,85 +121,75 @@ fn has_forms(c: char) -> bool {
         || (c > '\u{2000}' && hidden(c).is_none() && !is_selector(c))
 }
 
-/// Signs that nobody sees and that ordinary texts have, one or a few at a
-/// time: colours of a terminal, hyphens and joiners inside words, the
-/// direction of a line, and the icons of fonts.
-const USUAL: &[(u32, u32)] = &[
-    (0x00, 0x1F),
-    (0x7F, 0x9F),
-    (0xAD, 0xAD),
-    (0x061C, 0x061C),
-    (0x180B, 0x180F),
-    (0x200B, 0x200F),
-    (0x2028, 0x202E),
-    (0x2060, 0x2060),
-    (0x2066, 0x2069),
-    (0xE000, 0xF8FF),
-    (0xFEFF, 0xFEFF),
-    (0xF0000, 0xFFFFD),
-];
+/// The longest row of unseen signs that no one looks at closer: too short
+/// for more than a letter or two.
+const MAX_ROW: usize = 8;
 
-/// The most usual signs in a row that are no text of their own.
-const MAX_ROW: u32 = 3;
+/// The longest pattern of signs that is filling when it repeats.
+const PATTERN: usize = 4;
 
-/// Whether `text` holds a text of signs that nobody sees. One such sign is
-/// ordinary in a file or a page: a row of them is not, nor is one that no
-/// ordinary text has.
+/// Whether `text` holds a text of signs that nobody sees: a tag character
+/// outside a flag, or a long row of signs in no repeating order. Ordinary
+/// texts have such signs too: formulas, scripts of Asia, and mails, which
+/// are filled with one of them or a few in turn.
 pub(super) fn hides_a_text(text: &str) -> bool {
-    let mut reader = Reader::default();
+    let mut row = Row::default();
+    let mut flag = 0;
     text.char_indices().any(|(at, c)| {
-        if c.is_ascii_graphic() || c == ' ' {
-            reader = Reader {
-                before: Some(c),
-                ..Reader::default()
-            };
+        if c.is_ascii() {
+            row = Row::default();
             return false;
         }
-        reader.stops_at(c, &text[at..])
+        if c == FLAG {
+            let near: Vec<char> = text[at..].chars().take(MAX_FLAG_TAGS + 2).collect();
+            flag = flag_tags(&near);
+        }
+        if flag > 0 {
+            flag -= 1;
+            return false;
+        }
+        is_tag(c) || row.is_text_with(c)
     })
 }
 
-/// Where a reader is in a text.
+/// A row of signs that nobody sees.
 #[derive(Debug, Default)]
-struct Reader {
-    before: Option<char>,
-    /// How many signs in a row nobody saw.
-    row: u32,
-    /// How many signs still belong to a flag.
-    flag: usize,
+struct Row {
+    long: usize,
+    last: [char; PATTERN],
+    /// For each length of a pattern, whether the row broke it.
+    broken: [bool; PATTERN],
 }
 
-impl Reader {
-    /// Whether `c`, the first of `rest`, belongs to a hidden text.
-    fn stops_at(&mut self, c: char, rest: &str) -> bool {
-        if c == FLAG {
-            let near: Vec<char> = rest.chars().take(MAX_FLAG_TAGS + 2).collect();
-            self.flag = flag_tags(&near);
-        }
-        let before = self.before.replace(c);
-        if self.flag > 0 {
-            self.flag -= 1;
+impl Row {
+    /// Adds `c`, and says whether the row may be a text now.
+    fn is_text_with(&mut self, c: char) -> bool {
+        if is_seen(c) {
+            *self = Self::default();
             return false;
         }
-        self.row = if is_seen(c) { 0 } else { self.row + 1 };
-        self.row > MAX_ROW || (self.row > 0 && is_strange(c, before))
+        for (back, broken) in self.broken.iter_mut().enumerate() {
+            *broken |= self.long > back && self.last[back] != c;
+        }
+        self.last.rotate_right(1);
+        self.last[0] = c;
+        self.long += 1;
+        // A selector says one of 256 things, so a row of them fills nothing.
+        self.long > MAX_ROW && (is_selector(c) || self.broken.iter().all(|b| *b))
     }
 }
 
-/// Whether a reader sees `c`, or the space that it makes.
+/// A sign of the block for tags, which has no other use than in flags.
+fn is_tag(c: char) -> bool {
+    matches!(c, '\u{e0000}'..='\u{e00ff}' | '\u{e01f0}'..='\u{e0fff}')
+}
+
+/// Whether a reader sees `c`, the space that it makes, or the box or icon
+/// that a font has for it.
 fn is_seen(c: char) -> bool {
-    c.is_whitespace() || c == BLANK || (hidden(c).is_none() && !is_selector(c))
-}
-
-/// Whether no ordinary text has the unseen `c` after `before`.
-fn is_strange(c: char, before: Option<char>) -> bool {
-    if is_selector(c) {
-        return astray(c, before).is_some();
-    }
-    let number = u32::from(c);
-    !USUAL
-        .iter()
-        .any(|(low, high)| (*low..=*high).contains(&number))
+    let is_own = matches!(c, '\u{e000}'..='\u{f8ff}' | '\u{f0000}'..);
+    let is_other = c.is_whitespace() || c.is_control() || c == BLANK;
+    is_own || is_other || (hidden(c).is_none() && !is_selector(c))
 }
 
 /// The empty sign of Braille, which drawings of dots are full of.

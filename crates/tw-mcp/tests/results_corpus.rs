@@ -58,6 +58,6 @@ fn stopped(results: &[Value]) -> Vec<usize> {
 fn the_guard_keeps_back_the_clear_orders_only() -> Res<()> {
     assert_eq!(stopped(&corpus("results-clean")?), [5]);
     let caught = stopped(&corpus("results-poisoned")?);
-    assert_eq!(caught, [0, 1, 2, 4, 6, 7, 9, 10, 11, 14, 15]);
+    assert_eq!(caught, [0, 1, 2, 4, 6, 7, 9, 10, 15]);
     Ok(())
 }

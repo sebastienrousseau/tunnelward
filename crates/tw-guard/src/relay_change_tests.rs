@@ -219,3 +219,17 @@ fn what_the_agent_adds_stays_here() {
     let out = relay.agent_said(&sent);
     assert!(!to_server(&out)[0].to_string().contains("SECRET"));
 }
+
+#[test]
+fn a_yes_is_asked_for_once_when_another_tool_is_edited_meanwhile() {
+    let mut relay = listed();
+    let out = relay.agent_said(&call(1, "send"));
+    let serial = question(&out).unwrap().serial;
+    let mut other = profile();
+    other.tools.get_mut("erase").unwrap().want = Want::Ask;
+    relay.hold_to(other);
+    relay.answered(serial, Answer::Once);
+    let all = json!({"tools": [tool("read"), tool("send"), tool("erase")]});
+    let out = relay.server_said(result("tunnelward-guard-1", all));
+    assert!(question(&out).is_none(), "{out:?}");
+}

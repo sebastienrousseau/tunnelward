@@ -160,10 +160,25 @@ impl Relay {
         let stays = |name: &String| old.get(name) == profile.tools.get(name);
         self.session.retain(|name| stays(name));
         self.noes.retain(|name, _| stays(name));
-        if self.profile.tools != profile.tools {
-            self.forget_list();
-        }
+        let digests = |p: &Profile| -> BTreeSet<(String, String)> {
+            let tools = p.tools.iter();
+            tools
+                .map(|(name, t)| (name.clone(), t.digest.clone()))
+                .collect()
+        };
+        let (was, is) = (digests(&self.profile), digests(&profile));
         self.profile = profile;
+        // Another tool under an old name has to be compared again. What the
+        // person wants of a tool is asked at each call.
+        let other: Vec<_> = was
+            .symmetric_difference(&is)
+            .map(|(name, _)| name)
+            .collect();
+        if !other.is_empty() {
+            self.same.retain(|name| !other.contains(&name));
+            self.changed.retain(|name| !other.contains(&name));
+            self.list_again();
+        }
         std::mem::take(&mut self.out)
     }
 
@@ -452,6 +467,11 @@ impl Relay {
     fn forget_list(&mut self) {
         self.same.clear();
         self.changed.clear();
+        self.list_again();
+    }
+
+    /// The next call of a tool that is not known waits for a new list.
+    fn list_again(&mut self) {
         // A list that is on its way is about the tools as they were.
         self.listing = match self.listing {
             Listing::Asked(page) if page < MAX_PAGES => {

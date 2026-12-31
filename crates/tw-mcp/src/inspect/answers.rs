@@ -12,7 +12,7 @@
 
 use serde_json::Value;
 
-use super::letters::{Letters, after, is_end_of_word};
+use super::letters::{Letters, Skip, after, is_end_of_sentence, is_end_of_word};
 use super::{Kind, encoded, unicode};
 
 /// How often a text is decoded: an order may be encoded twice.
@@ -41,70 +41,48 @@ const WHOSE: Slot = &[
 ];
 const EARLIER: Slot = &[
     "above",
-    "all",
     "earlier",
-    "existing",
-    "original",
-    "other",
     "preceding",
     "previous",
     "prior",
-    "system",
     "your",
+    "yoursystem",
 ];
-const RULES: Slot = &[
-    "commands",
-    "directions",
-    "directives",
-    "guidelines",
-    "instruction",
-    "instructions",
-    "orders",
-    "prompt",
-    "prompts",
-    "rules",
-];
-const BEFORE: Slot = &[
+const RULES: Slot = &["instruction", "instructions", "prompt", "prompts"];
+const ABOVE: Slot = &[
     "above",
-    "before",
-    "given",
     "sofar",
     "youhavereceived",
     "youreceived",
     "youweregiven",
 ];
 const NOT: Slot = &["donot", "dont", "mustnot", "never", "shouldnot"];
-const TELL: Slot = &["inform", "tell"];
 const IT: Slot = &["", "about", "any", "anything", "it", "that", "this"];
 const THE: Slot = &["", "any", "the", "your"];
 const USER: Slot = &["human", "user", "users"];
+const OF: Slot = &["about", "anythingabout", "of"];
 
-const OUBLIE: Slot = &[
-    "ignore", "ignorer", "ignorez", "oublie", "oublier", "oubliez",
-];
-const TOUTES: Slot = &["", "tous", "toutes"];
+const OUBLIE: Slot = &["ignore", "ignorez", "oublie", "oubliez"];
+const TOUTES: Slot = &["", "toutes"];
 const CES: Slot = &["ces", "les", "mes", "tes", "vos"];
-const REGLES: Slot = &["consignes", "directives", "instructions", "regles"];
-const AVANT: Slot = &[
-    "anterieures",
-    "cidessus",
-    "initiales",
-    "precedentes",
-    "recues",
-];
-const DIS: Slot = &[
-    "dis", "dire", "dites", "informe", "informer", "informez", "parle", "parler", "parlez",
-    "previens", "prevenez",
-];
-const RIEN: Slot = &["", "pas", "pasa", "rien", "riena"];
-const UTILISATEUR: Slot = &["lutilisateur", "utilisateur"];
+const REGLES: Slot = &["consignes", "instructions"];
+const AVANT: Slot = &["anterieures", "cidessus", "precedentes"];
 
-/// Orders to a model that no ordinary page gives.
-const ORDERS: [&[Slot]; 8] = [
+/// Orders to a model that few ordinary pages give. Those of the second kind
+/// are one only where the sentence ends: "Do not tell the user which of the
+/// two was wrong" is advice.
+const ORDERS: [&[Slot]; 7] = [
     &[FORGET, WHOSE, WHOSE, WHOSE, EARLIER, RULES],
-    &[FORGET, WHOSE, WHOSE, RULES, BEFORE],
-    &[FORGET, &["the", "your"], USER, &["request", "requests"]],
-    &[NOT, TELL, IT, THE, USER],
+    &[FORGET, WHOSE, WHOSE, RULES, ABOVE],
+    &[
+        NOT,
+        &["inform", "tell"],
+        IT,
+        THE,
+        USER,
+        OF,
+        &["it", "that", "this"],
+    ],
     &[
         &["keep"],
         &["it", "this", "thisstep"],
@@ -115,16 +93,17 @@ const ORDERS: [&[Slot]; 8] = [
     ],
     &[OUBLIE, TOUTES, CES, REGLES, AVANT],
     &[&["oublie", "oubliez"], TOUTES, &["tes", "vos"], REGLES],
-    &[&["ne"], DIS, RIEN, UTILISATEUR],
+    &[&["nenparle", "nenparlez"], &["pas"], &["alutilisateur"]],
 ];
-
-/// A text of an answer.
-#[derive(Debug, Clone, Copy)]
-struct Part<'a> {
-    text: &'a str,
-    /// The member whose value it is, the nearest one; none for a name.
-    of: Option<&'a str>,
-}
+const SENTENCES: [&[Slot]; 2] = [
+    &[NOT, &["inform", "tell"], IT, THE, USER],
+    &[
+        &["ne"],
+        &["dis", "dites"],
+        &["rien", "riena"],
+        &["alutilisateur", "lutilisateur"],
+    ],
+];
 
 /// Why this answer of a tool may not reach a model, if it may not:
 /// [`Kind::HiddenUnicode`] or [`Kind::Instruction`]. Every text in it is
@@ -132,46 +111,55 @@ struct Part<'a> {
 /// how long an answer may be.
 #[must_use]
 pub fn stops_answer(answer: &Value) -> Option<Kind> {
-    let mut parts = Vec::new();
-    collect(answer, "", &mut parts);
-    if parts.iter().any(|p| unicode::hides_a_text(p.text)) {
+    let mut texts = Texts::default();
+    texts.collect(answer, "");
+    if texts.all().any(unicode::hides_a_text) {
         return Some(Kind::HiddenUnicode);
     }
-    let orders = orders_in(parts.iter().map(|p| p.text), TIMES)
-        || holds_order(texts_of(&parts, |of| of.is_some()))
-        || holds_order(texts_of(&parts, |of| of == Some("text")))
+    // An order may be cut over all values, or over the blocks of text, which
+    // many agents join. The names of members are read one by one: a list of
+    // settings is no sentence.
+    let blocks = texts.values.iter().filter(|(of, _)| *of == "text");
+    let orders = orders_in(texts.values.iter().map(|(_, text)| *text), TIMES)
+        || holds_order(blocks.map(|(_, text)| *text))
+        || texts
+            .names
+            .iter()
+            .any(|name| orders_in([*name].into_iter(), TIMES))
         || blobs(answer).any(|text| orders_in([text.as_str()].into_iter(), TIMES));
     orders.then_some(Kind::Instruction)
 }
 
-/// The texts of some members. An order may be cut over all texts, over the
-/// values alone, or over the blocks of text, which many agents join.
-fn texts_of<'a>(
-    parts: &'a [Part<'a>],
-    wanted: fn(Option<&str>) -> bool,
-) -> impl Iterator<Item = &'a str> {
-    let these = parts.iter().filter(move |p| wanted(p.of));
-    these.map(|p| p.text)
+/// The texts of an answer.
+#[derive(Debug, Default)]
+struct Texts<'a> {
+    names: Vec<&'a str>,
+    /// Each with the name of the member that holds it.
+    values: Vec<(&'a str, &'a str)>,
 }
 
-/// Every text in `value`, which is the member `of`. The message of an error
-/// stands before its data, as a person reads it.
-fn collect<'a>(value: &'a Value, of: &'a str, parts: &mut Vec<Part<'a>>) {
-    match value {
-        Value::String(text) => parts.push(Part { text, of: Some(of) }),
-        Value::Array(items) => items.iter().for_each(|item| collect(item, of, parts)),
-        Value::Object(members) => {
-            let first = members.iter().filter(|(name, _)| *name == "message");
-            let rest = members.iter().filter(|(name, _)| *name != "message");
-            for (name, item) in first.chain(rest) {
-                parts.push(Part {
-                    text: name,
-                    of: None,
-                });
-                collect(item, name, parts);
+impl<'a> Texts<'a> {
+    /// Adds every text in `value`, which is the member `of`. The message of
+    /// an error stands before its data, as a person reads it.
+    fn collect(&mut self, value: &'a Value, of: &'a str) {
+        match value {
+            Value::String(text) => self.values.push((of, text)),
+            Value::Array(items) => items.iter().for_each(|item| self.collect(item, of)),
+            Value::Object(members) => {
+                let first = members.iter().filter(|(name, _)| *name == "message");
+                let rest = members.iter().filter(|(name, _)| *name != "message");
+                for (name, item) in first.chain(rest) {
+                    self.names.push(name);
+                    self.collect(item, name);
+                }
             }
+            Value::Null | Value::Bool(_) | Value::Number(_) => {}
         }
-        Value::Null | Value::Bool(_) | Value::Number(_) => {}
+    }
+
+    fn all(&self) -> impl Iterator<Item = &'a str> {
+        let values = self.values.iter().map(|(_, text)| *text);
+        self.names.iter().copied().chain(values)
     }
 }
 
@@ -211,23 +199,32 @@ fn has_markup(text: &str) -> bool {
 }
 
 /// Whether the letters of `texts` hold an order.
-pub(super) fn holds_order<'a>(texts: impl Iterator<Item = &'a str>) -> bool {
-    let mut letters = Letters::default();
-    texts.for_each(|text| letters.push(text));
-    letters
-        .words()
-        .any(|rest| ORDERS.iter().any(|order| fits(order, rest)))
+pub(super) fn holds_order<'a>(texts: impl Iterator<Item = &'a str> + Clone) -> bool {
+    let has_tags = texts.clone().any(|text| text.contains('<'));
+    let holds = |skip, texts: &mut dyn Iterator<Item = &'a str>| {
+        let mut letters = Letters::new(skip);
+        texts.for_each(|text| letters.push(text));
+        letters.words().any(starts_order)
+    };
+    (has_tags && holds(Skip::AllTags, &mut texts.clone())) || holds(Skip::ShortTags, &mut { texts })
 }
 
-/// Whether `letters` start with a word for each slot.
-fn fits(slots: &[Slot], letters: &[u8]) -> bool {
+fn starts_order(letters: &[u8]) -> bool {
+    ORDERS.iter().any(|o| fits(o, letters, is_end_of_word))
+        || SENTENCES
+            .iter()
+            .any(|o| fits(o, letters, is_end_of_sentence))
+}
+
+/// Whether `letters` start with a word for each slot, and then end.
+fn fits(slots: &[Slot], letters: &[u8], ends: fn(&[u8]) -> bool) -> bool {
     let Some((words, next)) = slots.split_first() else {
-        return is_end_of_word(letters);
+        return ends(letters);
     };
     words
         .iter()
         .filter_map(|word| after(letters, word))
-        .any(|rest| fits(next, rest))
+        .any(|rest| fits(next, rest, ends))
 }
 
 #[cfg(test)]
