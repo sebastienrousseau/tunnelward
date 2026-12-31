@@ -1,0 +1,3 @@
+a{"jsonrpc":"2.0","id":5,"method":"tools/list"}
+s{"jsonrpc":"2.0","id":5,"result":{"tools":[{"name":"read","inputSchema":{"type":"object"}},{"name":"drop","inputSchema":{"type":"object"}}]}}
+a{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":5}}

@@ -1,0 +1,5 @@
+a{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"send","arguments":{}}}
+s{"jsonrpc":"2.0","id":"tunnelward-guard-1","result":{"tools":[{"name":"read","inputSchema":{"type":"object"}},{"name":"send","inputSchema":{"type":"object"}}]}}
+t
+po
+a{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"send","arguments":{}}}

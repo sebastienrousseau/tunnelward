@@ -214,6 +214,7 @@ const FUZZ_TARGETS: &[&str] = &[
     "certificate",
     "blind",
     "inspect",
+    "guard",
 ];
 
 /// Seconds each target runs when `cargo xtask fuzz` is given no time.

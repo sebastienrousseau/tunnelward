@@ -15,6 +15,10 @@ readme.workspace = true
 keywords = ["mcp", "agents", "sandbox", "audit", "cli"]
 categories = ["command-line-utilities"]
 
+[lib]
+name = "tunnelward_guard"
+path = "src/lib.rs"
+
 [[bin]]
 name = "tunnelward-guard"
 path = "src/main.rs"

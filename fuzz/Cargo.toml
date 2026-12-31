@@ -21,6 +21,7 @@ tunnelward-gateway = { path = "../crates/tw-gateway" }
 tunnelward-mcp = { path = "../crates/tw-mcp" }
 tunnelward-identity = { path = "../crates/tw-identity" }
 tunnelward-crypto = { path = "../crates/tw-crypto" }
+tunnelward-guard = { path = "../crates/tw-guard" }
 # Parses fuzz input as a tools/call result; already in the tree through tunnelward-mcp.
 serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
 
@@ -78,6 +79,13 @@ bench = false
 [[bin]]
 name = "inspect"
 path = "fuzz_targets/inspect.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "guard"
+path = "fuzz_targets/guard.rs"
 test = false
 doc = false
 bench = false

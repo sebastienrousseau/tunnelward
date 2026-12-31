@@ -637,6 +637,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tunnelward-guard"
+version = "0.0.38"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tunnelward-audit",
+ "tunnelward-crypto",
+ "tunnelward-mcp",
+]
+
+[[package]]
 name = "tunnelward-identity"
 version = "0.0.38"
 dependencies = [
@@ -689,6 +700,7 @@ dependencies = [
  "serde_json",
  "tunnelward-crypto",
  "tunnelward-gateway",
+ "tunnelward-guard",
  "tunnelward-identity",
  "tunnelward-mcp",
  "tunnelward-proto",

@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use serde_json::{Map, Value, json};
 use tunnelward_audit::ToolEntry;
+use tunnelward_mcp::inspect::Kind;
 
 use crate::profile::{Profile, Want};
 use crate::words::{
@@ -31,6 +32,21 @@ const OWN: &str = "tunnelward-guard-";
 const ABLE: &str = "io.modelcontextprotocol/clientCapabilities";
 /// Where a stateless message says who the agent is.
 const WHO: &str = "io.modelcontextprotocol/clientInfo";
+
+/// The members of a server's answer about itself that go on to the agent.
+/// Any other may be an order to the model that no person has seen.
+const ABOUT: &[&str] = &[
+    "cacheScope",
+    "capabilities",
+    "instructions",
+    "protocolVersion",
+    "resultType",
+    "serverInfo",
+    "supportedVersions",
+    "ttlMs",
+];
+/// The same for a list of tools.
+const LIST: &[&str] = &["cacheScope", "nextCursor", "resultType", "tools", "ttlMs"];
 
 /// What the person answers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -499,8 +515,22 @@ impl Relay {
                 }
             }
             Open::Identity => self.introduce(&mut result),
-            Open::Tools => self.sift(&mut result),
+            Open::Tools => {
+                keep_only(&mut result, LIST);
+                self.sift(&mut result);
+            }
             Open::Other => result = json!({}),
+        }
+        // The person saw the instructions and the tools that are left. The
+        // rest is new to them.
+        let seen = match open {
+            Open::Identity => "instructions",
+            _ => "tools",
+        };
+        if !matches!(open, Open::Call(_))
+            && let Some(kind) = stops_beside(&result, seen)
+        {
+            return self.withhold(id, open, kind.as_str());
         }
         self.out.push(Out::Agent(
             json!({"jsonrpc": "2.0", "id": id, "result": result}),
@@ -519,23 +549,37 @@ impl Relay {
     /// that the person has seen go on.
     fn introduce(&mut self, result: &mut Value) {
         let told = instructions(result);
+        keep_only(result, ABOUT);
+        if let Some(info) = result.get_mut("serverInfo") {
+            keep_only(info, &["name", "title", "version"]);
+        }
         let Some(members) = result.as_object_mut() else {
             return;
         };
         if told != self.profile.instructions {
             members.remove("instructions");
         }
-        let tools = members
-            .get("capabilities")
-            .and_then(|c| c.get("tools"))
-            .cloned();
-        let able = tools.map_or_else(|| json!({}), |t| json!({"tools": t}));
+        let tools = members.get("capabilities").and_then(|c| c.get("tools"));
+        let able = tools.map_or_else(
+            || json!({}),
+            |tools| {
+                let told = tools.get("listChanged").and_then(Value::as_bool);
+                told.map_or_else(
+                    || json!({"tools": {}}),
+                    |t| json!({"tools": {"listChanged": t}}),
+                )
+            },
+        );
         members.insert("capabilities".to_owned(), able);
     }
 
     /// Keep the tools that the person allowed, as they were then.
     fn sift(&mut self, result: &mut Value) {
-        let Some(Value::Array(tools)) = result.get_mut("tools") else {
+        let Some(tools) = result.get_mut("tools") else {
+            return;
+        };
+        let Value::Array(tools) = tools else {
+            *tools = json!([]);
             return;
         };
         for tool in std::mem::take(tools) {
@@ -581,6 +625,21 @@ impl Relay {
             self.judge(call);
         }
     }
+}
+
+/// Leaves these members of an object, and nothing of any other value.
+fn keep_only(value: &mut Value, known: &[&str]) {
+    match value.as_object_mut() {
+        Some(members) => members.retain(|name, _| known.contains(&name.as_str())),
+        None => *value = json!({}),
+    }
+}
+
+/// Why this answer may not go to an agent, without its member `seen`.
+fn stops_beside(result: &Value, seen: &str) -> Option<Kind> {
+    let mut rest = result.clone();
+    rest.as_object_mut()?.remove(seen);
+    stops_value(&rest)
 }
 
 /// An id as text. `1` and `"1"` are two ids.
