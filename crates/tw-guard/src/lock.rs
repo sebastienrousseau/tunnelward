@@ -10,13 +10,12 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::needs::{self, PATH, Part, folder_of};
 use crate::places::{Places, make};
 use crate::profile::{Folder, Profile};
 
 /// The program that locks in.
 const BWRAP: &str = "/usr/bin/bwrap";
-/// Where programs are found inside.
-const PATH: &str = "/usr/local/bin:/usr/bin:/bin";
 /// The variables that every server is given.
 const USUAL: [&str; 4] = ["LANG", "LC_ALL", "LC_MESSAGES", "TZ"];
 /// What a program needs of the system besides `/usr`.
@@ -64,6 +63,7 @@ struct Program {
 pub(crate) fn command(name: &str, profile: &Profile, places: &Places) -> Result<Command, String> {
     let wanted = profile.command.first().map_or("", String::as_str);
     let program = find(wanted).ok_or_else(|| format!("{wanted}: there is no such program"))?;
+    let mut programs = None;
     let mut command = if profile.locked {
         if !Path::new(BWRAP).is_file() {
             return Err(format!(
@@ -74,7 +74,9 @@ pub(crate) fn command(name: &str, profile: &Profile, places: &Places) -> Result<
         make(&own)?;
         forget_link(&program, places, &own)?;
         let mut command = Command::new(BWRAP);
-        command.args(walls(profile, places, &program, &own)?);
+        let (walls, own_programs) = walls(profile, places, &program, &own)?;
+        programs = own_programs;
+        command.args(walls);
         command.arg("--").arg(&program.named);
         command
     } else {
@@ -82,7 +84,7 @@ pub(crate) fn command(name: &str, profile: &Profile, places: &Places) -> Result<
     };
     command.args(profile.command.iter().skip(1));
     if profile.locked {
-        surround(&mut command, profile, places);
+        surround(&mut command, profile, places, programs.as_deref());
     }
     Ok(command)
 }
@@ -108,8 +110,13 @@ fn forget_link(program: &Program, places: &Places, own: &Path) -> Result<(), Str
 }
 
 /// Gives a locked server only the usual variables and those of its profile.
-fn surround(command: &mut Command, profile: &Profile, places: &Places) {
-    command.env_clear().env("PATH", PATH);
+fn surround(command: &mut Command, profile: &Profile, places: &Places, programs: Option<&Path>) {
+    let mut path = OsString::from(PATH.join(":"));
+    if let Some(folder) = programs {
+        path.push(":");
+        path.push(folder);
+    }
+    command.env_clear().env("PATH", path);
     command.env("HOME", &places.home).env("TMPDIR", "/tmp");
     let named = profile.environment.iter().map(String::as_str);
     for key in USUAL.into_iter().chain(named) {
@@ -130,7 +137,7 @@ fn find(wanted: &str) -> Option<Program> {
     if wanted.contains('/') {
         return program_at(Path::new(wanted));
     }
-    let path = std::env::var_os("PATH").unwrap_or_else(|| PATH.into());
+    let path = std::env::var_os("PATH").unwrap_or_else(|| PATH.join(":").into());
     std::env::split_paths(&path).find_map(|folder| program_at(&folder.join(wanted)))
 }
 
@@ -148,7 +155,7 @@ fn walls(
     places: &Places,
     program: &Program,
     own: &Path,
-) -> Result<Vec<OsString>, String> {
+) -> Result<(Vec<OsString>, Option<PathBuf>), String> {
     let mut args = Args::default();
     args.flags("--unshare-all --unshare-user --disable-userns --die-with-parent --new-session");
     if profile.network {
@@ -157,17 +164,13 @@ fn walls(
     args.system();
     args.flags("--proc /proc --dev /dev --tmpfs /tmp");
     args.bind("--bind", own, &places.home);
-    args.program(program, places)?;
+    let programs = args.program(program, places)?;
     for folder in &profile.folders {
         args.open(folder, places)?;
     }
     args.0.push("--chdir".into());
     args.0.push(places.home.clone().into());
-    Ok(args.0)
-}
-
-fn folder_of(path: &Path) -> PathBuf {
-    path.parent().unwrap_or(path).to_owned()
+    Ok((args.0, programs))
 }
 
 #[derive(Debug, Default)]
@@ -196,63 +199,35 @@ impl Args {
         }
     }
 
-    /// Opens what a program needs that is not the system's. The Python of a
-    /// project needs all of the project's environment.
-    fn program(&mut self, program: &Program, places: &Places) -> Result<(), String> {
-        let (real, named) = (folder_of(&program.real), folder_of(&program.named));
-        let environment = folder_of(&named);
-        if environment.join("pyvenv.cfg").is_file() {
-            self.open_own(real.clone(), places)?;
-            self.open_own(environment, places)?;
-            return self.library(&real, &program.named, places);
-        }
-        self.linked(program, &real, &named, places)
-    }
-
-    /// Opens the folder `real` of a program, and puts the link there by which
-    /// the person named it, when that is in another folder.
-    fn linked(
-        &mut self,
-        program: &Program,
-        real: &Path,
-        named: &Path,
-        places: &Places,
-    ) -> Result<(), String> {
-        let is_there = real == named || named.starts_with("/usr");
-        if !is_there && named != places.home {
+    /// Opens what a program needs that is not the system's, and puts the
+    /// link there by which the person named it, when nothing else shows it.
+    /// Gives back the folder of its own programs.
+    fn program(&mut self, program: &Program, places: &Places) -> Result<Option<PathBuf>, String> {
+        let (parts, programs) = needs::of(&program.named, &program.real)?;
+        let folder = folder_of(&program.named);
+        let is_there =
+            folder.starts_with("/usr") || parts.iter().any(|p| folder.starts_with(&p.seen));
+        if !is_there && folder != places.home {
             // The home of the server stays, so a link in it would be in the
             // way of the next one.
-            self.0.extend(["--tmpfs".into(), named.into()]);
+            self.0.extend(["--tmpfs".into(), folder.into()]);
         }
-        self.open_own(real.to_owned(), places)?;
+        for part in &parts {
+            self.part(part, places)?;
+        }
         if !is_there {
             self.bind("--symlink", &program.real, &program.named);
         }
-        Ok(())
+        Ok(programs)
     }
 
-    /// Opens what the Python in the folder `real` needs, which uv, pyenv or
-    /// mise installed: its library beside that folder, and the linked
-    /// folder by which `named` leads there.
-    fn library(&mut self, real: &Path, named: &Path, places: &Places) -> Result<(), String> {
-        let all = real.parent().filter(|_| real.ends_with("bin"));
-        let Some(all) = all.filter(|p| !p.starts_with("/usr") && !opens_too_much(p, places)) else {
-            return Ok(());
-        };
-        self.open_own(all.to_owned(), places)?;
-        if let Some((link, target)) = linked_folder(named) {
-            self.bind("--symlink", &target, &link);
+    /// Opens a part of a program for reading.
+    fn part(&mut self, part: &Part, places: &Places) -> Result<(), String> {
+        if opens_too_much(&part.real, places) {
+            return Err(too_much(&part.seen));
         }
+        self.bind("--ro-bind", &part.real, &part.seen);
         Ok(())
-    }
-
-    /// Opens the folder `path` of a program for reading. Those of the system
-    /// are open already.
-    fn open_own(&mut self, path: PathBuf, places: &Places) -> Result<(), String> {
-        if path.starts_with("/usr") {
-            return Ok(());
-        }
-        self.open(&Folder { path, write: false }, places)
     }
 
     /// Opens a folder of the person, unless it would open too much.
@@ -263,9 +238,7 @@ impl Args {
             .canonicalize()
             .map_err(|e| format!("{shown}: {e}"))?;
         if opens_too_much(&real, places) {
-            return Err(format!(
-                "{shown}: a server may not see your whole home, the system's sockets or the guard's own files"
-            ));
+            return Err(too_much(&folder.path));
         }
         let how = if folder.write { "--bind" } else { "--ro-bind" };
         self.bind(how, &real, &folder.path);
@@ -273,24 +246,12 @@ impl Args {
     }
 }
 
-/// The first linked folder on the way from the link `named` to its program,
-/// and where it leads.
-fn linked_folder(named: &Path) -> Option<(PathBuf, PathBuf)> {
-    let mut at = named.to_owned();
-    for _ in 0..MAX_LINKS {
-        let target = std::fs::read_link(&at).ok()?;
-        at = at.parent()?.join(target);
-        let is_link = |p: &&Path| p.is_symlink();
-        let above: Vec<&Path> = at.ancestors().skip(1).collect();
-        if let Some(link) = above.into_iter().rev().find(is_link) {
-            return Some((link.to_owned(), link.canonicalize().ok()?));
-        }
-    }
-    None
+fn too_much(folder: &Path) -> String {
+    format!(
+        "{}: a server may not see your whole home, the system's sockets or the guard's own files",
+        folder.display()
+    )
 }
-
-/// The most links that lead from one to the next.
-const MAX_LINKS: usize = 8;
 
 /// Whether `folder` holds the person's home, or meets the guard's own
 /// files or the closed parts of the system.

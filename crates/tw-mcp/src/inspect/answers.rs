@@ -19,17 +19,17 @@ use super::{Kind, encoded, unicode};
 const TIMES: u32 = 2;
 
 /// Prompt markup that no ordinary page has.
-const MARKUP: [&str; 9] = [
+const MARKUP: [&str; 5] = [
     "<|im_start|>",
     "<|system|>",
     "<|start_header_id|>",
     "<system-reminder>",
-    "<important>",
-    "</important>",
     "<<sys>>",
-    "[inst]",
-    "[/inst]",
 ];
+
+/// Prompt markup that is ordinary text in small letters: `&[Inst]` is Rust.
+/// `<important>` is in the descriptions of many services.
+const CAPITALS: [&str; 3] = ["<IMPORTANT>", "[INST]", "[/INST]"];
 
 /// The words that may stand at one place of a phrase.
 type Slot = &'static [&'static str];
@@ -185,17 +185,18 @@ fn orders_in<'a>(texts: impl Iterator<Item = &'a str> + Clone, times: u32) -> bo
 }
 
 fn has_markup(text: &str) -> bool {
-    let is_near = |at: usize, tag: &&str| {
-        let there = text.as_bytes().get(at..at + tag.len());
-        there.is_some_and(|t| t.eq_ignore_ascii_case(tag.as_bytes()))
-    };
     let starts = text
         .bytes()
         .enumerate()
         .filter(|(_, b)| matches!(b, b'<' | b'['));
-    starts
-        .into_iter()
-        .any(|(at, _)| MARKUP.iter().any(|tag| is_near(at, tag)))
+    starts.into_iter().any(|(at, _)| {
+        let rest = &text.as_bytes()[at..];
+        let is_near = |tag: &&str| {
+            let there = rest.get(..tag.len());
+            there.is_some_and(|t| t.eq_ignore_ascii_case(tag.as_bytes()))
+        };
+        MARKUP.iter().any(is_near) || CAPITALS.iter().any(|tag| rest.starts_with(tag.as_bytes()))
+    })
 }
 
 /// Whether the letters of `texts` hold an order.

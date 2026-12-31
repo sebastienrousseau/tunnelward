@@ -121,19 +121,20 @@ pub(super) fn all_hidden(text: &str) -> Vec<String> {
 const MIN_LINE: usize = 20;
 
 /// `text` without the breaks inside base64 that is written in lines, if it
-/// has any.
+/// has any. The lines may be set in, as in YAML.
 fn without_breaks(text: &str) -> Option<String> {
     let mut joined = String::with_capacity(text.len());
     let mut lines = text.lines().peekable();
     let mut joins = false;
     while let Some(line) = lines.next() {
-        joined.push_str(line);
+        let before = joined.ends_with(|c: char| c.is_ascii() && is_base64(c as u8));
+        joined.push_str(if before { line.trim_start() } else { line });
         let run = line.bytes().rev().take(MIN_LINE);
         let goes_on = line.len() >= MIN_LINE
             && run.into_iter().all(is_base64)
             && lines
                 .peek()
-                .is_some_and(|l| l.bytes().next().is_some_and(is_base64));
+                .is_some_and(|l| l.trim_start().bytes().next().is_some_and(is_base64));
         joins |= goes_on;
         if !goes_on {
             joined.push('\n');

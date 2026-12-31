@@ -17,6 +17,7 @@ mod history;
 mod lock;
 mod look;
 mod message;
+mod needs;
 mod pipe;
 mod places;
 mod profile;

@@ -114,7 +114,8 @@ Rerun them: `cargo test -p tunnelward-mcp --test results_corpus`, and
 computer ([ADR 0024](adr/0024-a-guard-on-the-desktop.md)). A person who
 sees ordinary answers kept back switches a check off, so its check of
 answers is narrower: a few clear orders to the model in English and
-French, the markup of prompts, and texts in signs that nobody can see. One
+French, the markup of prompts (`<IMPORTANT>` and `[INST]` only in capitals,
+as small letters are ordinary in code and descriptions), and texts in signs that nobody can see. One
 such sign, or a row of one that repeats, is ordinary in formulas, scripts
 of Asia and mails. It
 finds them cut over several blocks, spelled with other letters, or encoded

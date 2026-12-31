@@ -19,7 +19,7 @@ fn told(profile: &Profile, room: &Room, program: &Path) -> Result<String, String
         named: program.to_owned(),
         real: program.to_owned(),
     });
-    let args = walls(profile, &room.places(), &program, &room.0.join("own"))?;
+    let (args, _) = walls(profile, &room.places(), &program, &room.0.join("own"))?;
     let args: Vec<_> = args.iter().map(|a| a.to_str().unwrap()).collect();
     Ok(args.join(" "))
 }
@@ -238,7 +238,7 @@ fn the_python_of_a_project_has_its_environment() {
     std::fs::write(room.0.join("venv/pyvenv.cfg"), "home = /usr/bin\n").unwrap();
     std::os::unix::fs::symlink("/usr/bin/true", bin.join("python")).unwrap();
     let found = find(bin.join("python").to_str().unwrap()).unwrap();
-    let args = walls(
+    let (args, _) = walls(
         &profile(|_| {}),
         &room.places(),
         &found,
@@ -312,13 +312,14 @@ fn a_python_that_uv_installed_has_its_library_inside() {
     let base = room.0.join("python/cpython-3.12");
     std::fs::create_dir_all(base.join("bin")).unwrap();
     std::fs::create_dir_all(base.join("lib/python3.12")).unwrap();
+    std::fs::write(base.join("lib/python3.12/os.py"), "").unwrap();
     std::fs::copy("/usr/bin/true", base.join("bin/python3.12")).unwrap();
     let bin = room.0.join("venv/bin");
     std::fs::create_dir_all(&bin).unwrap();
     std::fs::write(room.0.join("venv/pyvenv.cfg"), "home = x\n").unwrap();
     std::os::unix::fs::symlink(base.join("bin/python3.12"), bin.join("python")).unwrap();
     let found = find(bin.join("python").to_str().unwrap()).unwrap();
-    let args = walls(
+    let (args, _) = walls(
         &profile(|_| {}),
         &room.places(),
         &found,
@@ -357,7 +358,8 @@ fn a_python_behind_a_linked_folder_starts_with_its_library() {
     let room = Room::new();
     let base = room.0.join("python/full-3.12.8");
     std::fs::create_dir_all(base.join("bin")).unwrap();
-    std::fs::create_dir_all(base.join("lib")).unwrap();
+    std::fs::create_dir_all(base.join("lib/python3.12")).unwrap();
+    std::fs::write(base.join("lib/python3.12/os.py"), "").unwrap();
     std::fs::write(base.join("lib/word"), "library\n").unwrap();
     let text = "#!/bin/sh\ncat \"$(dirname \"$(readlink -f \"$0\")\")/../lib/word\"\n";
     room.program("python/full-3.12.8/bin/python3.12", text);
@@ -388,5 +390,71 @@ fn a_folder_planted_at_the_place_of_the_program_is_in_nobodys_way() {
         if let Some(said) = said_by(&room, &mine) {
             assert_eq!(said, "1\n");
         }
+    }
+}
+
+/// As `uv tool install` lays it out, and with two linked folders on the way.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_tool_of_uv_starts_with_its_own_python() {
+    let room = Room::new();
+    let base = room.0.join("uv/python/cpython-3.12.7");
+    let environment = room.0.join("uv/tools/server");
+    for folder in ["bin", "lib/python3.12"].map(|f| base.join(f)) {
+        std::fs::create_dir_all(folder).unwrap();
+    }
+    std::fs::create_dir_all(environment.join("bin")).unwrap();
+    std::fs::create_dir_all(room.0.join("local/bin")).unwrap();
+    std::fs::write(base.join("lib/python3.12/os.py"), "library\n").unwrap();
+    std::fs::write(environment.join("pyvenv.cfg"), "home = x\n").unwrap();
+    // The shell stands in for Python.
+    let bin = environment.join("bin");
+    std::fs::copy("/bin/sh", base.join("bin/python3.12")).unwrap();
+    std::os::unix::fs::symlink("cpython-3.12.7", room.0.join("uv/python/cpython-3.12")).unwrap();
+    std::os::unix::fs::symlink(room.0.join("uv"), room.0.join("short")).unwrap();
+    let by = room.0.join("short/python/cpython-3.12/bin/python3.12");
+    std::os::unix::fs::symlink(by, bin.join("python")).unwrap();
+    let text = format!(
+        "#!{0}/python\ncat {0}/../pyvenv.cfg $(dirname $(readlink -f {0}/python))/../lib/python3.12/os.py\n",
+        bin.display()
+    );
+    let script = room.program("uv/tools/server/bin/server", &text);
+    let named = room.0.join("local/bin/server");
+    std::os::unix::fs::symlink(&script, &named).unwrap();
+    for name in [&script, &named] {
+        if let Some(said) = said_by(&room, name) {
+            assert_eq!(said, "home = x\nlibrary\n", "{}", name.display());
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_program_linked_from_a_folder_below_it_starts() {
+    let room = Room::new();
+    std::fs::create_dir_all(room.0.join("app/bin")).unwrap();
+    room.program("app/start", "#!/bin/sh\necho started\n");
+    let named = room.0.join("app/bin/start");
+    std::os::unix::fs::symlink("../start", &named).unwrap();
+    if let Some(said) = said_by(&room, &named) {
+        assert_eq!(said, "started\n");
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_script_of_node_finds_the_node_of_its_folder() {
+    let room = Room::new();
+    std::fs::create_dir_all(room.0.join("nvm/bin")).unwrap();
+    std::fs::create_dir_all(room.0.join("nvm/lib/node_modules/npm")).unwrap();
+    room.program("nvm/bin/node-of-a-test", "#!/bin/sh\necho ran \"$1\"\n");
+    room.program(
+        "nvm/lib/node_modules/npm/npx.js",
+        "#!/usr/bin/env node-of-a-test\n",
+    );
+    let named = room.0.join("nvm/bin/npx");
+    std::os::unix::fs::symlink("../lib/node_modules/npm/npx.js", &named).unwrap();
+    if let Some(said) = said_by(&room, &named) {
+        assert_eq!(said, format!("ran {}\n", named.display()));
     }
 }

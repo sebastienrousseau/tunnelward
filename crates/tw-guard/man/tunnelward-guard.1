@@ -100,9 +100,12 @@ and
 answer in JSON.
 .PP
 The program and the folder it lies in are open for reading. For a program in
-an environment of Python (a venv) that is the whole environment. A Python that
-is not the system's needs its own folder too:
-.BR \-\-folder .
+an environment of Python (a venv, or a tool that uv or pipx installed) that is
+the whole environment, with the Python behind it and its library. A script of
+Node brings the Node that lies beside its name, as nvm installs it. What else
+lies beside a program or its library stays closed:
+.BR \-\-folder
+opens it.
 .SH OPTIONS OF LOOK
 .TP
 .BI \-\-folder " PATH"
